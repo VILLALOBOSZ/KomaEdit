@@ -43,7 +43,6 @@ import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
@@ -74,6 +73,7 @@ public final class ReferenceClient {
 
     private static ReferenceSet set = ReferenceSet.EMPTY;
     private static String worldKey;
+    private static boolean readable = true;
     private static boolean dirty;
     private static long dirtyAt;
     private static String editing;
@@ -173,8 +173,17 @@ public final class ReferenceClient {
     private static void join(MinecraftClient client) {
         save();
         worldKey = key(client);
-        set = load(worldKey);
         dirty = false;
+        readable = true;
+        try {
+            set = ReferenceSet.load(file(worldKey));
+        } catch (IOException exception) {
+            // No se pudo leer (ni apartar): hasta volver a entrar no se guarda nada encima.
+            KomaEditMod.LOGGER.warn("Could not read the reference images of {}; they will not be saved", worldKey,
+                    exception);
+            set = ReferenceSet.EMPTY;
+            readable = false;
+        }
     }
 
     private static void leave() {
@@ -204,22 +213,9 @@ public final class ReferenceClient {
         return folder().resolve(ReferenceFiles.WORLDS).resolve(key + ".json");
     }
 
-    private static ReferenceSet load(String key) {
-        Path file = file(key);
-        if (!Files.isRegularFile(file)) {
-            return ReferenceSet.EMPTY;
-        }
-        try {
-            return ReferenceSet.parse(Files.readString(file, StandardCharsets.UTF_8));
-        } catch (IOException | RuntimeException exception) {
-            KomaEditMod.LOGGER.warn("Could not read the reference images of {}", key, exception);
-            return ReferenceSet.EMPTY;
-        }
-    }
-
     /** Guarda lo abierto en este mundo si cambió. */
     public static void save() {
-        if (!dirty || worldKey == null) {
+        if (!dirty || !readable || worldKey == null) {
             return;
         }
         dirty = false;

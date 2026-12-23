@@ -5277,7 +5277,7 @@ Tres utilidades de Axiom que se usan a diario en obra: guardar dónde está la c
 - **La lista** (`/kegui vistas`, `/kegui vista` o su tecla): primero las tuyas, con la fija marcada con ★, y luego las del equipo con su autor. Cada una dice a cuántos bloques está o en qué dimensión. Botones: **Ir**, **Fijar**/**Soltar**, **Compartir** y **Borrar** (en las del equipo, **Quitar** si es tuya o puedes gestionarlas). Arriba, el nombre y **Guardar aquí**, y **Volver**.
 - **Saltar.** El cliente propone adónde ir y **el servidor lo comprueba todo** antes de llevarte: el permiso `komaedit.view.teleport`, que estés en creativo o espectador (si `creativeOnly`, de serie; `komaedit.view.anymode` se lo salta), que la dimensión exista y, si es otra, `komaedit.view.dimension`; que el sitio esté dentro del borde del mundo y de su altura (hasta 256 bloques por encima del techo, para vistas desde el cielo, y 16 por debajo del suelo), la distancia máxima si el servidor pone una y una espera mínima entre saltos (400 ms de serie). En creativo te deja volando, porque las vistas suelen estar en el aire. Si no se puede, la barra de acción dice por qué. Sin KomaEdit en el servidor no se salta: lo dice y no manda nada.
 - **Vista fija.** Una por dimensión (fijar otra suelta la anterior). Su tecla (**Vista fija (ir y volver)**, sin asignar de serie) o `/kegui vista fija`: la primera vez te lleva a la vista y apunta dónde estabas; si sigues en ella (a 3 bloques o menos), la siguiente te devuelve; si te has movido lejos, vuelve a llevarte a la vista. Sirve para comparar la obra desde el mismo punto mientras trabajas.
-- **Volver.** `/kegui vista volver` o su tecla deshace el último salto (se recuerdan los 16 últimos mientras estás conectado). Los saltos de la vista fija y de volver no se apuntan, así no se vuelve en círculo.
+- **Volver.** `/kegui vista volver` o su tecla deshace el último salto (se recuerdan los 16 últimos mientras estás conectado). Los saltos de la vista fija y de volver no se apuntan, así no se vuelve en círculo. Si el servidor no deja el salto (te falta un permiso, o el sitio ya no vale), no se gasta: puedes volver a intentarlo.
 - **Compartir con el equipo.** **Compartir** en la lista manda una vista tuya; `/komaedit vista compartir <nombre>` comparte la de donde estás. El servidor la guarda en `<mundo>/komaedit/views.json` con tu nombre y la fecha, y la ven todos los que tienen `komaedit.view.shared`, en su lista y con `/komaedit vista lista`. Un nombre por mundo: si ya lo usa otro jugador, compártela con otro nombre (quien tiene `komaedit.admin.views` puede reemplazarla). La tuya se reemplaza al volver a compartirla.
 
 ```text
@@ -5605,6 +5605,7 @@ Líneas encima de la imagen, en los dos modos, para contar bloques al calcar.
   - un mundo de un jugador, por el nombre de su carpeta;
   - un servidor, por su dirección (un Realm, por su nombre).
   - Al volver a ese mundo o servidor salen como las dejaste. Se guarda un segundo después de cada cambio y al salir.
+  - Si el archivo se daña, el original se aparta al lado como `<clave>.broken-N.json` y se sigue con las referencias que se entiendan.
 - **Visible** (en la lista) oculta solo esa, sin quitarla.
 - **Ctrl+I**, `/kegui referencias alternar` o **A la vista** (arriba en la lista) enseñan u ocultan todas sin tocar cada una; la barra de acción dice cuántas hay.
 - **Quitar** la cierra en este mundo; el archivo sigue en la carpeta.
@@ -6127,7 +6128,7 @@ El proyecto persistente evita perder recetas e instancias al desconectarse y per
 - Tras un cierre inesperado, los jobs `RUNNING` pasan a `INTERRUPTED`; no se reanudan automáticamente porque el mundo pudo cambiar mientras el servidor estaba apagado.
 - Un job que termina o se cancela borra su archivo: en `jobs` solo quedan los que una caída dejó a medias, y `project status` cuenta esos. Los terminados que dejaron versiones anteriores se borran la próxima vez que entra el jugador; un archivo ilegible se queda en disco y se avisa en `latest.log`.
 - Las operaciones ya confirmadas siguen usando el historial de WorldEdit para `//undo`; la bitácora persistente es de diagnóstico, no una sustitución del historial. Mientras una edición tuya se coloca, `//undo` y `//redo` esperan (ver [Historial del mundo](#historial-del-mundo)).
-- Un archivo de una versión más nueva del mod no se reescribe: las paletas, ruidos, selecciones y presets guardados se usan pero no se cambian; las notas, las vistas y las barras ilegibles se apartan como `*.broken-N.json`.
+- Un archivo de una versión más nueva del mod no se reescribe: las paletas, ruidos, selecciones y presets guardados se usan pero no se cambian; las notas, las vistas compartidas, las barras y las referencias ilegibles se apartan como `*.broken-N.json`.
 - Los backups son manuales y por jugador. Los administradores deben incluir la carpeta `komaedit` del mundo en su estrategia normal de respaldo.
 - Una receta o instancia que no se pueda leer (dañada, o de una versión que usaba una figura ya retirada) se omite del catálogo y se registra en `latest.log` con su nombre de archivo; el archivo se queda en disco y el resto del proyecto sigue funcionando.
 
