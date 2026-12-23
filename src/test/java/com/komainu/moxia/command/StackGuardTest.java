@@ -1,5 +1,6 @@
 package com.komainu.moxia.command;
 
+import com.komainu.moxia.preview.PreviewFlags;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -16,6 +17,7 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -72,6 +74,50 @@ class StackGuardTest {
                     dispatcher.parse(root + " honda ((((", new Object())).join();
             assertTrue(suggestions.isEmpty());
         }
+    }
+
+    /**
+     * {@code envejecer 60 -v 30} usa {@code -v} con otro sentido, y eso se decide por la ruta de la orden: tiene que ser
+     * la misma con la guarda puesta, se escriba la orden con su nombre o con el alias.
+     */
+    @Test
+    void theOrdersThatHaveTheirOwnShortFlagKeepIt() throws CommandSyntaxException {
+        CommandDispatcher<Object> own = new CommandDispatcher<>();
+        List<String> ran = new ArrayList<>();
+        CommandNode<Object> root = own.register(LiteralArgumentBuilder.literal("raiz")
+                .then(LiteralArgumentBuilder.literal("envejecer").then(RequiredArgumentBuilder.argument("texto",
+                        StringArgumentType.greedyString()).executes(context -> {
+                            ran.add(StringArgumentType.getString(context, "texto"));
+                            return 1;
+                        }))));
+        own.register(LiteralArgumentBuilder.literal("alias").redirect(root));
+        List<List<String>> asked = new ArrayList<>();
+        PreviewFlags.install(own, root, new PreviewFlags.Hooks<>() {
+            @Override
+            public UUID player(Object source) {
+                return null;
+            }
+
+            @Override
+            public boolean eligible(List<String> path) {
+                return true;
+            }
+
+            @Override
+            public boolean shortFlagTaken(List<String> path) {
+                asked.add(path);
+                return path.getFirst().equals("envejecer");
+            }
+        });
+        CommandDispatcher<Object> dispatcher = new CommandDispatcher<>();
+        StackGuard.move(own, dispatcher);
+
+        dispatcher.execute("raiz envejecer 60 -v 30", new Object());
+        dispatcher.execute("alias envejecer 60 -v 30", new Object());
+
+        List<String> path = List.of("envejecer", "60", "-v", "30");
+        assertEquals(List.of(path, path), asked);
+        assertEquals(List.of("60 -v 30", "60 -v 30"), ran);
     }
 
     /** Las órdenes de KomaEdit pasan todas por la guarda, también las que se registran en otra clase. */
