@@ -30,7 +30,7 @@ public final class RecipeCodec {
         recipe.options().entrySet().stream()
                 .sorted(Map.Entry.comparingByKey())
                 .forEach(entry -> {
-                    buffer.writeString(entry.getKey(), 32);
+                    buffer.writeString(entry.getKey(), ShapeOptions.MAX_NAME_LENGTH);
                     buffer.writeDouble(entry.getValue());
                 });
         writeExtensions(buffer, recipe.extensions());
@@ -57,7 +57,7 @@ public final class RecipeCodec {
         }
         Map<String, Double> options = new LinkedHashMap<>();
         for (int index = 0; index < optionCount; index++) {
-            options.put(buffer.readString(32), buffer.readDouble());
+            options.put(buffer.readString(ShapeOptions.MAX_NAME_LENGTH), buffer.readDouble());
         }
         RecipeExtensions extensions = readExtensions(buffer);
         String formula = buffer.readString(ShapeOptions.MAX_FORMULA_LENGTH);
