@@ -3393,7 +3393,7 @@ Coloca y rompe con una `EditSession` de WorldEdit sin los efectos «vecinos» ni
 
 ### Velocidad de vuelo y modo de juego
 
-- La velocidad de vuelo va de ×0,5 a ×20 en el menú (botones o rueda sobre la fila) o con `option flyspeed <x>`; el servidor la limita con `maxFlySpeed`. Se guarda y se vuelve a aplicar al entrar; si ya no tienes el permiso, vuelve a la normal.
+- La velocidad de vuelo va de ×0,5 a ×20 en el menú (botones o rueda sobre la fila) o con `option flyspeed <x>`; el servidor la limita con `maxFlySpeed`. Se guarda y se vuelve a aplicar al entrar y al reaparecer. Si te quitan el permiso vuelve a la normal en un par de segundos, y si te lo devuelven, a la que tenías.
 - Los botones de modo de juego cambian entre supervivencia, creativo, aventura y espectador.
 
 ### Permisos y comprobaciones del servidor
