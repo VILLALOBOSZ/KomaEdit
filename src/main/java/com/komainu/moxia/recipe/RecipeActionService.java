@@ -66,7 +66,9 @@ public final class RecipeActionService {
                     );
                     PathHologramSync.sync(player);
                     player.sendMessage(message(
-                            "Instancia cargada: " + instance.recipe().name() + " · mueve sus nodos y actualiza"
+                            "Instancia cargada: " + instance.recipe().name()
+                                    + RecipeBuildService.elsewhere(player, instance)
+                                    + " · mueve sus nodos y actualiza"
                     ), false);
                 }
                 case RecipeActionPayload.EXPORT_PACKAGE -> {
@@ -92,6 +94,12 @@ public final class RecipeActionService {
 
     public static void forget(UUID player) {
         REQUESTS.forget(player);
+        RecipeBuildService.forget(player);
+    }
+
+    public static void clearAll() {
+        REQUESTS.clear();
+        RecipeBuildService.clearAll();
     }
 
     public static void sync(ServerPlayerEntity player) {
