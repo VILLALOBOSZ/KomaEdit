@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 2.1.0 (estable, 2026-12-23)
+
 ### Auditoría con un servidor de verdad
 
 La primera que se prueba en marcha: un servidor con WorldEdit y jugadores simulados que ejecutan las órdenes de la documentación, comparan el mundo antes y después y lo deshacen con `//undo`. Casi todos los arreglos llevan su prueba.
