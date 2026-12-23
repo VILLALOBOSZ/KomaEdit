@@ -230,6 +230,27 @@ class NoteBookTest {
         }
     }
 
+    /**
+     * Lo mismo con un archivo que no está en UTF-8 (editado a mano con otra codificación): Java no lo da por texto roto
+     * sino por fallo al leer, así que no se apartaba y la primera nota nueva lo pisaba.
+     */
+    @Test
+    void aFileInAnotherEncodingIsSetAsideToo(@TempDir Path directory) throws Exception {
+        byte[] latin = "{\"format\": 1, \"notes\": [{\"id\": \"a\", \"text\": \"Montaña\"}]}"
+                .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+        Path file = directory.resolve("notes.json");
+        Files.write(file, latin);
+        NoteBook book = new NoteBook(file);
+        assertTrue(assertThrows(RuntimeException.class, book::load).getMessage().contains("notes.broken-1.json"),
+                "dice dónde quedó");
+        IntUnaryOperator ids = counter();
+        book.add(NoteRequest.parse("uno"), BLOCK, ANA, LIMITS, 1, ids);
+        book.add(NoteRequest.parse("dos"), BLOCK, ANA, LIMITS, 2, ids);
+        org.junit.jupiter.api.Assertions.assertArrayEquals(latin,
+                Files.readAllBytes(directory.resolve("notes.broken-1.json")), "las notas de antes siguen ahí");
+        assertEquals(2, reread(file).size(), "y las nuevas se guardan");
+    }
+
     private static NoteBook reread(Path file) {
         NoteBook book = new NoteBook(file);
         book.load();

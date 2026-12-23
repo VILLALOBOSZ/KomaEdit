@@ -138,4 +138,22 @@ class SharedViewsTest {
         assertEquals(0, again.load());
         assertEquals(2, again.all().size(), "y las nuevas se guardan");
     }
+
+    /** Lo mismo con un archivo que no está en UTF-8: Java lo da por fallo al leer, no por texto roto. */
+    @Test
+    void aFileInAnotherEncodingIsSetAsideToo() throws IOException {
+        byte[] latin = "{\"format\": 1, \"views\": [{\"name\": \"Montaña\"}]}"
+                .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+        Path file = folder.resolve("views.json");
+        Files.write(file, latin);
+        SharedViews views = new SharedViews(file);
+        assertThrows(RuntimeException.class, views::load);
+        views.share(shared("Plaza", ANA, "Ana", 1), LIMITS, false, false);
+        views.share(shared("Puerto", ANA, "Ana", 2), LIMITS, false, false);
+        org.junit.jupiter.api.Assertions.assertArrayEquals(latin,
+                Files.readAllBytes(folder.resolve("views.broken-1.json")), "las vistas de antes siguen ahí");
+        SharedViews again = new SharedViews(file);
+        assertEquals(0, again.load());
+        assertEquals(2, again.all().size(), "y las nuevas se guardan");
+    }
 }
