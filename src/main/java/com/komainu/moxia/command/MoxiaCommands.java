@@ -811,11 +811,7 @@ public final class MoxiaCommands {
             RetouchCommands.Mode mode = java.util.Arrays.stream(RetouchCommands.Mode.values())
                     .filter(candidate -> candidate.tweak() == tweak).findFirst().orElseThrow();
             Renamed.notice(player, "/komaedit " + name + " " + tweak.id(), "/komaedit retocar " + mode.id());
-            String signs = RetouchCommands.tweak(player, tweak, state);
-            if (signs != null) {
-                context.getSource().sendFeedback(() -> prefix().append(Text.literal(signs)
-                        .formatted(Formatting.GREEN)), false);
-            }
+            RetouchCommands.tweak(player, tweak, state);
             return 1;
         } catch (IncompleteRegionException exception) {
             return fail(context.getSource(), "Selecciona primero la zona con //pos1 y //pos2");

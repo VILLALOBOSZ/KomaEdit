@@ -308,12 +308,14 @@ public final class RegionOperationService {
         UUID playerId = player.getUuid();
         QuietMode.status(player, message(description + ": calculando fuera del hilo del servidor…", Formatting.GRAY));
         int limit = changeLimit(player, snapshot);
+        RegionOperation.DataChanges data = operation.dataChanges(job.world, job.selection);
         AsyncEngine.submit(
                 playerId,
                 description,
                 () -> {
                     RegionEdits edits = new RegionEdits(snapshot, limit);
                     operation.apply(snapshot, edits);
+                    data.positions().forEach(position -> edits.setData(position.x(), position.y(), position.z()));
                     // El plan se monta (y se comprime si es grande) aquí, no en el hilo del servidor.
                     edits.seal();
                     return edits;
@@ -337,7 +339,9 @@ public final class RegionOperationService {
                         PlanPreviews.Extras extras = new PlanPreviews.Extras(
                                 () -> recompute(server, job), watch(snapshot));
                         int queued = PlanPreviews.withExtras(extras,
-                                () -> BatchEditService.submit(current, plan, "air", description));
+                                () -> data.positions().isEmpty()
+                                        ? BatchEditService.submit(current, plan, "air", description)
+                                        : BatchEditService.submitStyled(current, plan, data.pattern(), description));
                         if (!PlanPreviews.holds(playerId, plan)) {
                             QuietMode.status(current, message(description + ": " + ProgressLine.group(queued)
                                     + " bloques en cola · //undo para deshacer", Formatting.GREEN));
