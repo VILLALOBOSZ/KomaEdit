@@ -4597,6 +4597,8 @@ Un administrador puede dar `komaedit.admin.hotbar.give` para poner las barras co
 
 Como en Axiom: en creativo, al cambiar de barra, la que dejas se guarda en la que estabas usando, así que al volver la encuentras como la dejaste (con el bloque que cogiste con la rueda del ratón, por ejemplo). Si no estabas usando ninguna, no se guarda nada. Se apaga con `/komaedit hotbar autosave off` y se enciende con `on`. En supervivencia no se guarda sola: ahí la barra guardada es un orden de objetos, no lo que llevas.
 
+Solo se guarda si lo que llevas viene de esa barra: la pusiste entera en creativo (o la acabas de guardar tú) y desde entonces no has salido de creativo ni te has quedado con los nueve huecos vacíos (`/clear`, morir). Si no, la guardada se queda como estaba; para cambiarla a propósito, `/komaedit hotbar save <nombre> -f`. Tampoco se guarda sola una barra a la que le faltan objetos que no existen aquí. Al salir del servidor se guardan los cambios de la que llevas, y al volver sigues con ella.
+
 `/komaedit hotbar undo` vuelve a la barra de antes del último cambio (solo en creativo, un paso, y se pierde al salir del servidor).
 
 ### Crear barras desde otras cosas
