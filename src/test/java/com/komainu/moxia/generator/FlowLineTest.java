@@ -84,4 +84,32 @@ class FlowLineTest {
         assertEquals(1.0, length, 1e-9);
         assertEquals(Math.cos(Math.toRadians(30)), tilted[2], 1e-9);
     }
+
+    @Test
+    void snapStopsAtTheFirstUnloadedChunk() {
+        int[] forced = {0};
+        FlowLine.Terrain terrain = new FlowLine.Terrain() {
+            @Override
+            public boolean solid(int x, int y, int z) {
+                if (!loaded(x, z)) {
+                    forced[0]++;
+                }
+                return y <= 66;
+            }
+
+            @Override
+            public boolean loaded(int x, int z) {
+                return x < 32 && z > -32 && z < 32;
+            }
+        };
+        FlowLine.Result result = trace("stone 2000 0 Perlin(F:0.05) -s", terrain);
+        assertEquals(0, forced[0], "leer un chunk sin cargar lo genera en el hilo del servidor");
+        assertTrue(result.blocks().size() >= 20, "la línea llega hasta donde hay chunks: " + result.blocks().size());
+        for (long key : result.blocks()) {
+            assertTrue(terrain.loaded(PackedBlockPlan.unpackX(key), PackedBlockPlan.unpackZ(key)));
+        }
+        // Sin -s no se lee el mundo: la línea entera.
+        assertTrue(trace("stone 2000 0 Perlin(F:0.05)", terrain).blocks().size() > 1_000);
+        assertEquals(0, forced[0]);
+    }
 }
