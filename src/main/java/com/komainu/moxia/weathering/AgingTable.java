@@ -116,6 +116,10 @@ public final class AgingTable {
             "snow_block", "powder_snow", "ice", "packed_ice", "blue_ice", "soul_sand", "soul_soil", "basalt",
             "dripstone_block", "obsidian", "crying_obsidian", "magma_block", "sculk", "suspicious_sand",
             "suspicious_gravel");
+    /** Lo pequeño que crece o cuelga en columna, cada pieza sujeta en la anterior. */
+    private static final Set<String> STACKS = Set.of("sugar_cane", "vine", "kelp", "cave_vines", "weeping_vines",
+            "twisting_vines", "scaffolding", "pointed_dripstone");
+    private static final Set<String> WATER_PLANTS = Set.of("seagrass", "tall_seagrass", "kelp", "kelp_plant");
     private static final List<String> PROTECTED_PARTS = List.of("chest", "barrel", "shulker_box", "furnace",
             "smoker", "hopper", "dispenser", "dropper", "spawner", "beacon", "brewing_stand", "lectern", "jukebox",
             "enchanting_table", "_bed", "command_block", "structure_block", "jigsaw", "decorated_pot", "vault",
@@ -232,6 +236,36 @@ public final class AgingTable {
             return false;
         }
         return containsAny(path, DECOR_PARTS) || path.endsWith("_mushroom") || path.equals("grass");
+    }
+
+    /**
+     * Si una pieza pequeña sostiene a la de al lado: la mitad de una planta doble a la otra, una caña o una enredadera a
+     * la siguiente, una cadena a lo largo de su eje y a lo que cuelga de ella.
+     *
+     * @param offset hacia dónde queda {@code next}
+     */
+    static boolean holds(BlockText block, BlockText next, int[] offset) {
+        String path = block.path();
+        if (path.equals("chain")) {
+            String axis = offset[0] != 0 ? "x" : offset[1] != 0 ? "y" : "z";
+            if (!axis.equals(block.properties().getOrDefault("axis", "y"))) {
+                return false;
+            }
+            return next.path().equals("chain") ? axis.equals(next.properties().getOrDefault("axis", "y"))
+                    : offset[1] < 0 && (next.path().endsWith("lantern") || next.path().endsWith("hanging_sign"));
+        }
+        return offset[1] != 0 && stem(path).equals(stem(next.path()))
+                && (STACKS.contains(stem(path)) || block.properties().containsKey("half"));
+    }
+
+    /** {@code kelp_plant} es el tallo de {@code kelp}; igual en las enredaderas de cueva y del Nether. */
+    private static String stem(String path) {
+        return path.endsWith("_plant") ? path.substring(0, path.length() - "_plant".length()) : path;
+    }
+
+    /** El bloque tiene agua dentro: al quitarlo queda el agua. */
+    static boolean holdsWater(BlockText block) {
+        return "true".equals(block.properties().get("waterlogged")) || WATER_PLANTS.contains(block.path());
     }
 
     public static Material material(BlockText block) {

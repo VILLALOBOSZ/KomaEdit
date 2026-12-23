@@ -238,6 +238,7 @@ public final class WeatheringEngine {
                 collapse();
             }
             dropLooseDecor();
+            refillWater();
             settleRubble();
             shapeRubble();
             if (style == WeatherStyle.SUNKEN) {
@@ -783,31 +784,99 @@ public final class WeatheringEngine {
 
         /** Lo pequeño (antorchas, alfombras, flores) cae con lo que lo sostenía; lo que daba luz o abrigo se pierde. */
         private void dropLooseDecor() {
+            boolean[] held = held();
             for (int index = 0; index < cells.length; index++) {
                 if (!editable[index] || kind(index) != Kind.DECOR) {
                     continue;
                 }
-                int lx = index % nx;
-                int lz = (index / nx) % nz;
-                int ly = index / (nx * nz);
                 String path = palette.get(cells[index]).path();
                 boolean abandoned = path.contains("torch") || path.contains("lantern") || path.contains("candle")
                         || path.contains("carpet") && !path.equals("moss_carpet") || path.contains("banner");
-                boolean held = false;
-                for (int[] offset : NEIGHBOURS) {
-                    int sx = lx + offset[0];
-                    int sy = ly + offset[1];
-                    int sz = lz + offset[2];
-                    if (inside(sx, sy, sz) && solid(index(sx, sy, sz))) {
-                        held = true;
-                        break;
-                    }
-                }
-                if (!held || abandoned && random(x(index), y(index), z(index), 35) < intensity * 0.85) {
+                if (!held[index] || abandoned && random(x(index), y(index), z(index), 35) < intensity * 0.85) {
                     cells[index] = air;
                     eroded++;
                 }
             }
+        }
+
+        /**
+         * Lo pequeño que se sostiene: lo que toca algo macizo y las piezas que siguen a otra como ellas hasta ahí (la
+         * mitad de arriba de una planta doble, una caña alta, una cadena con su farol).
+         */
+        private boolean[] held() {
+            boolean[] held = new boolean[cells.length];
+            ArrayDeque<Integer> queue = new ArrayDeque<>();
+            for (int index = 0; index < cells.length; index++) {
+                if (kind(index) != Kind.DECOR) {
+                    continue;
+                }
+                for (int[] offset : NEIGHBOURS) {
+                    int neighbour = neighbour(index, offset);
+                    if (neighbour >= 0 && solid(neighbour)) {
+                        held[index] = true;
+                        queue.add(index);
+                        break;
+                    }
+                }
+            }
+            while (!queue.isEmpty()) {
+                int index = queue.poll();
+                BlockText block = palette.get(cells[index]);
+                for (int[] offset : NEIGHBOURS) {
+                    int neighbour = neighbour(index, offset);
+                    if (neighbour >= 0 && !held[neighbour] && kind(neighbour) == Kind.DECOR
+                            && AgingTable.holds(block, palette.get(cells[neighbour]), offset)) {
+                        held[neighbour] = true;
+                        queue.add(neighbour);
+                    }
+                }
+            }
+            return held;
+        }
+
+        /** Donde se ha perdido algo que estaba bajo el agua entra el agua, en vez de quedar una bolsa de aire. */
+        private void refillWater() {
+            ArrayDeque<Integer> queue = new ArrayDeque<>();
+            for (int index = 0; index < cells.length; index++) {
+                if (lost(index) && (AgingTable.holdsWater(palette.get(original[index])) || byWater(index))) {
+                    cells[index] = water;
+                    queue.add(index);
+                }
+            }
+            while (!queue.isEmpty()) {
+                int index = queue.poll();
+                for (int[] offset : NEIGHBOURS) {
+                    int neighbour = neighbour(index, offset);
+                    // El agua va hacia los lados y hacia abajo.
+                    if (neighbour >= 0 && offset[1] <= 0 && lost(neighbour)) {
+                        cells[neighbour] = water;
+                        queue.add(neighbour);
+                    }
+                }
+            }
+        }
+
+        private boolean lost(int index) {
+            return cells[index] == air && kinds.get(original[index]) != Kind.AIR;
+        }
+
+        /** Con agua quieta encima o a un lado. */
+        private boolean byWater(int index) {
+            for (int[] offset : NEIGHBOURS) {
+                int neighbour = neighbour(index, offset);
+                if (neighbour >= 0 && offset[1] >= 0 && cells[neighbour] == water) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** El vecino en esa dirección, o -1 si queda fuera de lo leído. */
+        private int neighbour(int index, int[] offset) {
+            int lx = index % nx + offset[0];
+            int ly = index / (nx * nz) + offset[1];
+            int lz = index / nx % nz + offset[2];
+            return inside(lx, ly, lz) ? index(lx, ly, lz) : -1;
         }
 
         // ---------------------------------------------------------------- escombro
@@ -940,9 +1009,10 @@ public final class WeatheringEngine {
                 boolean wood = AgingTable.isWood(path);
                 if (facing >= 0 && roll < 0.7 && !wood) {
                     cells[index] = id(BlockText.of(stairs, "facing", SIDE_NAMES[facing], "half", "bottom",
-                            "shape", "straight", "waterlogged", "false"));
+                            "shape", "straight", "waterlogged", Boolean.toString(byWater(index))));
                 } else if (roll < (wood ? 0.85 : 0.6) || facing < 0) {
-                    cells[index] = id(BlockText.of(slab, "type", "bottom", "waterlogged", "false"));
+                    cells[index] = id(BlockText.of(slab, "type", "bottom", "waterlogged",
+                            Boolean.toString(byWater(index))));
                 }
             }
         }

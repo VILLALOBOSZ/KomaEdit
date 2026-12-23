@@ -116,7 +116,19 @@ public final class RegionOperationService {
             String description,
             Consumer<RegionSnapshot> onCaptured
     ) {
-        start(player, region.clone(), padding, null, description, null, onCaptured);
+        capture(player, region, padding, null, description, onCaptured);
+    }
+
+    /** Igual, pero la foto cubre además la caja {@code extra}, que no cuenta como selección para el límite. */
+    public static void capture(
+            ServerPlayerEntity player,
+            Region region,
+            int padding,
+            int[] extra,
+            String description,
+            Consumer<RegionSnapshot> onCaptured
+    ) {
+        start(player, region.clone(), padding, extra, description, null, onCaptured);
     }
 
     private static void start(

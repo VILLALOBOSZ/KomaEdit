@@ -636,4 +636,33 @@ class ClassicTubeEngineTest {
     private static double square(double value) {
         return value * value;
     }
+
+    /** El dibujo tiene que llegar al final del lazo como empezó: si no, en la costura los hilos quedan cortados. */
+    @Test
+    void braidsAndNetsJoinTheirEndsInClosedLoops() {
+        for (int radius : new int[]{23, 30, 41}) {
+            List<BlockVector3> points = new ArrayList<>();
+            for (int index = 0; index < 10; index++) {
+                double angle = Math.PI * 2.0 * index / 10.0;
+                points.add(BlockVector3.at(Math.round(Math.cos(angle) * radius), 0,
+                        Math.round(Math.sin(angle) * radius)));
+            }
+            SampledPath loop = SampledPath.createSmooth(points, true);
+            for (ShapeParameters figure : List.of(PathShape.BRAID.defaults().withRadius(5),
+                    exact(PathShape.FISHNET.defaults().withRadius(6), Map.of()))) {
+                TubeSettings settings = TubeSettings.from(figure);
+                TubeCenterline line = TubeCenterline.create(loop, settings, TubeCurve.NONE);
+                TubeShapes.TubeShape shape = TubeShapes.create(settings, figure, line, 1L);
+                double total = line.longitudinal[line.count - 1];
+                // Un poco más allá de la costura: justo en ella los hilos de la red se cruzan y empatan.
+                for (double x = -1.103; x <= 1.1; x += 0.05) {
+                    for (double y = -1.087; y <= 1.1; y += 0.05) {
+                        assertEquals(shape.sample(x, y, 0.2, 0.0, 6.0, 1.0),
+                                shape.sample(x, y, total + 0.2, 1.0, 6.0, 1.0),
+                                1.0E-6, figure.shape() + " en un lazo de " + radius + ": " + x + ", " + y);
+                    }
+                }
+            }
+        }
+    }
 }

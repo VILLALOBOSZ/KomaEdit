@@ -67,6 +67,19 @@ class LandformPlannerTest {
     }
 
     @Test
+    void aLandformThatChangesNothingDoesNotTalkAboutItsPeak() {
+        // El recorrido queda fuera de la zona que se puede tocar: no se toca ninguna columna y no hay cumbre que contar.
+        for (LandformPlanner.Kind kind : LandformPlanner.Kind.values()) {
+            FakeTerrain terrain = FakeTerrain.columns(40, 90, 40, (x, z) -> 40);
+            List<double[]> path = TerrainScenes.curve(new double[][]{{900, 40, 900}, {950, 40, 900}, {990, 40, 900}});
+            TerrainJobs.Summary summary = TerrainJobs.landform(terrain, path, false, settings(kind, 20, 20, 0.0),
+                    SurfacePalette.parse("natural"), terrain, NO_CANCEL);
+            assertEquals(0, summary.columns(), kind.toString());
+            assertFalse(summary.detail().contains("Infinity"), summary.detail());
+        }
+    }
+
+    @Test
     void nothingChangesBeyondTheReachAndNothingShootsUp() {
         for (LandformPlanner.Kind kind : LandformPlanner.Kind.values()) {
             HeightField plain = null;

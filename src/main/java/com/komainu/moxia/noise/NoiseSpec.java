@@ -171,6 +171,9 @@ public final class NoiseSpec {
         double upper = number("upper", 1.0);
         double minimum = number("minclamp", Double.NEGATIVE_INFINITY);
         double maximum = number("maxclamp", Double.POSITIVE_INFINITY);
+        if (minimum > maximum) {
+            throw new IllegalArgumentException("El mínimo del ruido (mn) no puede ser mayor que el máximo (mx)");
+        }
         if (mapping == Mapping.OVERRIDE && Math.abs(upper - lower) < 1.0E-9) {
             throw new IllegalArgumentException("En el mapeo Override los límites l y u no pueden coincidir");
         }

@@ -1,12 +1,14 @@
 package com.komainu.moxia.generator;
 
 import com.komainu.moxia.noise.NoiseSpec;
+import com.komainu.moxia.shape.GeometryLimitException;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -193,5 +195,120 @@ class FlowFieldTest {
         assertThrows(IllegalArgumentException.class, () -> GeneratorRequests.flowField("x", () -> 1L));
         assertThrows(IllegalArgumentException.class, () -> GeneratorRequests.flowField("x 5 -x )", () -> 1L));
         assertTrue(NoiseSpec.parse(GeneratorRequests.DEFAULT_NOISE) != null);
+    }
+
+    /** Un volumen que cuenta cuántas veces le preguntan por un bloque. */
+    private static final class Counted implements Volume {
+        private final Volume box;
+        private long reads;
+
+        private Counted(Volume box) {
+            this.box = box;
+        }
+
+        @Override
+        public boolean contains(int x, int y, int z) {
+            reads++;
+            return box.contains(x, y, z);
+        }
+
+        @Override
+        public int minimumX() {
+            return box.minimumX();
+        }
+
+        @Override
+        public int minimumY() {
+            return box.minimumY();
+        }
+
+        @Override
+        public int minimumZ() {
+            return box.minimumZ();
+        }
+
+        @Override
+        public int maximumX() {
+            return box.maximumX();
+        }
+
+        @Override
+        public int maximumY() {
+            return box.maximumY();
+        }
+
+        @Override
+        public int maximumZ() {
+            return box.maximumZ();
+        }
+    }
+
+    @Test
+    void stopsAsSoonAsTheTrailsPassTheLimit() {
+        Counted volume = new Counted(Volume.box(0, 0, 0, 99, 99, 99));
+        GeneratorRequests.FlowFieldRequest request = GeneratorRequests.flowField(
+                "x 20000 100 1 1 Perlin(F:0.03) -t", () -> 11L);
+        assertThrows(GeometryLimitException.class, () -> FlowField.generate(request.settings(), volume, null, 4,
+                new GeneratedBlocks(5_000)));
+        // 5 000 bloques caben en unas decenas de líneas; las 20 000 enteras son millones de lecturas.
+        assertTrue(volume.reads < 100_000, volume.reads + " lecturas antes de parar");
+    }
+
+    /** Una selección inclinada: una escalera de un bloque de grueso de esquina a esquina. */
+    private static Volume diagonal(int size) {
+        return new Volume() {
+            @Override
+            public boolean contains(int x, int y, int z) {
+                return x >= 0 && x < size && x == y && x == z;
+            }
+
+            @Override
+            public int minimumX() {
+                return 0;
+            }
+
+            @Override
+            public int minimumY() {
+                return 0;
+            }
+
+            @Override
+            public int minimumZ() {
+                return 0;
+            }
+
+            @Override
+            public int maximumX() {
+                return size - 1;
+            }
+
+            @Override
+            public int maximumY() {
+                return size - 1;
+            }
+
+            @Override
+            public int maximumZ() {
+                return size - 1;
+            }
+        };
+    }
+
+    @Test
+    void everyLineStartsInThinDiagonalSelections() {
+        GeneratedBlocks blocks = run("x 1000 1 1 1 Perlin(F:0.03) -t", diagonal(128), null, 256);
+        // Mil salidas repartidas entre 128 bloques: se pintan todos (o casi) y cada línea deja al menos el suyo.
+        assertTrue(blocks.size() > 120, "bloques: " + blocks.size());
+        GeneratedBlocks jittered = run("x 1000 1 1 1 Perlin(F:0.03) -t -j 3", diagonal(128), null, 256);
+        assertTrue(jittered.size() > 60, "con dispersión también: " + jittered.size());
+    }
+
+    @Test
+    void aSlopedSelectionHasAllItsColumns() {
+        Volume slope = diagonal(64);
+        for (int column = 0; column < 64; column++) {
+            assertTrue(slope.containsColumn(column, column), "columna " + column);
+            assertFalse(slope.containsColumn(column, (column + 1) % 64));
+        }
     }
 }
