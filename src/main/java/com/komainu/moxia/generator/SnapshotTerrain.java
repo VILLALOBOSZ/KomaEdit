@@ -22,6 +22,8 @@ public final class SnapshotTerrain implements Volume, NoiseGenerator.Surface, Fl
     private final int maximumZ;
     private final int[] maskTops;
     private final int[] surfaces;
+    /** Si la columna tiene algo seleccionado: 0 sin mirar, 1 sí, -1 no. */
+    private final byte[] selected;
 
     /** @param mask lista de bloques de {@code -m} o {@code null} */
     public SnapshotTerrain(RegionSnapshot snapshot, SnapshotMask mask) {
@@ -45,6 +47,7 @@ public final class SnapshotTerrain implements Volume, NoiseGenerator.Surface, Fl
         int columns = (maximumX - minimumX + 1) * (maximumZ - minimumZ + 1);
         maskTops = new int[columns];
         surfaces = new int[columns];
+        selected = new byte[columns];
         Arrays.fill(maskTops, UNKNOWN);
         Arrays.fill(surfaces, UNKNOWN);
     }
@@ -113,6 +116,19 @@ public final class SnapshotTerrain implements Volume, NoiseGenerator.Surface, Fl
             return -1;
         }
         return (z - minimumZ) * (maximumX - minimumX + 1) + (x - minimumX);
+    }
+
+    /** El campo de flujo lo pregunta en cada paso de cada línea: se mira una vez por columna. */
+    @Override
+    public boolean containsColumn(int x, int z) {
+        int column = column(x, z);
+        if (column < 0) {
+            return false;
+        }
+        if (selected[column] == 0) {
+            selected[column] = (byte) (Volume.super.containsColumn(x, z) ? 1 : -1);
+        }
+        return selected[column] > 0;
     }
 
     /** Bloque más alto de la columna que cumple la máscara (sin máscara, el más alto sólido o líquido). */

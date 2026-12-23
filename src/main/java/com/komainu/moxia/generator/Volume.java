@@ -19,10 +19,21 @@ public interface Volume {
 
     int maximumZ();
 
-    /** La columna (x, z) pertenece a la selección: basta con que la contenga a alguna altura de prueba. */
+    /**
+     * La columna (x, z) pertenece a la selección: la contiene a alguna altura. Se prueban antes el fondo, el medio y lo
+     * alto, que en casi todas bastan; en una selección inclinada hay columnas que solo están entre medias.
+     */
     default boolean containsColumn(int x, int z) {
         int middle = (minimumY() + maximumY()) >> 1;
-        return contains(x, minimumY(), z) || contains(x, middle, z) || contains(x, maximumY(), z);
+        if (contains(x, minimumY(), z) || contains(x, middle, z) || contains(x, maximumY(), z)) {
+            return true;
+        }
+        for (int y = minimumY() + 1; y < maximumY(); y++) {
+            if (contains(x, y, z)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     default int sizeX() {

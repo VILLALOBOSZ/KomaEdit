@@ -1,6 +1,7 @@
 package com.komainu.moxia.generator;
 
 import com.komainu.moxia.noise.NoiseSpec;
+import com.komainu.moxia.shape.GeometryLimitException;
 import com.komainu.moxia.shape.tube.TubeFormula;
 import it.unimi.dsi.fastutil.longs.Long2DoubleMap;
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
@@ -125,10 +126,11 @@ public final class FlowField {
         Field field = new Field(settings);
         SplittableRandom random = new SplittableRandom(settings.seed());
         boolean surfaceMode = settings.heightmap() != null;
-        LongArrayList starts = startCandidates(settings, volume, terrain, surfaceMode, out);
-        long area = surfaceMode ? columns(volume) : volumeCount(volume, out);
+        Starts starts = new Starts(settings, volume, terrain, surfaceMode,
+                startCandidates(settings, volume, terrain, surfaceMode, out), random, out);
         int lines = settings.percent()
-                ? (int) Math.min(MAX_LINES, Math.round(area * settings.lines() / 100.0))
+                ? (int) Math.min(MAX_LINES, Math.round((surfaceMode ? columns(volume) : volumeCount(volume, out))
+                * settings.lines() / 100.0))
                 : (int) Math.min(MAX_LINES, Math.round(settings.lines()));
         if ((long) lines * settings.iterations() > MAX_STEPS) {
             throw new IllegalArgumentException("Demasiado trabajo: " + lines + " líneas × " + settings.iterations()
@@ -142,13 +144,13 @@ public final class FlowField {
         int minimumZ = volume.minimumZ() - padding;
         int maximumZ = volume.maximumZ() + padding;
 
-        Long2DoubleOpenHashMap strength = new Long2DoubleOpenHashMap();
+        Trails strength = new Trails(settings, out.limit());
         LongOpenHashSet visited = new LongOpenHashSet();
         double[] position = new double[3];
         double[] direction = new double[3];
         double[] flow = new double[3];
         for (int line = 0; line < lines; line++) {
-            if (!start(settings, volume, terrain, surfaceMode, starts, random, position)) {
+            if (!starts.next(position)) {
                 break;
             }
             visited.clear();
@@ -198,7 +200,7 @@ public final class FlowField {
                 }
             }
         }
-        write(settings, volume, terrain, surfaceMode, paletteSize, strength, out);
+        write(settings, volume, terrain, surfaceMode, paletteSize, strength.sums, out);
     }
 
     /**
@@ -206,7 +208,7 @@ public final class FlowField {
      * mapa de alturas cada muestra baja o sube a la superficie de su columna.
      */
     private static void deposit(double[] from, double[] to, double weight, Volume volume, Terrain terrain,
-                                Settings settings, Long2DoubleOpenHashMap strength, LongOpenHashSet visited) {
+                                Settings settings, Trails strength, LongOpenHashSet visited) {
         boolean surfaceMode = settings.heightmap() != null;
         double dx = to[0] - from[0];
         double dy = to[1] - from[1];
@@ -227,7 +229,34 @@ public final class FlowField {
             }
             long key = PackedBlockPlan.pack(x, y, z);
             if (visited.add(key)) {
-                strength.addTo(key, weight);
+                strength.add(key, weight);
+            }
+        }
+    }
+
+    /**
+     * La fuerza acumulada en cada bloque pisado. Si ya hay más bloques de los que caben, se para ahí: antes se
+     * calculaban todas las líneas (hasta agotar la memoria) y el límite se miraba al escribir.
+     */
+    private static final class Trails {
+        private final Long2DoubleOpenHashMap sums = new Long2DoubleOpenHashMap();
+        private final int limit;
+        private final long ceiling;
+
+        private Trails(Settings settings, int limit) {
+            this.limit = limit;
+            // Con fuerza negativa (-p) un bloque pisado puede acabar en cero y no ponerse: se deja más margen.
+            ceiling = Math.min(settings.progressionStart(), settings.progressionEnd()) < 0.0 ? 4L * limit : limit;
+        }
+
+        private void add(long key, double weight) {
+            // Un paso sin fuerza (el principio de -p 0:1) no pone nada por sí solo.
+            if (weight == 0.0) {
+                return;
+            }
+            sums.addTo(key, weight);
+            if (sums.size() > ceiling) {
+                throw new GeometryLimitException(limit);
             }
         }
     }
@@ -312,37 +341,169 @@ public final class FlowField {
         return candidates;
     }
 
-    /** Elige el punto de salida de una línea; {@code false} si no encuentra ninguno válido. */
-    private static boolean start(Settings settings, Volume volume, Terrain terrain, boolean surfaceMode,
-                                 LongArrayList candidates, SplittableRandom random, double[] position) {
-        double[] jitter = settings.jitter();
-        for (int attempt = 0; attempt < 64; attempt++) {
-            if (candidates != null) {
-                long key = candidates.getLong(random.nextInt(candidates.size()));
-                position[0] = PackedBlockPlan.unpackX(key) + 0.5;
-                position[1] = PackedBlockPlan.unpackY(key) + 0.5;
-                position[2] = PackedBlockPlan.unpackZ(key) + 0.5;
-            } else {
-                position[0] = volume.minimumX() + random.nextDouble() * volume.sizeX();
-                position[1] = volume.minimumY() + random.nextDouble() * volume.sizeY();
-                position[2] = volume.minimumZ() + random.nextDouble() * volume.sizeZ();
+    /**
+     * De dónde sale cada línea. Primero se prueban puntos al azar de la caja de la zona; si está casi vacía (una
+     * selección inclinada llena una parte entre miles) no se acierta nunca, así que se cuentan los bloques reales y se
+     * sale de uno de ellos.
+     */
+    private static final class Starts {
+        private static final int ATTEMPTS = 64;
+        private final Settings settings;
+        private final Volume volume;
+        private final Terrain terrain;
+        private final boolean surfaceMode;
+        /** Con máscara, los puntos posibles; {@code null} sin ella. */
+        private final LongArrayList candidates;
+        private final SplittableRandom random;
+        private final GeneratedBlocks out;
+        private Blocks blocks;
+
+        private Starts(Settings settings, Volume volume, Terrain terrain, boolean surfaceMode, LongArrayList candidates,
+                       SplittableRandom random, GeneratedBlocks out) {
+            this.settings = settings;
+            this.volume = volume;
+            this.terrain = terrain;
+            this.surfaceMode = surfaceMode;
+            this.candidates = candidates;
+            this.random = random;
+            this.out = out;
+        }
+
+        /** Deja en {@code position} el punto de salida de una línea; {@code false} si en la zona no hay ninguno. */
+        private boolean next(double[] position) {
+            if (candidates == null && blocks == null) {
+                for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
+                    position[0] = volume.minimumX() + random.nextDouble() * volume.sizeX();
+                    position[1] = volume.minimumY() + random.nextDouble() * volume.sizeY();
+                    position[2] = volume.minimumZ() + random.nextDouble() * volume.sizeZ();
+                    if (jittered(position)) {
+                        return true;
+                    }
+                }
+                blocks = new Blocks(volume, surfaceMode ? terrain : null, out);
             }
-            position[0] += (random.nextDouble() * 2.0 - 1.0) * jitter[0];
-            position[1] += (random.nextDouble() * 2.0 - 1.0) * jitter[1];
-            position[2] += (random.nextDouble() * 2.0 - 1.0) * jitter[2];
+            for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
+                if (!block(position)) {
+                    return false;
+                }
+                if (jittered(position)) {
+                    return true;
+                }
+            }
+            // El temblor (-j) la saca siempre de la zona: sale del propio bloque.
+            return block(position) && settle(position);
+        }
+
+        /** Un punto de un bloque de la zona (con máscara, el centro de uno que la cumple). */
+        private boolean block(double[] position) {
+            if (candidates == null) {
+                return blocks.pick(random, position);
+            }
+            long key = candidates.getLong(random.nextInt(candidates.size()));
+            position[0] = PackedBlockPlan.unpackX(key) + 0.5;
+            position[1] = PackedBlockPlan.unpackY(key) + 0.5;
+            position[2] = PackedBlockPlan.unpackZ(key) + 0.5;
+            return true;
+        }
+
+        private boolean jittered(double[] position) {
+            double[] jitter = settings.jitter();
+            for (int axis = 0; axis < 3; axis++) {
+                position[axis] += (random.nextDouble() * 2.0 - 1.0) * jitter[axis];
+            }
+            return settle(position);
+        }
+
+        /** Si se puede salir de ahí; en el mapa de alturas, lleva el punto a la superficie de su columna. */
+        private boolean settle(double[] position) {
             int x = (int) Math.floor(position[0]);
             int z = (int) Math.floor(position[2]);
             if (surfaceMode) {
                 int top = volume.containsColumn(x, z) ? terrain.surface(x, z) : Terrain.NONE;
-                if (top != Terrain.NONE) {
-                    position[1] = top + 0.5;
-                    return true;
+                if (top == Terrain.NONE) {
+                    return false;
                 }
-            } else if (candidates != null || volume.contains(x, (int) Math.floor(position[1]), z)) {
+                position[1] = top + 0.5;
                 return true;
             }
+            return candidates != null || volume.contains(x, (int) Math.floor(position[1]), z);
         }
-        return false;
+    }
+
+    /**
+     * Los bloques de una zona (o sus columnas con superficie), para sacar uno al azar. No los guarda, que pueden ser
+     * millones: solo cuántos hay en cada tramo de {@value #SPAN} posiciones de la caja.
+     */
+    private static final class Blocks {
+        private static final int SPAN = 256;
+        private final Volume volume;
+        private final Terrain surface;
+        /** Bloques que hay hasta el final de cada tramo. */
+        private final long[] until;
+        private final long positions;
+
+        /** @param surface con mapa de alturas, el terreno; {@code null} sin él */
+        private Blocks(Volume volume, Terrain surface, GeneratedBlocks out) {
+            this.volume = volume;
+            this.surface = surface;
+            positions = (long) volume.sizeX() * volume.sizeZ() * (surface == null ? volume.sizeY() : 1);
+            until = new long[(int) ((positions + SPAN - 1) / SPAN)];
+            long count = 0;
+            for (long position = 0; position < positions; position++) {
+                out.checkCancelled();
+                if (inside(position)) {
+                    count++;
+                }
+                until[(int) (position / SPAN)] = count;
+            }
+        }
+
+        private int x(long position) {
+            return volume.minimumX() + (int) (position % volume.sizeX());
+        }
+
+        private int z(long position) {
+            return volume.minimumZ() + (int) (position / volume.sizeX() % volume.sizeZ());
+        }
+
+        private int y(long position) {
+            return volume.minimumY() + (int) (position / volume.sizeX() / volume.sizeZ());
+        }
+
+        private boolean inside(long position) {
+            int x = x(position);
+            int z = z(position);
+            return surface == null ? volume.contains(x, y(position), z)
+                    : volume.containsColumn(x, z) && surface.surface(x, z) != Terrain.NONE;
+        }
+
+        private boolean pick(SplittableRandom random, double[] into) {
+            long total = until.length == 0 ? 0 : until[until.length - 1];
+            if (total == 0) {
+                return false;
+            }
+            long wanted = random.nextLong(total);
+            int low = 0;
+            int high = until.length - 1;
+            while (low < high) {
+                int middle = (low + high) >>> 1;
+                if (until[middle] > wanted) {
+                    high = middle;
+                } else {
+                    low = middle + 1;
+                }
+            }
+            long left = wanted - (low == 0 ? 0 : until[low - 1]);
+            for (long position = (long) low * SPAN; position < positions; position++) {
+                if (inside(position) && left-- == 0) {
+                    into[0] = x(position) + random.nextDouble();
+                    into[1] = y(position) + random.nextDouble();
+                    into[2] = z(position) + random.nextDouble();
+                    return true;
+                }
+            }
+            return false;
+        }
     }
 
     private static long columns(Volume volume) {
