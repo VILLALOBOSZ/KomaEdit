@@ -106,6 +106,10 @@ public final class StudioView {
     /** En Trayectoria, el pie construye la herramienta que llevó allí (no la figura). */
     private boolean toolCreation;
     private long lastHistoryRequest = Long.MIN_VALUE / 2;
+    /** El último salto en el historial del mundo: lo que contaba entonces el servidor, a qué fila y cuándo. */
+    private StudioHost.WorldHistory travelledFrom;
+    private int travelledTo;
+    private long travelledAt;
 
     // ── Estado ──────────────────────────────────────────────────────────────────────────────────────────
 
@@ -1163,6 +1167,9 @@ public final class StudioView {
      */
     private void drawHistory(StudioUi ui, StudioHost host) {
         StudioHost.WorldHistory history = host.worldHistory();
+        if (!history.equals(travelledFrom)) {
+            travelledFrom = null;
+        }
         List<StudioHost.WorldHistory.Entry> entries = history.entries();
         int rows = Math.min(HISTORY_ROWS, entries.size());
         Rect box = historyBounds(rows);
@@ -1195,7 +1202,7 @@ public final class StudioView {
             int target = index;
             ui.register(row)
                     .tooltip(entry.label() + "\n" + blocks + "\n" + host.tr(undone ? "gui.komaedit.history.redo_to"
-                            : "gui.komaedit.history.undo_to"))
+                            : current ? "gui.komaedit.history.here" : "gui.komaedit.history.undo_to"))
                     .onClick(() -> travel(host, history, target));
             y += 16;
         }
@@ -1220,25 +1227,35 @@ public final class StudioView {
         ui.canvas().endOverlay();
     }
 
-    /** Deshace o rehace hasta dejar la fila {@code target} como la última hecha. */
+    /** Deshace o rehace hasta dejar la fila {@code target} como la última hecha: con {@code target} deshechas. */
     static int[] steps(StudioHost.WorldHistory history, int target) {
         int undone = history.undone();
-        if (target >= undone) {
-            return new int[]{target - undone + 1, 0};
-        }
-        return new int[]{0, undone - target};
+        return new int[]{Math.max(0, target - undone), Math.max(0, undone - target)};
     }
 
+    /**
+     * Va a la fila {@code target}. Hasta que el servidor cuente el salto, el siguiente clic parte de donde va a quedar
+     * y no de lo que él contó antes (un doble clic pedía los mismos pasos dos veces); si no lo hizo, porque aún no se
+     * podía deshacer, al rato vuelve a mandar lo suyo.
+     */
     private void travel(StudioHost host, StudioHost.WorldHistory history, int target) {
-        int[] steps = steps(history, target);
+        boolean pending = history.equals(travelledFrom) && host.now() - travelledAt < 2 * ToolsPanel.REFRESH_MILLIS;
+        int[] steps = steps(pending ? new StudioHost.WorldHistory(history.entries(), travelledTo) : history, target);
+        if (steps[0] == 0 && steps[1] == 0) {
+            return;
+        }
+        travelledFrom = history;
+        travelledTo = target;
+        travelledAt = host.now();
         for (int step = 0; step < steps[0]; step++) {
             host.worldUndo();
         }
         for (int step = 0; step < steps[1]; step++) {
             host.worldRedo();
         }
-        host.status(host.tr(steps[0] > 0 ? "gui.komaedit.history.undone_steps" : "gui.komaedit.history.redone_steps",
-                Math.max(steps[0], steps[1])));
+        int count = Math.max(steps[0], steps[1]);
+        host.status(host.tr(com.komainu.moxia.studio.Plural.key(steps[0] > 0 ? "gui.komaedit.history.undone_steps"
+                : "gui.komaedit.history.redone_steps", count), count));
         host.requestState();
     }
 
