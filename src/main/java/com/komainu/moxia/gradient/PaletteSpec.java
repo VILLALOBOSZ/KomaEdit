@@ -21,7 +21,10 @@ import java.util.function.Function;
  */
 public final class PaletteSpec {
     public static final int MAX_ENTRIES = 256;
+    /** Lo que se escribe de una vez en una orden o un campo. */
     private static final int MAX_LENGTH = 1_024;
+    /** Grupos {@code [ ... ]} uno dentro de otro: más que los que caben escritos; un código puede traer miles. */
+    private static final int MAX_GROUPS = 512;
 
     private PaletteSpec() {
     }
@@ -34,16 +37,30 @@ public final class PaletteSpec {
      * @param userPalettes busca las paletas guardadas ({@code #nombre}); {@code null} si no hay almacén disponible
      */
     public static List<String> parse(String input, Function<String, String> userPalettes) {
+        String text = trimmed(input);
+        if (text.length() > MAX_LENGTH) {
+            throw new IllegalArgumentException("La paleta admite como mucho " + MAX_LENGTH + " caracteres");
+        }
+        return entries(text, userPalettes);
+    }
+
+    /**
+     * Una paleta ya desplegada (guardada, de un código o de un paquete): sin el tope de lo que se escribe, porque
+     * {@code [##A,##B]*4} ocupa poco escrita y mucho bloque a bloque. El tamaño del texto lo limita quien la trae.
+     */
+    public static List<String> stored(String text) {
+        return entries(trimmed(text), null);
+    }
+
+    private static String trimmed(String input) {
         if (input == null || input.isBlank()) {
             throw new IllegalArgumentException("La paleta está vacía");
         }
         String text = input.trim();
-        if (text.endsWith("=")) {
-            text = text.substring(0, text.length() - 1).trim();
-        }
-        if (text.length() > MAX_LENGTH) {
-            throw new IllegalArgumentException("La paleta admite como mucho " + MAX_LENGTH + " caracteres");
-        }
+        return text.endsWith("=") ? text.substring(0, text.length() - 1).trim() : text;
+    }
+
+    private static List<String> entries(String text, Function<String, String> userPalettes) {
         Parser parser = new Parser(text, userPalettes, 0);
         List<String> result = parser.list();
         if (parser.position < text.length()) {
@@ -65,6 +82,7 @@ public final class PaletteSpec {
         private final Function<String, String> userPalettes;
         private final int depth;
         private int position;
+        private int groups;
 
         private Parser(String text, Function<String, String> userPalettes, int depth) {
             if (depth > 8) {
@@ -137,7 +155,11 @@ public final class PaletteSpec {
             }
             if (peek() == '[') {
                 position++;
+                if (++groups > MAX_GROUPS) {
+                    throw new IllegalArgumentException("La paleta anida demasiados grupos [ ]");
+                }
                 List<String> group = list();
+                groups--;
                 skipSpaces();
                 if (position >= text.length() || peek() != ']') {
                     throw new IllegalArgumentException("Falta el ] de cierre en la paleta");
