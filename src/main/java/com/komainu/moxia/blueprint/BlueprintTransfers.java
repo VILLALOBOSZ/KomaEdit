@@ -2,6 +2,7 @@ package com.komainu.moxia.blueprint;
 
 import com.komainu.moxia.feedback.Feedback;
 import com.komainu.moxia.performance.PlayerLeave;
+import com.komainu.moxia.performance.RequestBudget;
 import com.komainu.moxia.permission.KomaPermissions;
 import com.komainu.moxia.share.ShareConfig;
 import com.komainu.moxia.share.ShareService;
@@ -28,8 +29,11 @@ public final class BlueprintTransfers {
     private static final int BYTES_PER_TICK = 32 * 1024;
     /** Una subida a medias que no avanza en este tiempo se olvida. */
     private static final long STALE_MILLIS = 120_000L;
-    /** Trozos de subida por jugador y tick como mucho (el cliente manda dos): más deprisa, la subida se corta. */
-    private static final int UPLOAD_CHUNKS_PER_TICK = 8;
+    /**
+     * Trozos de subida por jugador (el cliente manda 40 por segundo): más deprisa, la subida se corta. Se mide por tiempo
+     * y con saldo: después de un tirón del servidor o de la red llegan juntos los de varios segundos.
+     */
+    private static final RequestBudget UPLOAD_PACE = new RequestBudget(512, 160.0);
     private static final Map<UUID, FileChunks.Queue> DOWNLOADS = new ConcurrentHashMap<>();
     /**
      * Subidas a medias entre todos los jugadores y lo que ocupan, como mucho: muchos jugadores (o bots) empezando
@@ -37,7 +41,6 @@ public final class BlueprintTransfers {
      */
     private static final FileChunks.Pool UPLOAD_POOL = new FileChunks.Pool(4, 32L * 1024 * 1024);
     private static final Map<UUID, FileChunks.Assembler> UPLOADS = new ConcurrentHashMap<>();
-    private static final Map<UUID, Integer> CHUNKS_THIS_TICK = new ConcurrentHashMap<>();
     /** La subida que se rechazó al empezar (sin permiso, sin cuota): sus trozos se ignoran sin repetir el aviso. */
     private static final Map<UUID, Integer> REFUSED = new ConcurrentHashMap<>();
     private static final AtomicInteger TRANSFERS = new AtomicInteger();
@@ -57,7 +60,7 @@ public final class BlueprintTransfers {
             if (upload != null) {
                 upload.clear();
             }
-            CHUNKS_THIS_TICK.remove(handler.player.getUuid());
+            UPLOAD_PACE.forget(handler.player.getUuid());
             REFUSED.remove(handler.player.getUuid());
         });
     }
@@ -89,7 +92,7 @@ public final class BlueprintTransfers {
         int max = (int) Math.min(FileChunks.MAX_BYTES, ShareConfig.limits().maxFileBytes());
         FileChunks.Assembler assembler = UPLOADS.computeIfAbsent(id, key -> new FileChunks.Assembler(max,
                 UPLOAD_POOL));
-        if (CHUNKS_THIS_TICK.merge(id, 1, Integer::sum) > UPLOAD_CHUNKS_PER_TICK) {
+        if (tooFast(id, System.nanoTime())) {
             assembler.clear();
             refuse(player, chunk, "llega demasiado deprisa");
             return;
@@ -121,13 +124,17 @@ public final class BlueprintTransfers {
         });
     }
 
+    /** ¿Llega este trozo más deprisa de lo que manda un cliente? */
+    static boolean tooFast(UUID id, long nanos) {
+        return !UPLOAD_PACE.allow(id, nanos);
+    }
+
     private static void refuse(ServerPlayerEntity player, FileChunks.Chunk chunk, String why) {
         REFUSED.put(player.getUuid(), chunk.transfer());
         Feedback.error(player, "No se pudo subir «" + chunk.name() + "»: " + why);
     }
 
     private static void tick(MinecraftServer server) {
-        CHUNKS_THIS_TICK.clear();
         if (!UPLOADS.isEmpty()) {
             long before = System.currentTimeMillis() - STALE_MILLIS;
             UPLOADS.values().removeIf(assembler -> {

@@ -249,7 +249,7 @@ public final class EditorActionService {
      * ¿Están cargados todos los chunks de la caja? Copiar no genera terreno: con la selección en chunks sin cargar,
      * WorldEdit los cargaba (o generaba) uno tras otro sin soltar el hilo del servidor.
      */
-    static boolean loaded(int minX, int minZ, int maxX, int maxZ, ChunkCheck chunks) {
+    public static boolean loaded(int minX, int minZ, int maxX, int maxZ, ChunkCheck chunks) {
         for (int chunkX = minX >> 4; chunkX <= maxX >> 4; chunkX++) {
             for (int chunkZ = minZ >> 4; chunkZ <= maxZ >> 4; chunkZ++) {
                 if (!chunks.loaded(chunkX, chunkZ)) {
@@ -261,7 +261,7 @@ public final class EditorActionService {
     }
 
     @FunctionalInterface
-    interface ChunkCheck {
+    public interface ChunkCheck {
         boolean loaded(int chunkX, int chunkZ);
     }
 

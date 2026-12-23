@@ -53,7 +53,7 @@ public final class PaletteKind extends NamedKind {
 
     @Override
     JsonObject data(String value) {
-        return item("", PaletteSpec.parse(value)).data();
+        return item("", PaletteSpec.stored(value)).data();
     }
 
     @Override
@@ -61,7 +61,7 @@ public final class PaletteKind extends NamedKind {
         String text = ShareText.setting("La paleta", string(data, "e"), NamedDefinitions.MAX_VALUE_LENGTH);
         // Sin almacén de paletas: un #nombre de quien la exportó no existe aquí.
         List<String> entries = new ArrayList<>();
-        for (String entry : PaletteSpec.parse(text, null)) {
+        for (String entry : PaletteSpec.stored(text)) {
             entries.add(check.block(entry));
         }
         return compact(entries);

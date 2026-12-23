@@ -2,7 +2,6 @@ package com.komainu.moxia.terrain;
 
 import com.komainu.moxia.KomaEditMod;
 import com.komainu.moxia.feedback.Feedback;
-import com.komainu.moxia.performance.AsyncEngine;
 import com.komainu.moxia.performance.PlayerLeave;
 import com.komainu.moxia.performance.ServerWork;
 import com.komainu.moxia.permission.KomaPermissions;
@@ -29,7 +28,11 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -40,8 +43,10 @@ import java.util.concurrent.Executors;
  *
  * <p>La captura lee la superficie de cada columna en el hilo del servidor, repartida entre ticks como un carril de
  * {@link ServerWork} (un chunk sin cargar como mucho por tick): parte del mapa de alturas sin hojas y baja hasta el
- * primer bloque de suelo, sin troncos, plantas ni, si se pide, agua. El sello se calcula y se guarda en un worker de
- * {@link AsyncEngine} ({@link StampCapture}, {@link OwnStamps}).</p>
+ * primer bloque de suelo, sin troncos, plantas ni, si se pide, agua; en una dimensión con techo, desde lo alto de la
+ * selección ({@link StampCeiling}). El sello se calcula y se guarda en el hilo de los sellos ({@link StampCapture},
+ * {@link OwnStamps}), no en {@code AsyncEngine}: ahí cortaba el cálculo que tuviera en marcha el jugador, y el
+ * siguiente lo cortaba a él.</p>
  */
 public final class StampService {
     /** Capturar sellos del mundo y borrar o describir los propios. */
@@ -56,10 +61,17 @@ public final class StampService {
     private static final int MAX_SCAN = 96;
     private static final int PREVIEW_BYTES_PER_TICK = 48 * 1024;
     private static final long CATALOG_COOLDOWN_MILLIS = 250L;
+    /** Las capturas en marcha, desde que se empiezan a leer hasta que se van a guardar. */
     private static final Map<UUID, Capture> JOBS = new ConcurrentHashMap<>();
     /** Las miniaturas que se le deben a cada jugador: sin repetir y con tope ({@link StampPreviewOutbox}). */
     private static final Map<UUID, StampPreviewOutbox<OwnStamps.Preview>> OUTBOX = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> LAST_CATALOG = new ConcurrentHashMap<>();
+    /** A quién se le debe el catálogo: se lista una vez para todos los que esperan ({@link #sendCatalogs}). */
+    private static final Set<UUID> CATALOG_WAITING = ConcurrentHashMap.newKeySet();
+    /**
+     * El hilo de los sellos: listar la carpeta, guardar, borrar y las miniaturas. Listar lee todos los PNG (100 sellos,
+     * de 2 a 4 segundos la primera vez), así que nunca se hace en el del servidor.
+     */
     private static final ExecutorService PREVIEWS = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "KomaEdit sellos");
         thread.setDaemon(true);
@@ -79,17 +91,17 @@ public final class StampService {
         ServerWork.lane(new ServerWork.Lane() {
             @Override
             public void owners(Collection<UUID> into) {
-                for (UUID owner : JOBS.keySet()) {
-                    if (!ServerWork.paused(owner)) {
+                JOBS.forEach((owner, capture) -> {
+                    if (!capture.calculating && !ServerWork.paused(owner)) {
                         into.add(owner);
                     }
-                }
+                });
             }
 
             @Override
             public boolean step(MinecraftServer server, UUID owner, long deadline) {
                 Capture capture = JOBS.get(owner);
-                if (capture == null) {
+                if (capture == null || capture.calculating) {
                     return false;
                 }
                 ServerPlayerEntity player = server.getPlayerManager().getPlayer(owner);
@@ -104,7 +116,6 @@ public final class StampService {
                 if (!capture.step(deadline)) {
                     return true;
                 }
-                JOBS.remove(owner);
                 capture.finish(server, player);
                 return false;
             }
@@ -113,12 +124,14 @@ public final class StampService {
             JOBS.clear();
             OUTBOX.clear();
             LAST_CATALOG.clear();
+            CATALOG_WAITING.clear();
             OwnStampIndex.clear();
         });
         PlayerLeave.register((handler, server) -> {
             JOBS.remove(handler.player.getUuid());
             OUTBOX.remove(handler.player.getUuid());
             LAST_CATALOG.remove(handler.player.getUuid());
+            CATALOG_WAITING.remove(handler.player.getUuid());
         });
     }
 
@@ -139,8 +152,7 @@ public final class StampService {
         if (StampLibrary.has(name)) {
             throw new IllegalArgumentException("«" + name + "» es un sello de serie; elige otro nombre");
         }
-        OwnStamps.Entry existing = stamps.find(name);
-        if (existing != null && !replace) {
+        if (stamps.taken(name) && !replace) {
             throw new IllegalArgumentException("Ya hay un sello propio «" + name + "»; usa otro nombre o -r para"
                     + " sustituirlo");
         }
@@ -163,11 +175,16 @@ public final class StampService {
         Feedback.status(player, "Sello «" + name + "»: leyendo " + sizeX + " × " + sizeZ + " columnas…");
     }
 
+    /** Deja la captura en marcha del jugador sin guardar nada, si la hay. Devuelve qué se paró, para el aviso. */
+    public static Optional<String> cancel(UUID owner) {
+        return Optional.ofNullable(JOBS.remove(owner)).map(capture -> "captura del sello «" + capture.name + "»");
+    }
+
     /** {@code mio_1}, {@code mio_2}…: el primero que no esté cogido. */
     static String freeName(OwnStamps stamps) {
         for (int number = 1; number < 10_000; number++) {
             String name = "mio_" + number;
-            if (stamps.find(name) == null) {
+            if (!stamps.taken(name)) {
                 return name;
             }
         }
@@ -192,7 +209,13 @@ public final class StampService {
         private final boolean unlimited;
         private final String source;
         private final int centerY;
+        /** El bloque más alto del techo, en una dimensión que lo tenga. */
+        private final int ceiling;
+        /** Hay techo y la selección está por debajo de él. */
+        private final boolean underCeiling;
         private final BlockPos.Mutable position = new BlockPos.Mutable();
+        /** Ya se ha leído todo: lo que queda es del hilo de los sellos. */
+        private volatile boolean calculating;
         private int next;
 
         Capture(UUID owner, String author, ServerWorld world, Region region, int minimumX, int minimumZ,
@@ -214,6 +237,8 @@ public final class StampService {
             this.unlimited = unlimited;
             this.source = source;
             this.centerY = region.getCenter().toBlockPoint().y();
+            this.ceiling = world.getBottomY() + world.getLogicalHeight() - 1;
+            this.underCeiling = world.getDimension().hasCeiling() && region.getMinimumPoint().y() < ceiling;
         }
 
         /** Lee columnas hasta el plazo; {@code true} cuando ha terminado. Un chunk sin cargar se carga y se para. */
@@ -244,12 +269,19 @@ public final class StampService {
                 return;
             }
             int top = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+            if (underCeiling) {
+                top = StampCeiling.from(Math.min(top, ceiling), region.getMaximumPoint().y(), world.getBottomY(),
+                        y -> !world.getBlockState(position.set(x, y, z)).isSolidBlock(world, position));
+            }
             int bottom = Math.max(world.getBottomY(), top - MAX_SCAN);
             boolean water = false;
             for (int y = top; y >= bottom; y--) {
                 BlockState state = world.getBlockState(position.set(x, y, z));
+                if (state.isAir()) {
+                    continue;
+                }
                 String id = Registries.BLOCK.getId(state.getBlock()).toString();
-                TerrainCell cell = TerrainCell.classify(id, state.isAir(), !state.getFluidState().isEmpty(),
+                TerrainCell cell = TerrainCell.classify(id, false, !state.getFluidState().isEmpty(),
                         state.isSolidBlock(world, position));
                 if (cell == TerrainCell.GROUND) {
                     columns.set(column, row, y, water, id);
@@ -266,22 +298,36 @@ public final class StampService {
             columns.set(column, row, StampCapture.NONE, water, null);
         }
 
-        /** Calcula y guarda en un worker; avisa y manda el catálogo nuevo a todos. */
+        /**
+         * Calcula y guarda en el hilo de los sellos, que no se interrumpe; avisa y manda el catálogo nuevo a todos.
+         * Mientras calcula se puede cancelar ({@link StampService#cancel}); una vez que empieza a guardar, no.
+         */
         void finish(MinecraftServer server, ServerPlayerEntity player) {
             Feedback.status(player, "Sello «" + name + "»: calculando…");
+            calculating = true;
             OwnStamps stamps = TerrainService.ownStamps();
             String authorId = owner.toString();
             long created = System.currentTimeMillis();
-            AsyncEngine.submit(owner, "Sello " + name,
-                    () -> StampCapture.build(name, columns, category, TerrainService.CANCELLATION),
-                    result -> PREVIEWS.execute(() -> save(server, stamps, result, authorId, created)),
-                    throwable -> failed(server, throwable));
+            PREVIEWS.execute(() -> {
+                try {
+                    StampCapture.Result result = StampCapture.build(name, columns, category, () -> {
+                        if (JOBS.get(owner) != this) {
+                            throw new CancellationException();
+                        }
+                    });
+                    if (JOBS.remove(owner, this)) {
+                        save(server, stamps, result, authorId, created);
+                    }
+                } catch (CancellationException exception) {
+                    // Quien la canceló ya lo sabe.
+                } catch (RuntimeException exception) {
+                    failed(server, exception);
+                } finally {
+                    JOBS.remove(owner, this);
+                }
+            });
         }
 
-        /**
-         * En el hilo de los sellos, que no se interrumpe: en el cálculo, cualquier otro clic del jugador (o cancelar,
-         * cambiar de dimensión o irse) lo cortaba a medio escribir, y quedaba el PNG sin su JSON.
-         */
         private void save(MinecraftServer server, OwnStamps stamps, StampCapture.Result result, String authorId,
                           long created) {
             OwnStamp meta = new OwnStamp(name, author, authorId, description, created, columns.sizeX(),
@@ -310,7 +356,7 @@ public final class StampService {
         private void failed(MinecraftServer server, Throwable throwable) {
             server.execute(() -> {
                 ServerPlayerEntity current = server.getPlayerManager().getPlayer(owner);
-                if (current != null && !(throwable instanceof java.util.concurrent.CancellationException)) {
+                if (current != null) {
                     Feedback.error(current, "Sello «" + name + "»: " + TerrainService.readable(throwable));
                 }
             });
@@ -319,19 +365,65 @@ public final class StampService {
 
     // ---------------------------------------------------------------- borrar y describir
 
-    public static void delete(ServerPlayerEntity player, String name) {
+    public static void delete(ServerPlayerEntity player, String input) {
         KomaPermissions.require(player, CAPTURE);
-        TerrainService.ownStamps().delete(name, player.getUuid().toString(), KomaPermissions.can(player, MANAGE));
-        Feedback.ok(player, "Sello «" + StampCatalog.normalize(name) + "» borrado");
-        sendCatalogToAll(player.getServer());
+        String name = StampCatalog.normalize(input);
+        boolean manage = KomaPermissions.can(player, MANAGE);
+        OwnStamps stamps = TerrainService.ownStamps();
+        MinecraftServer server = player.getServer();
+        UUID actor = player.getUuid();
+        PREVIEWS.execute(() -> {
+            try {
+                stamps.delete(name, actor.toString(), manage);
+                changed(server, actor, "Sello «" + name + "» borrado");
+            } catch (RuntimeException exception) {
+                refused(server, actor, exception);
+            }
+        });
     }
 
-    public static void describe(ServerPlayerEntity player, String name, String text) {
+    public static void describe(ServerPlayerEntity player, String input, String text) {
         KomaPermissions.require(player, CAPTURE);
-        TerrainService.ownStamps().describe(name, text, player.getUuid().toString(),
-                KomaPermissions.can(player, MANAGE));
-        Feedback.ok(player, "Descripción del sello «" + StampCatalog.normalize(name) + "» cambiada");
-        sendCatalogToAll(player.getServer());
+        String name = StampCatalog.normalize(input);
+        boolean manage = KomaPermissions.can(player, MANAGE);
+        OwnStamps stamps = TerrainService.ownStamps();
+        MinecraftServer server = player.getServer();
+        UUID actor = player.getUuid();
+        PREVIEWS.execute(() -> {
+            try {
+                stamps.describe(name, text, actor.toString(), manage);
+                changed(server, actor, "Descripción del sello «" + name + "» cambiada");
+            } catch (RuntimeException exception) {
+                refused(server, actor, exception);
+            }
+        });
+    }
+
+    /** De vuelta en el hilo del servidor: lo dice y manda el catálogo nuevo a todos. */
+    private static void changed(MinecraftServer server, UUID actor, String done) {
+        server.execute(() -> {
+            ServerPlayerEntity player = server.getPlayerManager().getPlayer(actor);
+            if (player != null) {
+                Feedback.ok(player, done);
+            }
+            sendCatalogToAll(server);
+        });
+    }
+
+    private static void refused(MinecraftServer server, UUID actor, RuntimeException exception) {
+        String reason = TerrainService.readable(exception);
+        server.execute(() -> {
+            ServerPlayerEntity player = server.getPlayerManager().getPlayer(actor);
+            if (player != null) {
+                Feedback.error(player, reason);
+            }
+        });
+    }
+
+    /** Todos los sellos propios, leídos en el hilo de los sellos: para sugerirlos y para {@code sello lista}. */
+    public static CompletableFuture<List<OwnStamps.Entry>> list() {
+        OwnStamps stamps = TerrainService.ownStamps();
+        return CompletableFuture.supplyAsync(() -> stamps.list(), PREVIEWS);
     }
 
     // ---------------------------------------------------------------- Studio
@@ -388,12 +480,54 @@ public final class StampService {
 
     /** El catálogo de los sellos propios para el Studio. */
     public static void sendCatalog(ServerPlayerEntity player) {
+        sendCatalogs(player.getServer(), List.of(player));
+    }
+
+    public static void sendCatalogToAll(MinecraftServer server) {
+        if (server != null) {
+            sendCatalogs(server, server.getPlayerManager().getPlayerList());
+        }
+    }
+
+    /**
+     * Lista la carpeta en el hilo de los sellos, una vez para todos los que esperan al empezar, y lo manda desde el del
+     * servidor. Quien lo pida después de empezar entra en el listado siguiente: puede haber cambiado algo.
+     */
+    private static void sendCatalogs(MinecraftServer server, Collection<ServerPlayerEntity> players) {
+        for (ServerPlayerEntity player : players) {
+            if (ServerPlayNetworking.canSend(player, StampPayloads.StampsCatalog.ID)) {
+                CATALOG_WAITING.add(player.getUuid());
+            }
+        }
+        if (CATALOG_WAITING.isEmpty()) {
+            return;
+        }
+        OwnStamps stamps = TerrainService.ownStamps();
+        PREVIEWS.execute(() -> {
+            List<UUID> viewers = new ArrayList<>(CATALOG_WAITING);
+            viewers.removeIf(viewer -> !CATALOG_WAITING.remove(viewer));
+            if (viewers.isEmpty()) {
+                return;
+            }
+            List<OwnStamps.Entry> entries = stamps.list();
+            server.execute(() -> {
+                for (UUID viewer : viewers) {
+                    ServerPlayerEntity player = server.getPlayerManager().getPlayer(viewer);
+                    if (player != null) {
+                        sendCatalog(player, entries);
+                    }
+                }
+            });
+        });
+    }
+
+    private static void sendCatalog(ServerPlayerEntity player, List<OwnStamps.Entry> entries) {
         if (!ServerPlayNetworking.canSend(player, StampPayloads.StampsCatalog.ID)) {
             return;
         }
         String viewer = player.getUuid().toString();
         List<OwnStampSummary> summaries = new ArrayList<>();
-        for (OwnStamps.Entry entry : TerrainService.ownStamps().list()) {
+        for (OwnStamps.Entry entry : entries) {
             OwnStamp meta = entry.meta();
             summaries.add(new OwnStampSummary(entry.name(), meta.author(), meta.description(), meta.category(),
                     (float) meta.heightRatio(), (float) entry.neutral(), entry.hash(), meta.sizeX(), meta.sizeZ(),
@@ -401,15 +535,6 @@ public final class StampService {
         }
         ServerPlayNetworking.send(player, new StampPayloads.StampsCatalog(summaries, KomaPermissions.can(player, CAPTURE),
                 KomaPermissions.can(player, MANAGE)));
-    }
-
-    public static void sendCatalogToAll(MinecraftServer server) {
-        if (server == null) {
-            return;
-        }
-        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-            sendCatalog(player);
-        }
     }
 
     private static void sendPreviews(MinecraftServer server) {

@@ -15,6 +15,7 @@ import com.komainu.moxia.preview.PreviewPreferences;
 import com.komainu.moxia.progress.ProgressLine;
 import com.komainu.moxia.region.RegionOperationService;
 import com.komainu.moxia.sculpt.SnapshotCaptureService;
+import com.komainu.moxia.terrain.StampService;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -222,6 +223,7 @@ final class PreviewCommands {
         if (RegionOperationService.cancel(id) | SnapshotCaptureService.cancel(id)) {
             stopped.add("lectura del mundo");
         }
+        StampService.cancel(id).ifPresent(stopped::add);
         if (AsyncEngine.cancel(id) | IvyService.cancel(id)) {
             stopped.add("cálculo");
         }

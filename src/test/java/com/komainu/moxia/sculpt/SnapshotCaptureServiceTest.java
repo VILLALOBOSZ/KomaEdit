@@ -1,7 +1,9 @@
 package com.komainu.moxia.sculpt;
 
+import com.komainu.moxia.edit.FakeStates;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.world.World;
+import com.sk89q.worldedit.world.block.BlockState;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -12,14 +14,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.LongSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -137,6 +142,64 @@ class SnapshotCaptureServiceTest {
         assertTrue(capture.complete());
         assertTrue(looks[0] <= capture.total() / 32, looks[0] + " miradas al reloj para " + capture.total()
                 + " bloques");
+    }
+
+    /** Un mundo cuyos chunks se sueltan en cuanto se lee otro; cuenta las cargas y da un estado por posición. */
+    private static World unloading(int[] loads, Map<BlockVector3, BlockState> given) {
+        long[] current = {Long.MIN_VALUE};
+        return (World) Proxy.newProxyInstance(World.class.getClassLoader(), new Class<?>[]{World.class},
+                (proxy, method, arguments) -> switch (method.getName()) {
+                    case "getMinY" -> -64;
+                    case "getMaxY" -> 319;
+                    case "getBlock" -> {
+                        BlockVector3 position = (BlockVector3) arguments[0];
+                        long chunk = (long) (position.x() >> 4) << 32 | (position.z() >> 4) & 0xFFFFFFFFL;
+                        if (chunk != current[0]) {
+                            current[0] = chunk;
+                            loads[0]++;
+                        }
+                        BlockState state = FakeStates.fake();
+                        given.put(position, state);
+                        yield state;
+                    }
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+    }
+
+    /**
+     * La foto iba por capas de la caja entera: cada capa cruzaba todos sus chunks, y los que no estaban cargados (un
+     * pincel grande a lo lejos) se cargaban en el hilo del servidor una vez por capa.
+     */
+    @Test
+    void eachChunkIsReadInOneGoAndEveryBlockLandsInItsPlace() {
+        int[] loads = {0};
+        Map<BlockVector3, BlockState> given = new HashMap<>();
+        // De -26 a 34 en X y Z: cinco chunks por lado.
+        WorldSnapshot.Capture capture = WorldSnapshot.begin(unloading(loads, given), BlockVector3.at(4, 64, 4), 30, 8);
+        while (!capture.complete()) {
+            capture.step(1_000, Long.MAX_VALUE, () -> 0L);
+        }
+        assertEquals(25, loads[0], "cada chunk, una vez");
+        assertEquals(61 * 17 * 61, given.size(), "cada bloque, una vez");
+        WorldSnapshot snapshot = capture.finish();
+        given.forEach((position, state) -> assertSame(state, snapshot.get(position.x(), position.y(), position.z()),
+                position.toString()));
+    }
+
+    /** Pasar a otro chunk puede cargarlo: se mira el reloj antes, no a los 64 bloques. */
+    @Test
+    void aTickLoadsOneSlowChunkAtMost() {
+        int[] loads = {0};
+        WorldSnapshot.Capture capture = WorldSnapshot.begin(unloading(loads, new HashMap<>()),
+                BlockVector3.at(4, 64, 4), 60, 0);
+        // Cargar un chunk cuesta 10 ms y el tick da 5.
+        int before = 0;
+        while (!capture.complete()) {
+            long start = loads[0] * 10_000_000L;
+            capture.step(Integer.MAX_VALUE, start + 5_000_000L, () -> loads[0] * 10_000_000L);
+            assertTrue(loads[0] - before <= 1, (loads[0] - before) + " chunks cargados en un tick");
+            before = loads[0];
+        }
     }
 
     /**

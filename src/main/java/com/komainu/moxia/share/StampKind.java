@@ -65,6 +65,11 @@ public final class StampKind implements ShareKind {
     }
 
     @Override
+    public List<String> nodes() {
+        return List.of(StampService.CAPTURE, StampService.USE, StampService.MANAGE, StampService.UNLIMITED);
+    }
+
+    @Override
     public List<String> names(ShareTarget target) {
         return stamps.get().list().stream().map(OwnStamps.Entry::name).toList();
     }
@@ -182,6 +187,12 @@ public final class StampKind implements ShareKind {
     @Override
     public boolean exists(ShareTarget target, String name) {
         return stamps.get().find(name) != null;
+    }
+
+    /** Unas décimas de segundo por sello: el PNG se descodifica, se vuelve a escribir y se repasa la carpeta. */
+    @Override
+    public boolean savesApart() {
+        return true;
     }
 
     @Override

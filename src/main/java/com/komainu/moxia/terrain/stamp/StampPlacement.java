@@ -68,6 +68,15 @@ public record StampPlacement(double radius, double angle, double scale, boolean 
         return value;
     }
 
+    /** ¿Cae ese punto en la imagen del sello, y no en una de sus partes transparentes? */
+    public boolean covers(HeightStamp stamp, double dx, double dz) {
+        double cos = Math.cos(angle);
+        double sin = Math.sin(angle);
+        double right = dx * cos + dz * sin;
+        double down = -dx * sin + dz * cos;
+        return stamp.covers(0.5 + (mirrored ? -right : right) / (2.0 * extent()), 0.5 + down / (2.0 * extent()));
+    }
+
     /**
      * Huella del sello: 1 dentro y 0 en su círculo, con una transición suave. Aplanar y suavizar la usan para que el
      * borde no deje escalón aunque el sello no llegue a cero.

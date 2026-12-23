@@ -18,6 +18,7 @@ import java.util.List;
  *     Data, BlockEntities}, Entities}}}; posiciones desde la esquina mínima y datos dentro de {@code Data}.</li>
  *     <li>v1 y v2: todo en la raíz, {@code BlockData} y los datos de bloques y entidades sueltos; la posición de las
  *     entidades es la del mundo, y el origen sale de {@code Metadata.WEOffset*}.</li>
+ *     <li>El bloque de los marcos y cuadros ({@link HangingTile}) es el del mundo en las tres.</li>
  * </ul>
  * Los biomas no se leen: ni Litematica ni las estructuras los llevan.
  */
@@ -91,12 +92,16 @@ public final class SpongeCodec {
         int[] indices = varints(blocks.getByteArray(dataKey), volume, palette.size());
 
         int[] offset = {0, 0, 0};
+        // Dónde estaba en el mundo la esquina mínima.
         int[] worldMin = {0, 0, 0};
         if (version >= 3) {
             int[] value = SchematicNbt.vector(body, "Offset");
             if (value != null) {
                 offset = value;
             }
+            int[] origin = SchematicNbt.vector(body.getCompound("Metadata").getCompound("WorldEdit"), "Origin");
+            worldMin = origin == null ? offset
+                    : new int[]{origin[0] + offset[0], origin[1] + offset[1], origin[2] + offset[2]};
         } else {
             int[] value = SchematicNbt.vector(body, "Offset");
             if (value != null) {
@@ -148,6 +153,9 @@ public final class SpongeCodec {
             if (version < 3) {
                 pos = new double[]{pos[0] - worldMin[0], pos[1] - worldMin[1], pos[2] - worldMin[2]};
             }
+            // El bloque de un marco o un cuadro es el del mundo en todas las versiones, también en la 3.
+            HangingTile.settle(data, pos[0], pos[1], pos[2],
+                    HangingTile.minus(HangingTile.of(data), worldMin[0], worldMin[1], worldMin[2]));
             entities.add(new SchematicData.Entity(pos[0], pos[1], pos[2], id, data));
         }
         if (dropped > 0) {
@@ -220,7 +228,14 @@ public final class SpongeCodec {
                 NbtCompound entry = new NbtCompound();
                 entry.putString("Id", entity.id());
                 entry.put("Pos", SchematicNbt.doubles(entity.x(), entity.y(), entity.z()));
-                entry.put("Data", entity.data().copy());
+                NbtCompound own = entity.data().copy();
+                int[] tile = HangingTile.of(own);
+                if (tile != null) {
+                    // WorldEdit lo mide desde la esquina del portapapeles, que está en Origin + Offset.
+                    HangingTile.put(own, HangingTile.minus(tile, -compact.offsetX(), -compact.offsetY(),
+                            -compact.offsetZ()));
+                }
+                entry.put("Data", own);
                 entities.add(entry);
             }
             body.put("Entities", entities);

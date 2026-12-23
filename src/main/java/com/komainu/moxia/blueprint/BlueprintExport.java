@@ -1,5 +1,6 @@
 package com.komainu.moxia.blueprint;
 
+import com.komainu.moxia.editor.EditorActionService;
 import com.komainu.moxia.feedback.Feedback;
 import com.komainu.moxia.permission.KomaPermissions;
 import com.komainu.moxia.progress.ProgressLine;
@@ -19,9 +20,11 @@ import com.sk89q.worldedit.WorldEditException;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.math.transform.Transform;
+import com.sk89q.worldedit.regions.Region;
 import com.sk89q.worldedit.session.ClipboardHolder;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Formatting;
 
 import javax.imageio.ImageIO;
@@ -181,7 +184,9 @@ public final class BlueprintExport {
                 Clipboard clipboard;
                 try {
                     var region = WorldEditService.selection(player);
-                    limits.checkSize(region.getWidth(), region.getHeight(), region.getLength(), unlimited);
+                    ServerWorld world = player.getServerWorld();
+                    checkSelection(region, limits, unlimited,
+                            (chunkX, chunkZ) -> world.getChunkManager().isChunkLoaded(chunkX, chunkZ));
                     clipboard = WorldEditService.copySelectionApart(player);
                 } catch (IncompleteRegionException exception) {
                     throw new IllegalArgumentException("Primero selecciona una zona (//wand o la selección del Studio)");
@@ -205,6 +210,21 @@ public final class BlueprintExport {
             }
         });
         return "Exportando " + what + " como " + request.fileName() + " (" + request.format().label() + ")…";
+    }
+
+    /**
+     * Copiar la selección la lee entera de una vez en el hilo del servidor: antes se mira que quepa en un esquema (el tope
+     * de {@link #convert}, también sin límites de planos) y que esté cargada, que copiar no genere terreno.
+     */
+    static void checkSelection(Region region, BlueprintLimits limits, boolean unlimited,
+                               EditorActionService.ChunkCheck chunks) {
+        limits.checkSize(region.getWidth(), region.getHeight(), region.getLength(), unlimited);
+        SchematicLimits.DEFAULT.checkBox(region.getWidth(), region.getHeight(), region.getLength());
+        BlockVector3 low = region.getMinimumPoint();
+        BlockVector3 high = region.getMaximumPoint();
+        if (!EditorActionService.loaded(low.x(), low.z(), high.x(), high.z(), chunks)) {
+            throw new IllegalArgumentException("Parte de la selección no está cargada: acércate para exportarla");
+        }
     }
 
     private static Snapshot clipboardSnapshot(Clipboard clipboard, Transform transform) {

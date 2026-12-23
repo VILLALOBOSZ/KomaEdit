@@ -1,12 +1,16 @@
 package com.komainu.moxia.share;
 
 import com.komainu.moxia.gradient.BlockSpec;
+import com.komainu.moxia.progress.ProgressLine;
 import com.komainu.moxia.shape.tube.TubeFormula;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Lo que necesita un {@link ShareKind} para comprobar un elemento recibido: los bloques del servidor, los límites y
@@ -14,10 +18,14 @@ import java.util.Map;
  * cambio se apunta una vez por elemento.
  */
 public final class ShareCheck {
+    /** Cambios de bloque y avisos distintos que se enseñan de cada elemento; de los demás, cuántos son. */
+    private static final int MAX_SHOWN = 40;
     private final BlockCatalog blocks;
     private final ShareLimits limits;
     private final Map<String, String> substitutes = new LinkedHashMap<>();
-    private final List<String> warnings = new ArrayList<>();
+    /** El catálogo listo para buscar parecidos, al primer bloque que falta. */
+    private BlockSubstitutes index;
+    private final Set<String> warnings = new LinkedHashSet<>();
     private final Map<String, String> replaced = new LinkedHashMap<>();
 
     public ShareCheck(BlockCatalog blocks, ShareLimits limits) {
@@ -43,11 +51,15 @@ public final class ShareCheck {
     public List<String> warnings() {
         List<String> result = new ArrayList<>();
         if (!replaced.isEmpty()) {
-            List<String> pairs = new ArrayList<>();
-            replaced.forEach((from, to) -> pairs.add(from + " → " + brief(to)));
-            result.add("Bloques que no hay en este servidor: " + String.join(", ", pairs));
+            String pairs = replaced.entrySet().stream().limit(MAX_SHOWN)
+                    .map(entry -> entry.getKey() + " → " + brief(entry.getValue())).collect(Collectors.joining(", "));
+            result.add("Bloques que no hay en este servidor: " + pairs + (replaced.size() > MAX_SHOWN
+                    ? " y " + ProgressLine.group(replaced.size() - MAX_SHOWN) + " más" : ""));
         }
-        result.addAll(warnings);
+        warnings.stream().limit(MAX_SHOWN).forEach(result::add);
+        if (warnings.size() > MAX_SHOWN) {
+            result.add("Y " + ProgressLine.group(warnings.size() - MAX_SHOWN) + " avisos más");
+        }
         return List.copyOf(result);
     }
 
@@ -57,9 +69,7 @@ public final class ShareCheck {
     }
 
     public void warn(String message) {
-        if (!warnings.contains(message)) {
-            warnings.add(message);
-        }
+        warnings.add(message);
     }
 
     /**
@@ -76,7 +86,10 @@ public final class ShareCheck {
             target = BlockSubstitutes.AIR;
             warn("Bloques de administración cambiados por aire: " + brief(id));
         } else if (!blocks.has(id)) {
-            target = substitutes.computeIfAbsent(id, missing -> BlockSubstitutes.best(missing, blocks));
+            if (index == null) {
+                index = new BlockSubstitutes(blocks);
+            }
+            target = substitutes.computeIfAbsent(id, index::best);
             replaced.put(brief(id), target);
         }
         List<String> dropped = new ArrayList<>();
