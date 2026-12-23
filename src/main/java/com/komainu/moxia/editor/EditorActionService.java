@@ -182,12 +182,14 @@ public final class EditorActionService {
         WorldEditService.PlayerContext context = WorldEditService.context(player);
         Region selection = context.session().getSelection(context.world()).clone();
         Pattern pattern = WorldEditService.parsePatternUnchecked(context, patternInput);
+        // El mundo de la selección: el jugador puede cambiar de dimensión mientras se aplica.
+        ServerWorld world = player.getServerWorld();
         int queued = BatchEditService.submitRegion(
                 player,
                 selection,
                 block -> {
                     BlockPos position = new BlockPos(block.x(), block.y(), block.z());
-                    BlockState existing = player.getServerWorld().getBlockState(position);
+                    BlockState existing = world.getBlockState(position);
                     if (existing.isAir() || !existing.getFluidState().isEmpty()) {
                         return null;
                     }
