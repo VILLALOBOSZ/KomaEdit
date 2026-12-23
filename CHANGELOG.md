@@ -4,7 +4,7 @@
 
 ### Auditoría con un servidor de verdad
 
-La primera que se prueba en marcha: un servidor con WorldEdit y jugadores simulados que ejecutan las órdenes de la documentación, comparan el mundo antes y después y lo deshacen con `//undo`. Cada arreglo lleva su prueba.
+La primera que se prueba en marcha: un servidor con WorldEdit y jugadores simulados que ejecutan las órdenes de la documentación, comparan el mundo antes y después y lo deshacen con `//undo`. Casi todos los arreglos llevan su prueba.
 
 - **Lo grave:**
   - `/komaedit hotbar import` con un código manipulado (150 letras, cabe en el chat) **tumbaba el servidor**, y bastaba el permiso de las barras. Los datos con más de 128 niveles anidados se rechazan.
@@ -14,6 +14,62 @@ La primera que se prueba en marcha: un servidor con WorldEdit y jugadores simula
   - Aceptar una receta compartida con el nombre de un parámetro demasiado largo **expulsaba al jugador cada vez que entraba**, hasta borrar el archivo a mano. No entra, y la que ya estuviera guardada se salta.
   - Un trabajo con el nombre muy largo (sombrear con un degradado de nueve pasos, `pincel stamp` con ocho planos) expulsaba a quien lo lanzaba. El nombre se recorta.
   - El juego se cerraba si te expulsaban (o se paraba el servidor) con el menú circular de barras abierto.
+- **Parones y memoria:**
+  - `sel encapsulate` con parte de la zona sin cargar paraba el servidor (26 s con 1000×1000 columnas). Ahora lee por tramos, con barra de progreso y `/komaedit cancel`; en ese caso no valen las máscaras de bioma ni `#current`.
+  - `flowline -s` cargaba un chunk tras otro siguiendo el suelo. La línea acaba donde acaban los chunks cargados, y el chat lo dice.
+  - `sel complement -s` entre dos zonas muy separadas tardaba hasta 25 s. Los chunks sin cargar se saltan enteros.
+  - Los biomas, `flowfield`, `loft`, los tubos muy anchos y un `//expand` enorme sobre un lazo miraban el límite después de calcularlo todo, y podían agotar la memoria. Lo miran antes o en cuanto se pasa, y `/komaedit cancel` los para. Los biomas tienen un máximo de 16 000 000 de celdas aunque no tengas límite.
+  - El lazo paraba el servidor hasta 200 ms seguidos en selecciones grandes. Trabaja a trozos cortos y selecciona lo mismo.
+  - Aceptar un paquete con sellos, listarlos o capturar uno grande lejos de los jugadores ya no para el servidor.
+  - Importar un esquema con miles de bloques que faltan tardaba de 8 s a dos minutos; tarda menos de 1 s. La lista enseña los primeros 40 cambios y cuántos más hay.
+  - `blueprint export seleccion`, `paste` y `rebuild portapapeles` copiaban o giraban todo antes de decir que no cabía. Lo dicen antes.
+  - Los clics de pincel y las acciones con displays tienen un tope por jugador: a mano no se llega, y un cliente modificado ya no puede saturar el servidor con ellos.
+- **Cambiar de dimensión:**
+  - El degradado de selección, «Pintar selección» y un cálculo que acababa justo al cruzar un portal usaban la dimensión nueva. Los dos primeros siguen en la suya; el cálculo se descarta y lo dice.
+  - Retirar o actualizar una instancia del Studio desde otra dimensión borraba allí lo que coincidiera y olvidaba la de verdad. Cada instancia recuerda su dimensión; las guardadas antes se siguen leyendo y avisan una vez si sus bloques no están donde estás.
+  - Los puntos de los pinceles, la separación de «Estampar» y lo agarrado con la supervarita no pasan de una dimensión a otra.
+  - Con `//world` puesto, KomaEdit leía una dimensión y escribía en la otra. Trabaja siempre donde estás; `//world` solo cuenta para las órdenes de WorldEdit.
+- **Datos que se perdían:**
+  - La barra guardada se pisaba con lo que llevaras en supervivencia, tras morir o tras un `/clear`. Solo se guarda sola la que pusiste entera en creativo y sigues llevando.
+  - `notes.json`, `views.json` o las referencias dañadas se perdían con el siguiente cambio. Se apartan como `*.broken-N.json`.
+  - Un cofre o un cartel colocado con el gizmo sobre otro igual se quedaba con el contenido de antes. Se coloca con lo suyo dentro.
+  - Los displays montados en otra entidad no volvían con `//undo` ni se podían duplicar. Vuelven montados, y deshacer «Agrupar» quita el grupo.
+  - Exportar un `.krecipe` pisaba el de otro jugador e importarlo pisaba tu receta. Con el nombre ocupado se usa otro (`casa_2`) y el chat lo dice; se exporta la receta que se ve, aunque no esté guardada.
+  - Si un sello falla a medio guardar, el que había se queda como estaba.
+  - Cortar (Ctrl+X) una selección que no se puede borrar ya no cambia el portapapeles.
+  - Si algún chunk se descargaba antes de acabar un cambio de bioma, se quedaba sin `//undo`. Se deshace entero con uno solo.
+- **Resultado equivocado:**
+  - Los marcos y cuadros de un esquema importado aparecían lejos de su sitio. Salen donde estaban; los planos importados antes hay que volver a importarlos.
+  - `roof -h` en cono, aguja y otros tejados altos sobre plantas pequeñas bajaba el alero hasta el suelo y lo sustituía. Sin `-r` nada se pisa. `roof spire -lados 4` cubre las plantas alargadas y caben tejados de 512×512.
+  - Las piezas de `-w` que asoman de tubos, `loft`, `place`, `array` y `scatter` sustituían el suelo o la pared de al lado. Solo se ponen donde hay aire; al repetir la figura encima con otro material, esas se quedan como estaban.
+  - Envejecer cortaba por la mitad plantas dobles, cañas, enredaderas y cadenas, y bajo el agua dejaba bolsas de aire. Ya no.
+  - `flowfield` daba pocas líneas o ninguna en selecciones finas o en diagonal, y se saltaba columnas en las inclinadas. Salen todas.
+  - La trenza y la red (`engine:exact`) empalman en los recorridos cerrados, y el puente arqueado en curva sale sin huecos.
+  - Aplanar con un sello toca también las columnas de su gris neutro. Capturar uno en el Nether guarda el suelo de la caverna, no el techo; `/komaedit cancel` para la captura, y capturar no corta lo que tuvieras calculando.
+  - `pincel place Clipboard -p` acepta copias que no son una caja, y las paletas largas viajan enteras en un código o un paquete.
+  - La supervarita conserva el alto y los radios al retomar un cilindro o un elipsoide.
+  - El pincel de pintura se para en el límite hasta que sueltas y vuelves a pulsar, y dos toques seguidos no se unen con una línea (con el mod actualizado en el cliente).
+  - La velocidad de vuelo vuelve a ponerse al reaparecer y se quita al perder el permiso.
+  - Una comba que no es un número, un ruido con el mínimo mayor que el máximo y la «cumbre a Y -Infinity» de un terreno que no cambia nada: los dos primeros avisan y la última ya no sale.
+- **Permisos y vista previa:**
+  - `place "Cl"`, `array` y `scatter` con la estructura entre comillas no pedían `komaedit.clipboard`. Lo piden siempre.
+  - Al compartir sellos cuentan sus permisos de administrar, de tope y el del pincel de relieve.
+  - `palette place` y los carteles de `retocar encerar` respetan `-v` y «previsualizar siempre»; el cobre y los carteles se deshacen con un solo `//undo`.
+- **Studio y cliente:**
+  - Al cambiar de servidor podía seguir en pantalla lo del anterior: contornos, regla, notas, planos, permisos. Se limpia todo de una vez.
+  - Con el nombre de un sello a medio escribir, **Guardar preset** capturaba un sello. Guarda el preset.
+  - En el historial del mundo, la fila pulsada queda como lo último hecho, y un doble clic hace lo mismo que uno.
+  - El ojo de vista previa de las figuras cuenta también con **Colocar con gizmo** en «Con -v» o en «Nunca» (hace falta el mod nuevo en los dos lados).
+  - **Colocar plano** coloca el elegido aunque el filtro lo esconda, y **Volver** conserva el sitio si el servidor no deja el salto.
+  - Los textos que empiezan por `-` o acaban en `\` se escriben tal cual.
+  - Mover un display con las flechas y elegir otro enseguida ya no pierde el movimiento.
+  - Mayús o Ctrl con «Agacharse» o «Correr» en **Alternar** ya no te dejan agachado o corriendo.
+  - **Valores de serie** y **Hecho** caben siempre en los ajustes, y la lista de 17 a 30 puntos, en su tarjeta.
+  - Pintar por altura avisa si falta una de las dos, y un ajuste mal escrito que no se ve ya no bloquea su tarjeta.
+  - Un tirón del servidor ya no cancela la subida de un esquema.
+- **Para desarrollar:** `./gradlew runServer` arranca. Fuera el código del antiguo pincel de figuras, que no se podía usar, y un cambio obligatorio al dibujado de Minecraft que ya no servía.
+- **Lo que cuesta:** avisar a los vecinos al final alarga las ediciones grandes entre un 3 y un 5 % (320 000 bloques: de 212 a 219 ticks).
+- **Sin probar dentro del cliente de Minecraft:** lo del Studio, el ratón y el menú de barras va solo con pruebas automáticas.
 
 ### Auditoría del cliente y de lo que ve el jugador
 
