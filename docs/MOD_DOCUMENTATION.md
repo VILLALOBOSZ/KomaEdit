@@ -1268,7 +1268,7 @@ También se acepta `net`, `red` o `malla`.
 - **Espaciado:** ancho de celda; hay un hilo por familia cada `1,2 × espaciado` bloques de perímetro, entre `3` y `24` hilos.
 - **Grosor:** diámetro de los hilos, como en el resto de figuras de alambre.
 - **Giro:** desplaza el arranque de los hilos alrededor del eje.
-- Los hilos dan una vuelta completa cada perímetro recorrido; con el motor clásico se trazan con pinceles y con el exacto salen en una sola pieza.
+- Los hilos dan una vuelta completa cada perímetro recorrido; con el motor clásico se trazan con pinceles y con el exacto salen en una sola pieza y, en un recorrido cerrado, giran un poco más o menos para que empalmen.
 
 ## Rayos ramificados
 
@@ -1393,7 +1393,7 @@ También está disponible con el comando general:
 
 - **Espacio de tubo:** cada bloque se localiza por su punto más cercano del eje. De ahí salen `x` e `y` sobre la sección, en radios (de `-1` a `1`), y `z` a lo largo del recorrido, que avanza un radio por cada radio de longitud. Las figuras se definen en ese espacio, así que crecen, giran y se estiran con el tubo.
 - **Curva Kochanek–Bartels:** la trayectoria pasa exactamente por todos los puntos. Con tensión, sesgo y continuidad a `0` equivale a un Catmull-Rom; las tangentes se corrigen por longitud de cuerda para no formar bucles con puntos desigualmente separados.
-- **Marcos sin giro espurio:** la sección se transporta con marcos de mínima rotación (doble reflexión). En trayectorias cerradas el desfase de cierre se reparte por todo el lazo para que el empalme no se note.
+- **Marcos sin giro espurio:** la sección se transporta con marcos de mínima rotación (doble reflexión). En trayectorias cerradas el desfase de cierre se reparte por todo el lazo para que el empalme no se note, y la trenza ajusta su paso para dar un número entero de vueltas.
 - **Normales:** `consistent` rueda con suavidad en las curvas; `horizontal` mantiene la cara superior mirando al cielo; `upright` alinea el eje vertical de la sección con el eje Y del mundo.
 - **Extremos** (solo trayectorias abiertas): `flat` corta en seco, `soft` afila el último radio hacia dentro, `round` añade una cúpula, `spike` un cono de dos radios y `cube` un remate cuadrado.
 - **Hueco:** la pared se obtiene por morfología (bloque dentro con algún vecino fuera a la distancia de la pared), así que queda cerrada aunque la superficie vaya en diagonal. Con extremo `flat` el tubo queda abierto como una tubería.
@@ -1445,7 +1445,7 @@ Ejemplos:
 
 ### Losas y escaleras en la superficie
 
-Los tubos hechos solo con bloques enteros dejan escalones en la superficie. Con **Piezas** (`-w`) los bloques del borde que la figura solo ocupa en parte se sustituyen por las piezas del perfil (losas, escaleras, capas de nieve o muros) orientadas y del mismo material, y los huecos vacíos que la figura casi llena reciben una pieza. Los perfiles, la cobertura y los materiales son los mismos en todos los comandos: [Smoothblocks: perfiles de `-w`](#smoothblocks-perfiles-de--w). Aquí, lo propio de los tubos.
+Los tubos hechos solo con bloques enteros dejan escalones en la superficie. Con **Piezas** (`-w`) los bloques del borde que la figura solo ocupa en parte se sustituyen por las piezas del perfil (losas, escaleras, capas de nieve o muros) orientadas y del mismo material, y los huecos vacíos que la figura casi llena reciben una pieza. Esas piezas de fuera solo se ponen donde hay aire: junto al suelo o a una pared, lo que ya había se queda. Los perfiles, la cobertura y los materiales son los mismos en todos los comandos: [Smoothblocks: perfiles de `-w`](#smoothblocks-perfiles-de--w). Aquí, lo propio de los tubos.
 
 - **Medición:** cada bloque de la superficie, y cada hueco vacío pegado a ella, se divide en 8 octantes. La misma función implícita que decide la figura mide qué fracción de cada octante queda dentro: el centro de cada octante y, si el bloque está a medias, cuatro muestras más en damero (con calidad `fast`, solo el centro). Para no localizar el eje en cada muestra, se localiza el centro del bloque y tres puntos a un cuarto de bloque y el resto se interpola; cerca de los extremos, en la costura de los lazos o donde el eje salta, cada muestra se localiza por separado.
 - **Elección, esquinas y material:** como en el resto de comandos (ver la sección de perfiles). La pieza sale del bloque que elige el patrón en esa posición, también con patrones aleatorios, degradados y **Patrón figura**.
@@ -1653,7 +1653,7 @@ El cálculo trabaja por elementos y en el orden en que trabaja el tiempo:
 2. **Perfil de los muros.** Cada columna de muro recibe una altura arruinada y pierde todo lo que tiene encima (y lo que descansaba sobre ella, como el alero o la cumbrera). La debilidad de la columna sube en el centro de los lienzos, en los extremos sueltos y junto a puertas y ventanas, y baja en esquinas, encuentros de muros, pilares y muros gruesos: la esquina se reconoce porque el muro de alrededor (unas 3 columnas) se extiende en dos direcciones. Un ruido suave a lo largo del muro reparte las brechas. El borde roto no baja más deprisa de lo que admite el material (2 bloques por columna la piedra, 3 la pizarra profunda, 1 la madera), así las brechas salen en V y las ventanas se abren hacia arriba; una de cada pocas columnas pierde un bloque más y el remate queda dentado. Nunca se abre un agujero con muro entero encima: el muro solo baja desde arriba. A intensidad 100 el centro de un lienzo conserva alrededor de un tercio de su altura y las esquinas, casi toda.
 3. **Tejados, forjados y vidrio.** Cada pieza horizontal mide su distancia de apoyo: 0 si descansa en algo firme, sin coste en vertical y uno por cada paso en diagonal (como un tejado de escaleras) o en horizontal; si el muro de debajo ha caído, la distancia crece. Se hunde a manchas grandes (ruido de unos 3,5 bloques), primero lo más lejano al apoyo (el centro de la luz y la cumbrera) y antes según el material: la lana y el vidrio enseguida, la madera pronto (a 30 quedan trozos de tejado junto a los hastiales, a 100 no queda madera en alto), la piedra tarde y la pizarra la última. Del vidrio quedan restos de panel, sobre todo abajo de cada ventana.
 4. **Derrumbe.** Lo que estaba unido al suelo y se ha quedado sin unión cae siempre, también con derrumbe 0: nada se queda flotando. Con derrumbe se mide además, capa a capa desde el suelo, la distancia en horizontal de cada bloque a una columna que baje hasta algo firme, como el andamio de Minecraft (en vertical sin coste y en diagonal con coste uno). Si supera el vano que aguanta el material, cae: con derrumbe 50 la piedra vuela 5 bloques, con 100 solo 2; la madera y el metal aguantan 2 más y la pizarra 1 más. Sostienen la obra el terreno, los bloques protegidos y lo que está fuera de la selección.
-5. **Escombro.** Lo que cae de un muro sale a uno de sus lados (dentro o fuera) y queda casi siempre pegado a su pie; lo de tejados y forjados cae debajo. Cada trozo resbala mientras el hueco de al lado esté dos bloques más bajo, así que los montones respetan el ángulo de reposo y se acumulan contra los muros y en los rincones. Se amontona con su propio material: adoquín, grava y andesita bajo la piedra, adoquín de pizarra bajo la pizarra, ladrillo bajo el ladrillo, tablones bajo la madera, y la cara de arriba se cubre de losas y de escaleras apoyadas contra lo que tienen al lado. Se pulveriza el 30 % de la piedra y todo el vidrio; la madera caída además se pudre con los años (a 100 queda poca).
+5. **Escombro.** Lo que cae de un muro sale a uno de sus lados (dentro o fuera) y queda casi siempre pegado a su pie; lo de tejados y forjados cae debajo. Cada trozo resbala mientras el hueco de al lado esté dos bloques más bajo, así que los montones respetan el ángulo de reposo y se acumulan contra los muros y en los rincones. Se amontona con su propio material: adoquín, grava y andesita bajo la piedra, adoquín de pizarra bajo la pizarra, ladrillo bajo el ladrillo, tablones bajo la madera, y la cara de arriba se cubre de losas y de escaleras apoyadas contra lo que tienen al lado. Se pulveriza el 30 % de la piedra y todo el vidrio; la madera caída además se pudre con los años (a 100 queda poca). Lo pequeño (flores, antorchas, alfombras) cae con lo que lo sostenía; una planta doble, una caña, un alga o una cadena se mantiene entera mientras llegue a algo firme. Bajo el agua, donde se pierde un bloque entra el agua.
 6. **Variantes envejecidas.** Conservan las propiedades del original (una escalera musgosa mira hacia el mismo lado). Ninguna se tira bloque a bloque: cada una tiene un gradiente con sentido (dónde le toca) que se multiplica por un ruido de baja frecuencia, de modo que salen en manchas de 3 a 5 bloques con el borde deshilachado y crecen con la intensidad:
 
 | Envejecimiento | Bloques | Dónde |
@@ -2216,7 +2216,7 @@ Ejemplos:
 | `gablet` | `holandes`, `dutch` | Holandés: cuatro aguas abajo y un hastial pequeño arriba en cada remate. | 1:1 |
 | `dome` | `cupula` | Cúpula por anillos, inscrita en la planta; la altura es el radio por la pendiente o `-h`. | 1:1 |
 | `cone` | `cono`, `torreon` | Cono redondo por anillos de escaleras. | 2:1 |
-| `spire` | `aguja`, `chapitel` | Aguja poligonal de `-lados` lados (8 por defecto); con 4 es una pirámide exacta. | 3:1 |
+| `spire` | `aguja`, `chapitel` | Aguja poligonal de `-lados` lados (8 por defecto); con 4 es una pirámide exacta. En una planta alargada va en el centro y el resto de los muros se cubre con losas. | 3:1 |
 | `pagoda` | `oriental` | Cuatro aguas con faldones cóncavos (suaves en el alero, empinados arriba) y las puntas del alero levantadas. | 1:1 |
 | `flat` | `plano`, `azotea`, `terraza` | Plano, con pretil de `-pretil` bloques en el borde. | — |
 
@@ -2264,12 +2264,12 @@ Selecciona la casa entera (o al menos lo alto de los muros, con algo de aire alr
 - **Hastiales y paredes.** El triángulo bajo cada hastial se rellena desde lo alto del muro hasta el tejado. Lo mismo bajo el escalón del holandés, en las mejillas y el frente de las buhardillas y en los tres lados altos del tejado a un agua.
 - **Buhardillas.** Cinco de ancho: muro delantero de 2 bloques sobre el muro de la casa con ventana de 2 de alto, mejillas a los lados y tejadillo a dos aguas 1:1 que entra en el faldón hasta que este lo tapa. Por dentro quedan abiertas al desván. Se omiten (y se avisa) las que caerían en una limatesa o en un tejado demasiado bajo para que quepan.
 - **Figuras redondas.** Cúpula, cono y agujas de más de 4 lados se hacen por anillos de altura constante, como los construye un constructor: arriba de cada columna una escalera mirando a la cúspide, abajo una colgada hacia fuera y bloques en medio; Minecraft pone las esquinas. Cada columna baja hasta lo alto de sus vecinas, así entre anillos no quedan rendijas.
-- **Nada se pisa.** Sin `-r` el tejado solo va donde hay aire, y la construcción es condicional: si alguien cambia un bloque mientras se coloca, se respeta.
+- **Nada se pisa.** Sin `-r` el tejado solo va donde hay aire, también con `-h` en torres pequeñas (donde el alero cuelga mucho), y la construcción es condicional: si alguien cambia un bloque mientras se coloca, se respeta.
 - Determinista: la misma selección y la misma orden dan siempre el mismo tejado.
 
 ### Rendimiento y limitaciones
 
-- La lectura del mundo va repartida entre ticks (la zona del tejado, de unos pocos bloques por debajo del alero a lo más alto que puede llegar) y el cálculo, en un worker; en el hilo del servidor solo se resuelven los materiales.
+- La lectura del mundo va repartida entre ticks (la zona del tejado, de unos pocos bloques por debajo del alero a lo más alto que puede llegar; en plantas de cientos de bloques de lado, solo las capas de abajo, y lo que quede más arriba se coloca si allí hay aire) y el cálculo, en un worker; en el hilo del servidor solo se resuelven los materiales.
 - Planta de 512 × 512 bloques como mucho y tejado de 320 bloques de alto como mucho.
 - Las plantas con bordes en diagonal (`//sel poly` inclinado) salen escalonadas: un tejado de Minecraft no tiene faldones en diagonal.
 - Las pendientes que no son 1:1, 1:2, 1:3 o 2:1 alternan escalones de distinto tamaño; es lo más fiel que se puede con bloques.
@@ -2400,7 +2400,7 @@ Una paleta admite hasta 256 entradas.
 Las herramientas que usan ruido aceptan la notación de ezEdits `Tipo(clave:valor,…)`, con nombres largos o abreviados y sin distinguir mayúsculas. Por defecto el valor va de 0 a 1.
 
 - **Tipos:** `Perlin` (`Pe`), `OpenSimplex2` (`Si`), `OpenSimplex2S` (`Sm`), `Value` (`Va`), `ValueCubic` (`VC`), `White` (`Wh`), `Cellular` (`Ce`), `Shard` (`Sh`) y `Gabor` (`Gb`).
-- **Básicos:** `Seed` (`s`, `-1` = semilla del contexto), `Frequency` (`f`), `Inverted` (`i`), escalas `x`, `y` y `z`, y `ValueMapping` (`m`): `Default`, `None` (valor crudo de −1 a 1) u `Override` (`OR`) con `l`, `u`, `Mn` y `Mx`.
+- **Básicos:** `Seed` (`s`, `-1` = semilla del contexto), `Frequency` (`f`), `Inverted` (`i`), escalas `x`, `y` y `z`, y `ValueMapping` (`m`): `Default`, `None` (valor crudo de −1 a 1) u `Override` (`OR`) con `l`, `u`, `Mn` y `Mx` (`Mn` no puede ser mayor que `Mx`).
 - **Celular:** `cJ` (jitter), `cD` (`e`, `sq`, `man`, `h`, las de Minkowski `m1`, `m4` y `m99`, y `r`, redondeada) y `cR`: `cell`, `distance`, `distance2`, `add`, `sub`, `mul`, `div`, `sq`, `inv`, `log`, `exp`, `2sq`, `2inv`, `2log`, `2exp`, `edge`, `rounded` (`r`, mínimo suave de las distancias: celdas con las esquinas redondeadas) y `noiseLookup` (`n`): cada celda toma el valor de otro ruido, `cN` (`Pe`, `Si`, `Sm`, `Va`, `VC`, `Wh` o `Ce`, Perlin por defecto), muestreado en su punto con la frecuencia `cF` en celdas (0,1 por defecto: las celdas vecinas se parecen).
 - **Shard:** celdas planas, cada una con su propia inclinación, como las caras de un cristal roto. `h` (nitidez, de 0 a 1, 0,5 por defecto) decide si se cortan en seco o se funden con las vecinas. Admite los mismos fractales que el resto.
 - **Fractal:** `fT` (`N`, `F`, `R`, `P`), `fO` (octavas), `fL` (lacunaridad), `fG` (ganancia), `fW` (fuerza ponderada) y `fP` (ping-pong).
@@ -3229,7 +3229,7 @@ El arte generativo de los «flow fields», como `//ezflowfield` y `//ezflowline`
 
 ### Comportamiento
 
-- **Campo de flujo:** las líneas salen de puntos al azar de la selección (o de los bloques que cumplen `-m`). En cada paso avanzan `velocidad` bloques en la dirección del campo, mezclada con la anterior según la inercia y con la gravedad sumada. Una línea se corta al salir de la selección (más el borde `-b`) o al agotar sus iteraciones.
+- **Campo de flujo:** las líneas salen de puntos al azar de la selección (o de los bloques que cumplen `-m`). En cada paso avanzan `velocidad` bloques en la dirección del campo, mezclada con la anterior según la inercia y con la gravedad sumada. Una línea se corta al salir de la selección (más el borde `-b`) o al agotar sus iteraciones. Salen todas las que pidas aunque la selección sea fina o en diagonal.
 - Cada paso suma su fuerza a los bloques que pisa (una vez por línea) y al final la suma de cada bloque, multiplicada por la escala de paleta, elige la entrada: con escala 1, por donde pasa una línea va la primera entrada, por donde se cruzan dos la segunda, y así. Con escala 0,5 hacen falta dos pasadas por entrada. Las fuerzas negativas de `-p` restan, y donde la suma no es positiva no se coloca nada.
 - Por defecto el flujo es **plano**: las partículas se mueven en horizontal (la gravedad puede moverlas en vertical) y el ruido se muestrea en 3D, así que cada altura tiene su propio dibujo. La dirección da dos vueltas completas en el rango del ruido.
 - `-t` hace el flujo **3D**: la dirección sale de tres muestras del ruido desfasadas.
@@ -3283,7 +3283,7 @@ Ejemplos:
 
 ### Rendimiento y limitaciones
 
-- El campo de flujo se calcula en un worker: 600 líneas de 64 pasos tardan unos 45 ms. Topes: 200 000 líneas, 4 096 iteraciones y 60 millones de pasos en total.
+- El campo de flujo se calcula en un worker: 600 líneas de 64 pasos tardan unos 45 ms. Topes: 200 000 líneas, 4 096 iteraciones y 60 millones de pasos en total; si los rastros pasan del límite de bloques, se para en ese momento y lo dice.
 - Sin `-h` ni `-m` no se lee el mundo. Con ellos primero se lee la selección repartida entre ticks y cada bloque solo se cambia si sigue igual que al leerlo.
 - La línea de flujo son pocos miles de bloques como mucho (longitud × líneas ≤ 16 384), así que se calcula en el hilo del servidor y puede leer el mundo para `-s` sin foto previa.
 - Como en noisegen, la paleta del campo solo admite bloques (también las guardadas, `#nombre`).
