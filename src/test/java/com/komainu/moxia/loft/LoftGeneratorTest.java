@@ -1,6 +1,7 @@
 package com.komainu.moxia.loft;
 
 import com.komainu.moxia.edit.PackedBlockPlan;
+import com.komainu.moxia.shape.GeometryLimitException;
 import com.sk89q.worldedit.math.BlockVector3;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -224,5 +226,26 @@ class LoftGeneratorTest {
             }
         }
         return true;
+    }
+
+    /** Dos curvas de 2 000 bloques separadas 1 500: tres millones de bloques, el doble de lo que cabe. */
+    private static List<List<BlockVector3>> huge() {
+        return List.of(line(0, 64, 0, 2_000, 64, 0), line(0, 64, 1_500, 2_000, 64, 1_500));
+    }
+
+    @Test
+    void aHugeLoftReachesTheLimitWithoutKeepingTheWholeMesh() {
+        // La malla entera son 4 001 × 3 001 puntos: guardarla agotaba la memoria antes de mirar el límite.
+        assertThrows(GeometryLimitException.class, () -> loft(huge(), "-i lineal"));
+    }
+
+    @Test
+    void aHugeCatenaryObeysTheCancellationWhileItComputesTheMesh() {
+        Thread.currentThread().interrupt();
+        try {
+            assertThrows(CancellationException.class, () -> loft(huge(), "-i catenaria -comba 40"));
+        } finally {
+            Thread.interrupted();
+        }
     }
 }
