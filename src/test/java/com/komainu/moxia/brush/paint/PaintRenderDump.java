@@ -112,7 +112,9 @@ class PaintRenderDump {
         BrushNoise jitter = PaintConfig.contrast(BrushNoise.of(PaintConfig.jitterNoise(10), 1.0, seed ^ 0x4A49L));
         return new PaintPainter.Settings(paletteSize, gradient, PaintFootprint.circle(), strength, hardness,
                 PaintConfig.DEFAULT_JITTER / 100.0, 1, true, true, 14, Double.NaN, Double.NaN,
-                PaintConfig.DEFAULT_SLOPE_LOW, PaintConfig.DEFAULT_SLOPE_HIGH, noise, jitter, false);
+                gradient == PaintGradient.ORIENTATION ? 0 : PaintConfig.DEFAULT_SLOPE_LOW,
+                gradient == PaintGradient.ORIENTATION ? 90 : PaintConfig.DEFAULT_SLOPE_HIGH, noise, jitter, false,
+                new double[]{0, 1, 0}, PaintConfig.DEFAULT_SHAPE_RADIUS);
     }
 
     /**

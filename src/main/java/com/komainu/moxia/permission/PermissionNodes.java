@@ -170,6 +170,7 @@ public final class PermissionNodes {
             add(build + ".texture." + mode, Pack.INTERMEDIATE, build,
                     "ezedits.texture." + (mode.equals("flow") ? "surfaceflow" : mode), "/komaedit texture " + mode);
         }
+        add(build + ".texture.normal", Pack.INTERMEDIATE, build, null, "/komaedit texture normal");
         add(build + ".vines", Pack.INTERMEDIATE, build, "ezedits.region.vines", "/komaedit vines");
         add(build + ".moss", Pack.INTERMEDIATE, build, "ezedits.region.moss", "/komaedit moss");
         add(build + ".statecycle", Pack.INTERMEDIATE, build, "ezedits.region.statecycle", "/komaedit statecycle");

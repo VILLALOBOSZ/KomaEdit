@@ -23,21 +23,22 @@ class PaintPainterTest {
     static PaintPainter.Settings settings(PaintGradient gradient, double strength, double hardness) {
         BrushNoise noise = PaintConfig.contrast(BrushNoise.of(PaintConfig.defaultNoise(12), 1.0, 7L));
         return new PaintPainter.Settings(PALETTE.size(), gradient, PaintFootprint.circle(), strength, hardness, 0.0,
-                1, true, true, 16, Double.NaN, Double.NaN, 15.0, 50.0, noise, null, false);
+                1, true, true, 16, Double.NaN, Double.NaN, 15.0, 50.0, noise, null, false,
+                new double[]{0, 1, 0}, PaintConfig.DEFAULT_SHAPE_RADIUS);
     }
 
     static PaintPainter.Settings with(PaintPainter.Settings base, PaintFootprint footprint, BrushNoise noise) {
         return new PaintPainter.Settings(base.paletteSize(), base.gradient(), footprint, base.strength(),
                 base.hardness(), base.jitter(), base.layers(), base.surfaceOnly(), base.shaped(), base.vertical(),
                 base.heightLow(), base.heightHigh(), base.slopeLow(), base.slopeHigh(), noise, base.jitterNoise(),
-                base.invert());
+                base.invert(), base.direction(), base.shapeRadius());
     }
 
     static PaintPainter.Settings layers(PaintPainter.Settings base, int layers, boolean surfaceOnly, boolean shaped) {
         return new PaintPainter.Settings(base.paletteSize(), base.gradient(), base.footprint(), base.strength(),
                 base.hardness(), base.jitter(), layers, surfaceOnly, shaped, base.vertical(), base.heightLow(),
                 base.heightHigh(), base.slopeLow(), base.slopeHigh(), base.noise(), base.jitterNoise(),
-                base.invert());
+                base.invert(), base.direction(), base.shapeRadius());
     }
 
     static PaintPainter.Dab dab(FakePaintWorld world, int x, int z, double radius, double angle) {
@@ -115,6 +116,109 @@ class PaintPainterTest {
         assertTrue(wall > 3.8, "la pared sale de piedra: " + wall);
         double gentle = meanTone(world, (x, z) -> x < -6 && x > -14 && Math.abs(z) <= 3);
         assertTrue(gentle > flat && gentle < wall, "la cuesta suave queda en medio: " + gentle);
+    }
+
+    /** Un tejadillo de 5 de grueso que sale de una pared: el suelo mira arriba, la pared de lado y lo de debajo, abajo. */
+    private static FakePaintWorld ledge() {
+        FakePaintWorld world = FakePaintWorld.flat(32, PALETTE);
+        for (int x = -32; x <= 32; x++) {
+            for (int z = -32; z <= 32; z++) {
+                for (int y = 11; y <= 34; y++) {
+                    if (z >= 8 || y >= 24 && y <= 28 && z >= -8) {
+                        world.set(x, y, z, "stone_bricks");
+                    }
+                }
+            }
+        }
+        return world;
+    }
+
+    private static PaintPainter.Settings facing(double[] direction, double low, double high) {
+        PaintPainter.Settings base = settings(PaintGradient.ORIENTATION, 1.0, 1.0);
+        return new PaintPainter.Settings(base.paletteSize(), base.gradient(), base.footprint(), base.strength(),
+                base.hardness(), base.jitter(), base.layers(), true, true, 20, Double.NaN, Double.NaN, low, high,
+                base.noise(), null, false, direction, 2);
+    }
+
+    @Test
+    void byOrientationTheFloorTheWallAndTheCeilingAreDifferent() {
+        FakePaintWorld world = ledge();
+        paint(world, List.of(new PaintPainter.Dab(0.5, 20.5, 0.5, 20, 0)), facing(new double[]{0, 1, 0}, 0, 180));
+        assertEquals(0, world.paletteIndex(0, 28, 0), "encima del tejadillo");
+        assertEquals(PALETTE.size() - 1, world.paletteIndex(0, 24, 0), "por debajo, lo que la pendiente no ve");
+        assertEquals(2.5, world.paletteIndex(0, 17, 8), 0.6, "la pared");
+    }
+
+    @Test
+    void byOrientationTheDirectionAndTheAnglesCount() {
+        FakePaintWorld world = ledge();
+        paint(world, List.of(new PaintPainter.Dab(0.5, 20.5, 0.5, 20, 0)), facing(new double[]{0, 0, -1}, 0, 90));
+        assertEquals(0, world.paletteIndex(0, 17, 8), "la pared mira al norte");
+        assertEquals(PALETTE.size() - 1, world.paletteIndex(0, 28, 0), "lo de encima está a 90°");
+    }
+
+    @Test
+    void byCurvatureTheEdgeAndTheCornerAreApart() {
+        FakePaintWorld world = FakePaintWorld.terrain(32, (x, z) -> x >= 0 ? 24 : 10, "grass_block", "dirt", PALETTE);
+        paint(world, List.of(new PaintPainter.Dab(0.5, 17.5, 0.5, 24, 0)), settings(PaintGradient.CURVATURE, 1.0,
+                1.0));
+        assertTrue(world.paletteIndex(0, 24, 0) >= 4, "el borde del cortado: " + world.paletteIndex(0, 24, 0));
+        assertTrue(world.paletteIndex(-1, 10, 0) <= 1, "el rincón del pie: " + world.paletteIndex(-1, 10, 0));
+        assertEquals(2.5, world.paletteIndex(12, 24, 0), 0.6, "lo llano, en medio");
+        assertEquals(2.5, world.paletteIndex(-12, 10, 0), 0.6, "lo llano de abajo, también");
+    }
+
+    /** Con varias capas, lo de dentro lleva el tono de la superficie que tiene al lado. */
+    @Test
+    void theInnerLayersTakeTheToneOfTheirSurface() {
+        FakePaintWorld world = ledge();
+        paint(world, List.of(new PaintPainter.Dab(0.5, 20.5, 0.5, 20, 0)),
+                layers(facing(new double[]{0, 1, 0}, 0, 180), 2, true, true));
+        assertEquals(0, world.paletteIndex(0, 27, 0), "bajo la cara de encima");
+        assertEquals(PALETTE.size() - 1, world.paletteIndex(0, 25, 0), "sobre la cara de debajo");
+        FakePaintWorld whole = ledge();
+        paint(whole, List.of(new PaintPainter.Dab(0.5, 20.5, 0.5, 20, 0)),
+                layers(facing(new double[]{0, 1, 0}, 0, 180), 1, false, true));
+        assertEquals(0, whole.paletteIndex(0, 9, 0), "todo el volumen, con el tono de lo alto de su columna");
+    }
+
+    /** Un trazo por partes pinta lo mismo que de una vez: la forma no depende de la tanda. */
+    @Test
+    void theShapeModesDoNotDependOnTheBatch() {
+        for (PaintGradient gradient : List.of(PaintGradient.ORIENTATION, PaintGradient.CURVATURE)) {
+            PaintPainter.Settings base = with(settings(gradient, 1.0, 1.0), PaintFootprint.circle(), null);
+            FakePaintWorld together = FakePaintWorld.hill(32, PALETTE);
+            List<PaintPainter.Dab> dabs = List.of(dab(together, -8, 0, 8, 0), dab(together, 8, 2, 8, 0));
+            paint(together, dabs, base);
+            FakePaintWorld apart = FakePaintWorld.hill(32, PALETTE);
+            PaintPainter.Memory memory = new PaintPainter.Memory(1L);
+            for (PaintPainter.Dab dab : dabs) {
+                PaintPainter.paint(apart, List.of(dab), base, memory, apart::apply, NO_CANCEL);
+            }
+            for (int x = -20; x <= 20; x++) {
+                for (int z = -20; z <= 20; z++) {
+                    int y = together.top(x, z);
+                    assertEquals(together.paletteIndex(x, y, z), apart.paletteIndex(x, y, z), gradient + " " + x
+                            + "," + z);
+                }
+            }
+        }
+    }
+
+    /** En lo más alto del mundo no hay techo: el último bloque no es un rincón. */
+    @Test
+    void theTopOfTheWorldIsOpen() {
+        FakePaintWorld world = FakePaintWorld.flat(16, PALETTE);
+        for (int x = -16; x <= 16; x++) {
+            for (int z = -16; z <= 16; z++) {
+                for (int y = 11; y <= 95; y++) {
+                    world.set(x, y, z, "dirt");
+                }
+            }
+        }
+        paint(world, List.of(new PaintPainter.Dab(0.5, 95.5, 0.5, 6, 0)), settings(PaintGradient.CURVATURE, 1.0,
+                1.0));
+        assertEquals(2.5, world.paletteIndex(0, 95, 0), 0.6);
     }
 
     @Test

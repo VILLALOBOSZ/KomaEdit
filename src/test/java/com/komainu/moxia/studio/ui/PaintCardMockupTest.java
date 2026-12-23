@@ -37,6 +37,11 @@ class PaintCardMockupTest {
         scene(folder, "1080p_gui2_pintar_es.png", 960, 540, 2, "es_es", driver -> paint(driver, false));
         scene(folder, "1080p_gui2_pintar_mas_ajustes_es.png", 960, 540, 2, "es_es", driver -> paint(driver, true));
         scene(folder, "1080p_gui2_pintar_en.png", 960, 540, 2, "en_us", driver -> paint(driver, false));
+        scene(folder, "1080p_gui2_pintar_orientacion_es.png", 960, 540, 2, "es_es", driver -> {
+            paint(driver, true);
+            var card = ToolCatalog.byId("paint");
+            driver.view.tools().setValues(card, driver.view.tools().values(card).with("gradient", "orientacion"));
+        });
         scene(folder, "854_gui2_pintar_es.png", 427, 240, 2, "es_es", driver -> paint(driver, false));
     }
 

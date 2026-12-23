@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Degradados según la forma de la superficie
+
+- **`/komaedit texture normal <máscara> <paleta> [dirección] [radio] [intervalo]`**: el color sale de hacia dónde mira cada cara, también techos y voladizos. Hacia la dirección (`up` de serie), el primer bloque de la paleta; al revés, el último.
+- **`/komaedit texture curvature … -media`**: curvatura media de verdad. Lo llano se queda en el centro de la paleta con cualquier inclinación, así que en un terreno ya no salen las franjas de cada escalón. Sin `-media`, `curvature` sigue igual que antes.
+- Las dos se combinan en `advanced`: `Normal(Direction, Radius, Interval)` y `Curvature(…, Mean:true)`.
+- **Pincel de pintura, `/komaedit pintar` y Studio:** dos modos nuevos, **Orientación** (`orientacion`, con `-l dirección` y `-a grados..grados`) y **Curvatura** (`curvatura`). `-r` dice cuántos bloques alrededor cuentan.
+
 ## 2.1.0 (estable, 2026-12-23)
 
 ### Auditoría con un servidor de verdad

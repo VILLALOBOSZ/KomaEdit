@@ -85,7 +85,8 @@ public record PaintSelection(PaintBrush brush, Region selection, PaintPainter.Da
     @Override
     public Capture capture() {
         return new Capture(BlockVector3.at((int) Math.floor(dab.x()), (int) Math.floor(dab.y()),
-                (int) Math.floor(dab.z())), cover.horizontal(), cover.capture());
+                (int) Math.floor(dab.z())), cover.horizontal() + brush.config().shapeMargin(),
+                cover.capture() + brush.config().shapeMargin());
     }
 
     @Override

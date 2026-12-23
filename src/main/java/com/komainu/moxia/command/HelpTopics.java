@@ -184,6 +184,11 @@ public final class HelpTopics {
                     "imagen", "stainedglassimage"), List.of(
                     new Entry("/komaedit texture ambient|curvature <máscara> <paleta> [radio] [brillo] [contraste] [-w]",
                             "Oclusión ambiental o curvatura (alias textura)"),
+                    new Entry("/komaedit texture curvature <máscara> <paleta> [radio] [brillo] [contraste] -media",
+                            "Curvatura media: lo llano, en el centro de la paleta con cualquier inclinación"),
+                    new Entry("/komaedit texture normal <máscara> <paleta> [dirección=up] [radio] "
+                            + "[intervalo=0,180] [-w]",
+                            "Hacia dónde mira cada cara: hacia la dirección, el primer tono (alias orientacion)"),
                     new Entry("/komaedit texture axisgradient <máscara> <paleta> [x|y|z] [-r]", "Degradado por eje"),
                     new Entry("/komaedit texture noise <máscara> <paleta> [ruido] [-z escala] [-s semilla]", "Ruido"),
                     new Entry("/komaedit texture cells <máscara> <paleta> <cantidad> [brillo] [contraste] [-s] [-r]",
@@ -248,10 +253,11 @@ public final class HelpTopics {
                             "Ejemplo: montañas a su altura natural, con hierba, roca y nieve arriba"),
                     new Entry("/komaedit pincel heightmap cordillera 30 maximo",
                             "Ejemplo: una cordillera larga a varios clics sin que se apilen"),
-                    new Entry("/komaedit pincel pintar [paleta] [radio] [huella|altura|pendiente|ruido] [fuerza] "
+                    new Entry("/komaedit pincel pintar [paleta] [radio] "
+                            + "[huella|altura|pendiente|orientacion|curvatura|ruido] [fuerza] "
                             + "[-h huella] [-s semilla] [-k] [-e espaciado] [-u dureza] [-j variación] [-d capas] "
                             + "[-t] [-c] [-x] [-b bloques] [-m máscara] [-y desde..hasta] [-a grados..grados] "
-                            + "[-n ruido] [-z tamaño] [-p]",
+                            + "[-n ruido] [-z tamaño] [-l dirección] [-r radio] [-p]",
                             "Pincel de pintura: recolorea la superficie con un degradado, arrastrando (alias paint)"),
                     new Entry("/komaedit pincel pintar",
                             "Ejemplo: hierba en lo llano y piedra en lo empinado; mantén el clic derecho y arrastra"),
@@ -280,7 +286,8 @@ public final class HelpTopics {
                             "Ejemplo: una sierra de 120 bloques de ancho con cumbres de 50"),
                     new Entry("/komaedit terreno erosion hidraulica|termica|completa [iteraciones] [fuerza] [paleta] "
                             + "[-a ángulo] [-s semilla] [-m máscara] [-e]", "Erosión física de la selección"),
-                    new Entry("/komaedit pintar [paleta] [pendiente|altura|ruido|huella|natural] [fuerza] [banderas]",
+                    new Entry("/komaedit pintar [paleta] [pendiente|orientacion|curvatura|altura|ruido|huella|"
+                            + "natural] [fuerza] [banderas]",
                             "Pinta la selección con los ajustes del pincel de pintura, sin radio (alias paint)"),
                     new Entry("/komaedit pintar natural natural [-m máscara] [-e]",
                             "La superficie de la selección con una paleta de superficie (antes terreno pintar)"),

@@ -1,6 +1,7 @@
 package com.komainu.moxia.brush.paint;
 
 import com.komainu.moxia.brush.ez.BrushNoise;
+import com.komainu.moxia.texture.SurfaceShape;
 
 import java.util.Arrays;
 import java.util.HashMap;
@@ -13,8 +14,9 @@ import java.util.Map;
  * cambiar ninguna altura.
  *
  * <p>Cada bloque recibe un tono objetivo {@code P} (de 0 al último de la paleta) según el modo
- * ({@link PaintGradient}): la intensidad de la huella, su altura, la pendiente de su columna o un ruido, movido un
- * poco con otro ruido para que las fronteras no salgan rectas. Un trazo lo acerca a ese tono con la fuerza del pincel
+ * ({@link PaintGradient}): la intensidad de la huella, su altura, la pendiente de su columna, hacia dónde mira su
+ * cara, la curvatura de la superficie o un ruido, movido un poco con otro ruido para que las fronteras no salgan
+ * rectas. Un trazo lo acerca a ese tono con la fuerza del pincel
  * por la intensidad de la huella ({@code alfa}): un bloque de la paleta que estaba en el tono {@code p} al empezar el
  * trazo pasa a {@code p + (P - p)·alfa}, redondeado al azar entre los dos tonos vecinos (la trama, que evita las
  * bandas). Un bloque que no es de la paleta (la hierba de alrededor) se cubre con la probabilidad {@code alfa}: el
@@ -62,11 +64,15 @@ public final class PaintPainter {
      * @param noise       el campo del degradado por ruido, de 0 a 1 (solo {@link PaintGradient#NOISE})
      * @param jitterNoise el campo que mueve las fronteras, de 0 a 1
      * @param invert      la paleta al revés (el clic izquierdo)
+     * @param slopeLow    grados del primer tono: de pendiente o, por orientación, respecto a {@code direction}
+     * @param direction   vector unitario hacia el que mira el primer tono (solo {@link PaintGradient#ORIENTATION})
+     * @param shapeRadius radio de la medida de la forma ({@link SurfaceShape}), por orientación y por curvatura
      */
     public record Settings(int paletteSize, PaintGradient gradient, PaintFootprint footprint, double strength,
                            double hardness, double jitter, int layers, boolean surfaceOnly, boolean shaped,
                            int vertical, double heightLow, double heightHigh, double slopeLow, double slopeHigh,
-                           BrushNoise noise, BrushNoise jitterNoise, boolean invert) {
+                           BrushNoise noise, BrushNoise jitterNoise, boolean invert, double[] direction,
+                           int shapeRadius) {
         public Settings {
             if (paletteSize < 1) {
                 throw new IllegalArgumentException("La paleta está vacía");
@@ -83,13 +89,15 @@ public final class PaintPainter {
         /** Los mismos ajustes con la franja de alturas ya medida. */
         public Settings withHeights(double low, double high) {
             return new Settings(paletteSize, gradient, footprint, strength, hardness, jitter, layers, surfaceOnly,
-                    shaped, vertical, low, high, slopeLow, slopeHigh, noise, jitterNoise, invert);
+                    shaped, vertical, low, high, slopeLow, slopeHigh, noise, jitterNoise, invert, direction,
+                    shapeRadius);
         }
 
         /** Los mismos ajustes con la paleta al revés (o del derecho). */
         public Settings inverted(boolean value) {
             return new Settings(paletteSize, gradient, footprint, strength, hardness, jitter, layers, surfaceOnly,
-                    shaped, vertical, heightLow, heightHigh, slopeLow, slopeHigh, noise, jitterNoise, value);
+                    shaped, vertical, heightLow, heightHigh, slopeLow, slopeHigh, noise, jitterNoise, value,
+                    direction, shapeRadius);
         }
     }
 
@@ -179,7 +187,7 @@ public final class PaintPainter {
         if (dabs.isEmpty()) {
             return new Result(0, settings.heightLow(), settings.heightHigh());
         }
-        Surface surface = Surface.around(world, dabs, settings.footprint());
+        Surface surface = Surface.around(world, dabs, settings, checkCancelled);
         Settings pass = settings;
         if (pass.gradient() == PaintGradient.HEIGHT && Double.isNaN(pass.heightLow())) {
             double[] measured = surface.heights(dabs.getFirst(), settings.footprint());
@@ -280,6 +288,7 @@ public final class PaintPainter {
             case INTENSITY -> 1.0 - intensity;
             case HEIGHT -> (y - settings.heightLow()) / (settings.heightHigh() - settings.heightLow());
             case SLOPE -> (surface.slope(x, z) - settings.slopeLow()) / (settings.slopeHigh() - settings.slopeLow());
+            case ORIENTATION, CURVATURE -> surface.shapeTone(x, y, z, settings);
             case NOISE -> settings.noise() == null ? 0.5 : settings.noise().sample(x, y, z);
         };
         if (settings.invert()) {
@@ -333,6 +342,8 @@ public final class PaintPainter {
         private final int sizeZ;
         private final int[] tops;
         private final double[] slopes;
+        /** Solo en los modos que la usan ({@link PaintGradient#usesShape}). */
+        private SurfaceShape shape;
 
         private Surface(PaintWorld world, int minimumX, int minimumZ, int maximumX, int maximumZ) {
             this.world = world;
@@ -346,20 +357,64 @@ public final class PaintPainter {
             Arrays.fill(slopes, Double.NaN);
         }
 
-        static Surface around(PaintWorld world, List<Dab> dabs, PaintFootprint footprint) {
+        static Surface around(PaintWorld world, List<Dab> dabs, Settings settings, Runnable checkCancelled) {
             int minimumX = Integer.MAX_VALUE;
             int minimumZ = Integer.MAX_VALUE;
             int maximumX = Integer.MIN_VALUE;
             int maximumZ = Integer.MIN_VALUE;
             for (Dab dab : dabs) {
                 // Dos más por cada lado para la pendiente del borde.
-                int reach = reach(dab, footprint) + 2;
+                int reach = reach(dab, settings.footprint()) + 2;
                 minimumX = Math.min(minimumX, (int) Math.floor(dab.x()) - reach);
                 maximumX = Math.max(maximumX, (int) Math.floor(dab.x()) + reach);
                 minimumZ = Math.min(minimumZ, (int) Math.floor(dab.z()) - reach);
                 maximumZ = Math.max(maximumZ, (int) Math.floor(dab.z()) + reach);
             }
-            return new Surface(world, minimumX, minimumZ, maximumX, maximumZ);
+            Surface surface = new Surface(world, minimumX, minimumZ, maximumX, maximumZ);
+            if (settings.gradient().usesShape()) {
+                int minimumY = Integer.MAX_VALUE;
+                int maximumY = Integer.MIN_VALUE;
+                for (Dab dab : dabs) {
+                    // Cada toque se ajusta al suelo de su centro (hasta el alcance vertical) y pinta otro tanto desde ahí.
+                    int middle = (int) Math.floor(dab.y());
+                    minimumY = Math.min(minimumY, middle - 2 * settings.vertical());
+                    maximumY = Math.max(maximumY, middle + 2 * settings.vertical());
+                }
+                int around = settings.layers();
+                int top = world.maximumY();
+                surface.shape = SurfaceShape.of(minimumX - around, Math.max(minimumY, world.minimumY()),
+                        minimumZ - around, maximumX + around, Math.max(world.minimumY(), Math.min(maximumY, top)),
+                        maximumZ + around, settings.shapeRadius(),
+                        // Por encima de lo leído se supone aire: en lo más alto del mundo no hay techo.
+                        (x, y, z) -> y <= top && world.kind(x, y, z).covers(), checkCancelled);
+            }
+            return surface;
+        }
+
+        /**
+         * El tono por orientación o por curvatura. Lo que no da al aire (con varias capas o todo el volumen) lleva el
+         * de la superficie más cercana en línea recta o, si no hay ninguna cerca, el del suelo de su columna.
+         */
+        double shapeTone(int x, int y, int z, Settings settings) {
+            for (int step = 1; step <= settings.layers(); step++) {
+                for (int[] side : SurfaceShape.FACES) {
+                    if (!world.kind(x + side[0] * step, y + side[1] * step, z + side[2] * step).covers()) {
+                        int back = step - 1;
+                        return shapeAt(x + side[0] * back, y + side[1] * back, z + side[2] * back, settings);
+                    }
+                }
+            }
+            int ground = top(x, z);
+            return ground == NONE ? 0.5 : shapeAt(x, ground, z, settings);
+        }
+
+        private double shapeAt(int x, int y, int z, Settings settings) {
+            if (!shape.measures(x, y, z)) {
+                return 0.5;
+            }
+            double tone = settings.gradient() == PaintGradient.CURVATURE ? shape.curvatureTone(x, y, z)
+                    : shape.facingTone(x, y, z, settings.direction(), settings.slopeLow(), settings.slopeHigh());
+            return Double.isNaN(tone) ? 0.5 : tone;
         }
 
         private int index(int x, int z) {

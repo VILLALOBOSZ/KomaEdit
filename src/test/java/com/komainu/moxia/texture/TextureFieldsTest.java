@@ -65,6 +65,71 @@ class TextureFieldsTest {
         assertTrue(inner < 0.3, "rincón cóncavo hacia el principio: " + inner);
     }
 
+    /** Una cuesta lisa de uno por cada cuatro: la medida de siempre deja una franja por escalón; la media, no. */
+    @Test
+    void meanCurvatureKeepsSlopesInTheMiddle() {
+        RegionSnapshot.Builder builder = TextureScenes.empty(-20, -20, -20, 41, 41, 41);
+        for (int x = -20; x <= 20; x++) {
+            for (int y = -20; y <= 20; y++) {
+                for (int z = -20; z <= 20; z++) {
+                    builder.set(x, y, z, x + 4 * y <= 0 ? TextureScenes.STONE : TextureScenes.AIR,
+                            Math.abs(x) <= 6 && Math.abs(y) <= 6 && Math.abs(z) <= 6);
+                }
+            }
+        }
+        TextureContext context = new TextureContext(builder.build(), TextureContext.Filter.ALL, SETTINGS, NEVER);
+        double[] usual = new TextureFields.Curvature(3, 0.0, 0.0).evaluate(context);
+        double[] mean = new TextureFields.MeanCurvature(3, 0.0, 0.0).evaluate(context);
+        double worst = 0.0;
+        for (int x = -6; x <= 6; x++) {
+            int y = Math.floorDiv(-x, 4);
+            worst = Math.max(worst, Math.abs(value(context, usual, x, y, 0) - 0.5));
+            assertEquals(0.5, value(context, mean, x, y, 0), 0.02, "x " + x);
+        }
+        assertTrue(worst > 0.1, "las franjas de la de siempre: " + worst);
+    }
+
+    @Test
+    void meanCurvatureSeparatesEdgesFromCorners() {
+        TextureContext context = wall();
+        double[] values = new TextureFields.MeanCurvature(2, 0.0, 0.0).evaluate(context);
+        assertTrue(value(context, values, 7, 8, -2) > 0.6, "arista: " + value(context, values, 7, 8, -2));
+        assertTrue(value(context, values, 8, 8, 0) < 0.45, "rincón: " + value(context, values, 8, 8, 0));
+        assertTrue(value(context, values, 15, 7, 2) < 0.2, "fondo del nicho: " + value(context, values, 15, 7, 2));
+        assertTrue(Double.isNaN(value(context, values, 2, 8, 2)), "el interior no se toca");
+        double[] contrast = new TextureFields.MeanCurvature(2, 0.0, 1.0).evaluate(context);
+        assertEquals(TextureField.adjust(value(context, values, 7, 8, -2), 0.0, 1.0),
+                value(context, contrast, 7, 8, -2), 1.0E-9);
+    }
+
+    @Test
+    void normalFollowsWhereEachFaceLooks() {
+        TextureContext context = wall();
+        double[] north = new TextureFields.Normal(new double[]{0, 0, -1}, 2, 0, 180).evaluate(context);
+        assertEquals(0.0, value(context, north, 21, 8, 0), 0.1, "la cara que mira al norte");
+        assertEquals(1.0, value(context, north, 21, 8, 3), 0.1, "la de atrás");
+        assertEquals(0.5, value(context, north, 12, 15, 1), 0.2, "la de arriba, de lado");
+        assertTrue(Double.isNaN(value(context, north, 2, 8, 2)), "el interior no se toca");
+    }
+
+    /** Lo que hay que leer alrededor llega para la medida, también con el radio más grande que se admite. */
+    @Test
+    void theShapeModesReadEnoughAround() {
+        for (int radius : new int[]{1, 3, 16, 99}) {
+            assertTrue(new TextureFields.MeanCurvature(radius, 0.0, 0.0).padding() >= SurfaceShape.margin(radius));
+            assertTrue(new TextureFields.Normal(new double[]{0, 1, 0}, radius, 0, 180).padding()
+                    >= SurfaceShape.margin(radius));
+            assertTrue(new TextureFields.MeanCurvature(radius, 0.0, 0.0).padding() <= 32, "lo que lee la orden");
+        }
+    }
+
+    @Test
+    void theShapeModesAcceptAnEmptySelection() {
+        TextureContext context = new TextureContext(TextureScenes.wall(), (x, y, z) -> false, SETTINGS, NEVER);
+        assertEquals(0, new TextureFields.MeanCurvature(3, 0.0, 0.0).evaluate(context).length);
+        assertEquals(0, new TextureFields.Normal(new double[]{0, 1, 0}, 3, 0, 180).evaluate(context).length);
+    }
+
     @Test
     void axisGradientIsAbsoluteOrPerColumn() {
         TextureContext context = wall();
