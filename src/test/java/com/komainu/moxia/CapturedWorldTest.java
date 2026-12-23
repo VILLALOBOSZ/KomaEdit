@@ -21,6 +21,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiPredicate;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -63,6 +64,22 @@ class CapturedWorldTest {
                 + " dimensión mientras se aplica");
     }
 
+    /**
+     * Todo lo que encola una edición pasa por {@code WorldChange}: es lo que para un resultado calculado para la
+     * dimensión de antes cuando el jugador ya está en otra.
+     */
+    @Test
+    void everyEditChecksThatThePlayerIsNotChangingWorlds() throws IOException {
+        load();
+        List<Method> entries = classes.get(OURS + "edit/BatchEditService").methods.stream()
+                .filter(method -> method.name.startsWith("submit"))
+                .map(method -> new Method(OURS + "edit/BatchEditService", method.name, method.desc)).toList();
+        assertTrue(entries.size() >= 5, entries.toString());
+        List<Method> unchecked = entries.stream().filter(entry -> calls(entry, (owner, name) ->
+                owner.equals(OURS + "performance/WorldChange") && name.equals("requireSettled")).isEmpty()).toList();
+        assertEquals(List.of(), unchecked);
+    }
+
     private void load() throws IOException {
         Path root = Path.of(System.getProperty("komaedit.mainClasses", "build/classes/java/main"));
         try (Stream<Path> files = Files.walk(root)) {
@@ -96,6 +113,12 @@ class CapturedWorldTest {
     }
 
     private List<String> readsThePlayersWorld(Method pattern) {
+        return calls(pattern, (owner, name) -> PLAYERS.contains(owner) && (name.equals("getServerWorld")
+                || name.equals("getWorld") || name.equals("getEntityWorld")));
+    }
+
+    /** Desde dónde se llega a una llamada así, siguiendo las de KomaEdit. */
+    private List<String> calls(Method pattern, BiPredicate<String, String> wanted) {
         List<String> found = new ArrayList<>();
         Set<Method> seen = new HashSet<>(Set.of(pattern));
         Deque<Method> work = new ArrayDeque<>(seen);
@@ -112,8 +135,7 @@ class CapturedWorldTest {
                 if (!(instruction instanceof MethodInsnNode call)) {
                     continue;
                 }
-                if (PLAYERS.contains(call.owner) && (call.name.equals("getServerWorld")
-                        || call.name.equals("getWorld") || call.name.equals("getEntityWorld"))) {
+                if (wanted.test(call.owner, call.name)) {
                     found.add(pattern + " → " + current);
                 }
                 Method next = new Method(call.owner, call.name, call.desc);

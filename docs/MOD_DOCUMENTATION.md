@@ -829,6 +829,7 @@ En los dos casos, el chat resume la vista previa en una línea: cambios, cuánto
 - `/komaedit cancel` para todo lo tuyo que esté en marcha, en la fase que sea: lectura, cálculo, espera en la cola y colocación, y descarta la vista previa y el Build en espera. Lo ya colocado queda en una sola entrada de **//undo**: la colocación se corta siempre entre dos bloques, nunca a medias, y el chat dice cuántos bloques llegó a poner. `/komaedit job cancel` sigue parando solo la colocación.
 - También para el pintado de biomas (`biome` y su pincel), que la bossbar enseña como colocación.
 - Si cambias de dimensión (o reapareces en otra) antes de que termine, lo que se leía o se calculaba para el mundo de antes se descarta con un aviso («…: descartado al cambiar de dimensión») y no cambia nada: operaciones sobre la selección, terraformado, tejados, texto, imágenes, figuras de la trayectoria, generadores, `loft`, la vidriera, Construir del Studio y escalar el portapapeles. Antes, las figuras y los generadores se colocaban en la dimensión nueva con las coordenadas de la anterior. El **[Construir]** que esperaba confirmación también se olvida (y al reaparecer): vuelve a pedirlo. Al desconectarte se para todo lo tuyo.
+- KomaEdit lee y coloca siempre en la dimensión donde estás. El mundo puesto con `//world` solo cuenta para las órdenes de WorldEdit.
 
 ### Estimación antes de empezar
 
@@ -6096,6 +6097,7 @@ Para quien quiera escribir herramientas que lean o hagan paquetes:
 - Las recetas guardan parámetros reutilizables de forma persistente dentro del mundo. Cada jugador guarda como mucho 64 (las que enseña el Studio): para guardar otra hay que borrar alguna; sustituir una ya guardada siempre vale.
 - Las instancias conservan receta, trayectoria, estados colocados y checksum; permiten actualizar o retirar una construcción sin borrar bloques modificados manualmente.
 - Seleccionar una instancia vuelve a cargar sus puntos en el editor antes de actualizarla.
+- Cada instancia recuerda la dimensión donde se construyó: actualizarla o retirarla desde otra se rechaza y dice en cuál está. Las guardadas antes de esta versión no la llevan: si sus bloques no están donde estás, se avisa la primera vez y, al repetirlo, se hace igual (al actualizarla ya queda apuntada).
 - Los paquetes exportables conservan configuraciones compartibles en `config/komaedit/packages/`; en otro servidor se dejan en `config/komaedit/imports/` y se importan con `/komaedit share import archivo` (ver [Compartir entre servidores](#compartir-entre-servidores)), que es también la forma de pasar recetas, paletas, presets y planos juntos.
 - Las recetas e instancias guardan figuras procedurales (parámetros y trayectoria); para guardar y compartir bloques ya construidos están los [planos](#biblioteca-de-planos).
 - Los datos se aíslan por mundo y UUID de jugador para evitar contaminación entre proyectos.

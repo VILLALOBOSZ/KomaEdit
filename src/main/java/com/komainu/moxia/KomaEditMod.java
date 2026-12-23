@@ -206,6 +206,7 @@ public final class KomaEditMod implements ModInitializer {
             com.komainu.moxia.studio.net.ButtonCommandService.forget(handler.player.getUuid());
             com.komainu.moxia.command.ColorCommands.forget(handler.player.getUuid());
             com.komainu.moxia.fluid.LeakMarkers.forget(handler.player.getUuid());
+            com.komainu.moxia.performance.WorldChange.forget(handler.player.getUuid());
         });
         // La vista previa es solo para quien edita y en su dimensión: se descarta al cambiar de mundo o reaparecer.
         // El trazo de pintura rápida escribe con la EditSession del mundo donde empezó y lee el del jugador: se cierra
@@ -286,6 +287,8 @@ public final class KomaEditMod implements ModInitializer {
             com.komainu.moxia.studio.net.ButtonCommandService.clearAll();
             com.komainu.moxia.command.ColorCommands.clearAll();
             com.komainu.moxia.fluid.LeakMarkers.clearAll();
+            com.komainu.moxia.performance.WorldChange.clearAll();
+            RecipeActionService.clearAll();
         });
         LOGGER.info("KomaEdit WorldEdit add-on initialized");
     }
@@ -300,6 +303,15 @@ public final class KomaEditMod implements ModInitializer {
         boolean cancelled = AsyncEngine.cancel(id);
         cancelled |= SnapshotCaptureService.cancel(id);
         com.komainu.moxia.edit.PendingBuilds.remove(id);
+        // Un cálculo que acabó en este mismo tick ya dejó su resultado en la cola: no se coloca aquí, ni se queda
+        // esperando a Construir.
+        com.komainu.moxia.performance.WorldChange.left(player.getServer(), id, () ->
+                com.komainu.moxia.edit.PendingBuilds.cancel(id).ifPresent(description -> {
+                    ServerPlayerEntity current = player.getServer().getPlayerManager().getPlayer(id);
+                    if (current != null) {
+                        Feedback.warn(current, description + ": descartado " + when);
+                    }
+                }));
         if (cancelled) {
             Feedback.warn(player, (computing == null ? "Lo que se calculaba" : computing) + ": descartado " + when);
         }
