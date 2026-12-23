@@ -65,6 +65,11 @@ public final class StampKind implements ShareKind {
     }
 
     @Override
+    public List<String> nodes() {
+        return List.of(StampService.CAPTURE, StampService.USE, StampService.MANAGE, StampService.UNLIMITED);
+    }
+
+    @Override
     public List<String> names(ShareTarget target) {
         return stamps.get().list().stream().map(OwnStamps.Entry::name).toList();
     }

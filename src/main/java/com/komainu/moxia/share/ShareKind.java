@@ -56,6 +56,14 @@ public interface ShareKind {
     String save(ShareTarget target, SharePack.Item item, String name, boolean replace);
 
     /**
+     * Todos los permisos por los que este tipo le pregunta a {@link ShareTarget#can}: se resuelven antes, en el hilo del
+     * servidor, y uno que no esté aquí saldría siempre como que no lo tiene.
+     */
+    default List<String> nodes() {
+        return List.of(permission());
+    }
+
+    /**
      * Si guardarlo tarda y va en el hilo de los paquetes en vez de en el del servidor (un sello vuelve a leer y a
      * escribir su PNG). Entonces {@link #save} no puede tocar el mundo ni al jugador.
      */

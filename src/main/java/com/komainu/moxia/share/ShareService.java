@@ -111,7 +111,7 @@ public final class ShareService {
         List<String> nodes = new ArrayList<>(List.of(SharePermissions.EXPORT, SharePermissions.IMPORT,
                 SharePermissions.FILE, SharePermissions.UNLIMITED, BlueprintPermissions.UNLIMITED,
                 BlueprintPermissions.LOAD));
-        ShareKinds.all().forEach(kind -> nodes.add(kind.permission()));
+        ShareKinds.all().forEach(kind -> nodes.addAll(kind.nodes()));
         Set<String> granted = new HashSet<>();
         for (String node : nodes) {
             if (KomaPermissions.can(player, node)) {
