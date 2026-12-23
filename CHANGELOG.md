@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Auditoría con un servidor de verdad
+
+La primera que se prueba en marcha: un servidor con WorldEdit y jugadores simulados que ejecutan las órdenes de la documentación, comparan el mundo antes y después y lo deshacen con `//undo`. Cada arreglo lleva su prueba.
+
+- **Lo grave:**
+  - `/komaedit hotbar import` con un código manipulado (150 letras, cabe en el chat) **tumbaba el servidor**, y bastaba el permiso de las barras. Los datos con más de 128 niveles anidados se rechazan.
+  - Una dirección con miles de paréntesis o de signos (`place Cl -k ((((…`), o solo pedir su autocompletado, también lo tumbaba; hacía falta un cliente modificado. Las direcciones tienen tope, y ninguna orden de `/komaedit` ni sus sugerencias puede ya parar el servidor por estar demasiado anidada.
+  - **Un plano importado podía traer carteles que ejecutan órdenes al pulsarlos**, o generadores: el saneado se fiaba del tipo que declaraba el archivo. Ahora manda el bloque que hay en cada posición.
+  - **Pegar con vista previa, con el fantasma o con cualquier edición grande sobre hierba dejaba huecos** y `//undo` no devolvía las plantas: los vecinos se avisaban a mitad de la obra. Ahora se avisan al final, como en WorldEdit, con el mismo presupuesto por tick.
+  - Aceptar una receta compartida con el nombre de un parámetro demasiado largo **expulsaba al jugador cada vez que entraba**, hasta borrar el archivo a mano. No entra, y la que ya estuviera guardada se salta.
+  - Un trabajo con el nombre muy largo (sombrear con un degradado de nueve pasos, `pincel stamp` con ocho planos) expulsaba a quien lo lanzaba. El nombre se recorta.
+  - El juego se cerraba si te expulsaban (o se paraba el servidor) con el menú circular de barras abierto.
+
 ### Auditoría del cliente y de lo que ve el jugador
 
 Repaso del Studio etapa por etapa y tarjeta por tarjeta con las maquetas reales (854×480 con GUI 2, 1080p con GUI 4, 3 y 2, en español e inglés), del dibujo en el mundo, la entrada, el ciclo de vida del cliente, los idiomas, los mensajes y la ayuda. Cada arreglo lleva su prueba.
