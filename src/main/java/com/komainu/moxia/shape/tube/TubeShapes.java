@@ -28,7 +28,7 @@ final class TubeShapes {
             case SWEEP -> EzShapes.handles(parameters)
                     ? EzShapes.create(settings, parameters, line, pathSeed)
                     : new Profile(settings, parameters.options());
-            case BRAID -> new Braid(settings);
+            case BRAID -> new Braid(settings, line);
             case NOISE_TUBE -> new Erosion(settings, settings.seed() != 0L ? settings.seed() : pathSeed);
             case EXPRESSION -> new Formula(settings, parameters.options(),
                     settings.seed() != 0L ? settings.seed() : pathSeed);
@@ -36,7 +36,7 @@ final class TubeShapes {
             case RINGS -> new Rings(parameters, line);
             case CHAINLINK -> new Chainlink(parameters, line);
             case OSCILLATE -> new Oscillate(parameters);
-            case FISHNET -> new Fishnet(parameters);
+            case FISHNET -> new Fishnet(parameters, line);
             case HONEYCOMB -> new Honeycomb(parameters, line);
             case KNOTS -> new Knots(parameters, line);
             case COIL -> new Coil(parameters);
@@ -56,6 +56,15 @@ final class TubeShapes {
             case CHAINLINK, RINGS, BEADS, OSCILLATE, FISHNET, HONEYCOMB, KNOTS, COIL -> true;
             default -> false;
         };
+    }
+
+    /**
+     * Lo que se estira un dibujo que se repite cada {@code period} radios para que en un lazo cerrado quepa un número
+     * entero de veces y el final empalme con el principio; 1 en los recorridos abiertos.
+     */
+    private static double closing(TubeCenterline line, double period) {
+        double total = line.longitudinal[line.count - 1];
+        return line.closed && total > 0.0 ? Math.max(1, Math.round(total / period)) * period / total : 1.0;
     }
 
     interface TubeShape {
@@ -289,12 +298,12 @@ final class TubeShapes {
         private final double amplitude;
         private final double frequency;
 
-        Braid(TubeSettings settings) {
+        Braid(TubeSettings settings, TubeCenterline line) {
             strands = settings.strands();
             thickness = settings.strandThickness();
             amplitude = 1.0 - thickness;
             double period = Math.max(1.5, settings.sides() * 1.6);
-            frequency = Math.PI * 2.0 / period;
+            frequency = Math.PI * 2.0 / period * closing(line, period);
         }
 
         @Override
@@ -879,10 +888,13 @@ final class TubeShapes {
     static final class Fishnet extends Classic {
         private final double sector;
         private final double wire;
+        /** Ángulo que avanza cada hilo por radio recorrido: uno, o lo justo para que la red cierre. */
+        private final double turn;
 
-        Fishnet(ShapeParameters parameters) {
+        Fishnet(ShapeParameters parameters, TubeCenterline line) {
             super(parameters);
             sector = Math.PI * 2.0 / ShapeGenerator.fishnetStrands(parameters);
+            turn = closing(line, sector);
             wire = wireBlocks(structuralThickness(parameters)) / baseRadius;
         }
 
@@ -901,14 +913,14 @@ final class TubeShapes {
             double angle = angle(x, y);
             // Una vuelta por perímetro: el ángulo avanza un radián por cada radio recorrido. Por dentro del
             // cilindro el arco es más corto que el ángulo.
-            double slope = 1.0 / stretch;
+            double slope = turn / stretch;
             double cosine = Math.min(1.0, 1.0 + offset) / Math.sqrt(1.0 + slope * slope);
             double best = Double.MAX_VALUE;
             int family = 0;
             for (int direction = 0; direction < 2; direction++) {
                 double sign = direction == 0 ? 1.0 : -1.0;
                 // Sobre el cilindro desenrollado cada hilo es una recta: la distancia es el desfase por el coseno.
-                double gap = centered(angle - sign * z, sector) * cosine;
+                double gap = centered(angle - sign * turn * z, sector) * cosine;
                 double distance = offset * offset + gap * gap;
                 if (distance < best) {
                     best = distance;
