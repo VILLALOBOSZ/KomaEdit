@@ -952,7 +952,7 @@ public final class DisplayService {
         }
         try {
             WorldEditService.PlayerContext context = WorldEditService.context(player);
-            EditSession session = context.session().createEditSession(context.actor());
+            EditSession session = WorldEditService.editSession(context);
             try {
                 session.getChangeSet().add(new DisplayChange(player.getServer(),
                         player.getServerWorld().getRegistryKey(), history, player.getUuid()));

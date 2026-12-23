@@ -35,6 +35,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Supplier;
 
 public final class WorldEditService {
     private WorldEditService() {
@@ -44,6 +45,25 @@ public final class WorldEditService {
         FabricPlayer actor = FabricAdapter.adaptPlayer(player);
         LocalSession session = WorldEdit.getInstance().getSessionManager().get(actor);
         return new PlayerContext(actor, session, actor.getWorld());
+    }
+
+    /**
+     * Una edición en el mundo donde está el jugador. {@code LocalSession.createEditSession} la abre en el de
+     * {@code //world} si hay uno puesto, y KomaEdit lee siempre el del jugador: calculaba con un mundo y escribía en
+     * otro.
+     */
+    public static EditSession editSession(PlayerContext context) {
+        return withoutWorldOverride(context.session(), () -> context.session().createEditSession(context.actor()));
+    }
+
+    static <T> T withoutWorldOverride(LocalSession session, Supplier<T> action) {
+        World override = session.getWorldOverride();
+        session.setWorldOverride(null);
+        try {
+            return action.get();
+        } finally {
+            session.setWorldOverride(override);
+        }
     }
 
     public static boolean hasUsePermission(ServerPlayerEntity player) {
@@ -181,7 +201,7 @@ public final class WorldEditService {
     public static int pasteClipboard(ServerPlayerEntity player, BlockPos position) throws WorldEditException {
         PlayerContext context = context(player);
         ClipboardHolder clipboard = context.session().getClipboard();
-        EditSession editSession = context.session().createEditSession(context.actor());
+        EditSession editSession = editSession(context);
         try {
             Operations.complete(clipboard.createPaste(editSession)
                     .to(BlockVector3.at(position.getX(), position.getY(), position.getZ()))
@@ -212,7 +232,7 @@ public final class WorldEditService {
             throws InputParseException, MaxChangedBlocksException {
         PlayerContext context = context(player);
         Pattern pattern = parsePattern(context, patternInput);
-        EditSession editSession = context.session().createEditSession(context.actor());
+        EditSession editSession = editSession(context);
         try {
             for (BlockVector3 block : blocks) {
                 editSession.setBlock(block, pattern);

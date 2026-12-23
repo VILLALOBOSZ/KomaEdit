@@ -38,7 +38,7 @@ public final class SignWax {
             return 0;
         }
         WorldEditService.PlayerContext context = WorldEditService.context(player);
-        EditSession editSession = context.session().createEditSession(context.actor());
+        EditSession editSession = WorldEditService.editSession(context);
         int changed = 0;
         try {
             for (BlockVector3 position : signs) {

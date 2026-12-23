@@ -94,7 +94,7 @@ public final class HandEditApplier {
         }
 
         WorldEditService.PlayerContext context = WorldEditService.context(player);
-        EditSession session = context.session().createEditSession(context.actor());
+        EditSession session = WorldEditService.editSession(context);
         if (!updates) {
             session.setSideEffectApplier(NO_UPDATES);
         }

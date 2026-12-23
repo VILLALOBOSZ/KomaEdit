@@ -341,7 +341,7 @@ public final class PaletteCommands {
                     .toList();
             BlockPos feet = player.getBlockPos();
             BlockVector3 position = BlockVector3.at(feet.getX(), feet.getY(), feet.getZ()).add(step);
-            EditSession editSession = worldEdit.session().createEditSession(worldEdit.actor());
+            EditSession editSession = WorldEditService.editSession(worldEdit);
             try {
                 for (Pattern pattern : patterns) {
                     editSession.setBlock(position, pattern);

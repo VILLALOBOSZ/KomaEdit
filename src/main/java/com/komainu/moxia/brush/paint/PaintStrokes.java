@@ -370,7 +370,7 @@ public final class PaintStrokes {
 
         private void apply(ServerPlayerEntity player) {
             if (session == null) {
-                session = context.session().createEditSession(context.actor());
+                session = WorldEditService.editSession(context);
             }
             if (flushing != null) {
                 // Con el plazo del tick: vaciar la tanda de golpe (flushSession) eran decenas de miles de bloques con
