@@ -417,4 +417,65 @@ class SchematicSanitizerTest {
         assertEquals(ShareImport.Status.DENIED, ShareImport.prepare(received, noBlueprints, kinds::find,
                 ShareFixtures.check()).entries().getFirst().status());
     }
+
+    /**
+     * El esquema dice de cada dato qué tipo es ({@code Id}) y Minecraft no le hace caso: lee los datos con el bloque
+     * que hay. Un cartel declarado como cofre conservaba la orden de sus clics, y un generador, su criatura.
+     */
+    @Test
+    void dataThatDoesNotBelongToItsBlockIsDropped() throws IOException {
+        NbtCompound spawner = new NbtCompound();
+        spawner.put("SpawnData", new NbtCompound());
+        NbtList entities = new NbtList();
+        entities.add(blockEntity("minecraft:chest", new int[]{0, 0, 0}, sign()));
+        entities.add(blockEntity("minecraft:chest", new int[]{1, 0, 0}, spawner));
+        ShareCheck check = ShareFixtures.check();
+        check.begin();
+        NbtCompound body = read(SchematicSanitizer.sanitize(tiny(List.of("minecraft:oak_sign[rotation=0]",
+                "minecraft:spawner"), new int[]{0, 1}, entities), check, Long.MAX_VALUE).data());
+        NbtList kept = body.getCompound("Blocks").getList("BlockEntities", NbtElement.COMPOUND_TYPE);
+        assertEquals(0, kept.size(), kept.toString());
+        assertTrue(String.join(" | ", check.warnings()).contains("vacíos"), check.warnings().toString());
+    }
+
+    /** Cada bloque con datos de los que se quedan, con el tipo que le pone Minecraft (y nada que se le parezca). */
+    @Test
+    void everyKeptTypeKnowsItsBlocks() {
+        for (String[] pair : new String[][]{
+                {"minecraft:sign", "minecraft:oak_sign[rotation=0]"}, {"minecraft:sign", "minecraft:oak_wall_sign"},
+                {"minecraft:hanging_sign", "minecraft:oak_hanging_sign"},
+                {"minecraft:hanging_sign", "minecraft:cherry_wall_hanging_sign[facing=north]"},
+                {"minecraft:chest", "minecraft:chest[type=left]"},
+                {"minecraft:trapped_chest", "minecraft:trapped_chest"},
+                {"minecraft:shulker_box", "minecraft:shulker_box"},
+                {"minecraft:shulker_box", "minecraft:lime_shulker_box[facing=up]"},
+                {"minecraft:campfire", "minecraft:soul_campfire[lit=true]"},
+                {"minecraft:brushable_block", "minecraft:suspicious_gravel[dusted=0]"},
+                {"minecraft:banner", "minecraft:red_wall_banner[facing=east]"},
+                {"minecraft:skull", "minecraft:player_head[rotation=3]"},
+                {"minecraft:skull", "minecraft:wither_skeleton_wall_skull"},
+                {"minecraft:bed", "minecraft:blue_bed[part=head]"}, {"minecraft:beehive", "minecraft:bee_nest"},
+                {"minecraft:piston", "minecraft:moving_piston"}, {"minecraft:crafter", "minecraft:crafter"}}) {
+            assertTrue(SchematicSanitizer.belongs(pair[0], pair[1]), pair[0] + " en " + pair[1]);
+        }
+        for (String[] pair : new String[][]{
+                {"minecraft:chest", "minecraft:oak_sign"}, {"minecraft:sign", "minecraft:oak_hanging_sign"},
+                {"minecraft:hanging_sign", "minecraft:oak_sign"}, {"minecraft:chest", "minecraft:trapped_chest"},
+                {"minecraft:chest", "minecraft:spawner"}, {"minecraft:skull", "minecraft:piston_head"},
+                {"minecraft:chest", "minecraft:air"}, {"minecraft:bed", "minecraft:bedrock"}}) {
+            assertFalse(SchematicSanitizer.belongs(pair[0], pair[1]), pair[0] + " en " + pair[1]);
+        }
+    }
+
+    /** Las posiciones van en el orden de Sponge (X, luego Z, luego Y) aunque la paleta pase de 127 bloques. */
+    @Test
+    void dataIsCheckedAgainstTheBlockAtItsOwnPosition() throws IOException {
+        ShareCheck check = ShareFixtures.check();
+        check.begin();
+        NbtCompound body = read(SchematicSanitizer.sanitize(schematic(), check, Long.MAX_VALUE).data());
+        NbtList kept = body.getCompound("Blocks").getList("BlockEntities", NbtElement.COMPOUND_TYPE);
+        assertEquals(List.of(0, 0, 1), java.util.Arrays.stream(kept.getCompound(0).getIntArray("Pos")).boxed().toList());
+        assertEquals("minecraft:chest", kept.getCompound(0).getString("Id"));
+        assertEquals("minecraft:sign", kept.getCompound(1).getString("Id"));
+    }
 }
