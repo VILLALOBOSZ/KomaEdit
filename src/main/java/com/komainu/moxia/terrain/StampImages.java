@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.BitSet;
 import java.util.Iterator;
 import java.util.Locale;
 
@@ -76,6 +77,7 @@ public final class StampImages {
         int width = image.getWidth();
         int height = image.getHeight();
         float[] values = new float[width * height];
+        BitSet transparent = new BitSet();
         Raster raster = image.getRaster();
         boolean gray = raster.getNumBands() <= 2 && image.getColorModel().getColorSpace().getNumComponents() == 1;
         boolean alpha = image.getColorModel().hasAlpha();
@@ -101,11 +103,14 @@ public final class StampImages {
                         opacity = ((argb >>> 24) & 0xFF) / 255.0;
                     }
                 }
+                if (opacity == 0.0) {
+                    transparent.set(row * width + column);
+                }
                 value = neutral + (value - neutral) * opacity;
                 values[row * width + column] = (float) Math.clamp(value, 0.0, 1.0);
             }
         }
-        return new HeightStamp(name, width, height, values, neutral);
+        return new HeightStamp(name, width, height, values, neutral, transparent);
     }
 
     /** Guarda el sello como PNG en grises de 16 bits, con su gris neutro. */

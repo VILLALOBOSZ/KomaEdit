@@ -154,7 +154,9 @@ public final class StampBrush {
                 double dx = x + 0.5 - centerX;
                 double dz = z + 0.5 - centerZ;
                 double relief = placement.relief(settings.stamp, dx, dz);
-                if (relief == 0.0) {
+                // El gris neutro no cambia nada, menos al aplanar: ahí es la altura del clic.
+                if (relief == 0.0 && (settings.mode != Mode.FLATTEN
+                        || !placement.covers(settings.stamp, dx, dz))) {
                     continue;
                 }
                 double current = field.at(index);
