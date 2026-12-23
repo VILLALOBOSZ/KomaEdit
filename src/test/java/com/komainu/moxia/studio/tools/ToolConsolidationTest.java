@@ -243,4 +243,25 @@ class ToolConsolidationTest {
         assertSame(stored, ToolMigration.toolValues(stored, ToolMigration.FORMAT, "paint"),
                 "un archivo nuevo se lee tal cual");
     }
+
+    /** Con una altura puesta y la otra en auto, la orden no lleva ninguna: la tarjeta lo dice. */
+    @Test
+    void oneHeightAloneIsNotSilentlyIgnored() {
+        ToolCard paint = card("paint");
+        ToolValues values = paint.defaults().with("gradient", "altura");
+        assertEquals(List.of(), warnings(paint, values), "las dos en auto valen");
+        for (String only : List.of("height_low", "height_high")) {
+            ToolValues one = values.with(only, 90);
+            assertFalse(paint.command(one, false).contains("-y"));
+            assertEquals(List.of("height_pair"), warnings(paint, one), only);
+            assertEquals(List.of(), warnings(paint, one.with("gradient", "pendiente")), "sin alturas a la vista, nada");
+            assertFalse(paint.blocked(one, ToolContext.UNKNOWN), "avisa, no bloquea");
+        }
+        assertEquals(List.of(), warnings(paint, values.with("height_low", 60).with("height_high", 140)));
+    }
+
+    private static List<String> warnings(ToolCard card, ToolValues values) {
+        return card.problems(values, ToolContext.UNKNOWN).stream().filter(problem -> !problem.blocking())
+                .map(ToolProblem::id).toList();
+    }
 }

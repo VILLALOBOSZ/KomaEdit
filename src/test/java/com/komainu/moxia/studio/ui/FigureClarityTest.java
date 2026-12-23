@@ -235,4 +235,23 @@ class FigureClarityTest {
         studio.advance(BrushSync.MIN_INTERVAL_MILLIS + 10);
         assertEquals(sent, studio.host.sent.size());
     }
+
+    /** El pie dice qué plano hay elegido y ofrece colocarlo: el buscador no puede dejarlo sin hacer nada. */
+    @Test
+    void theChosenBlueprintIsPlacedEvenIfTheSearchHidesIt() {
+        StudioDriver studio = figure("es_es");
+        String casita = BlueprintRef.display("casita", BlueprintScope.SHARED);
+        studio.host.blueprints.list.add(new BlueprintSummary(casita, "casita", true, false, "Ana", 0L, 9, 9, 7, 342,
+                List.of("aldea"), "casita"));
+        studio.host.blueprints.list.add(new BlueprintSummary(BlueprintRef.display("torre", BlueprintScope.SHARED),
+                "torre", true, false, "Ana", 0L, 9, 9, 7, 342, List.of(), "torre"));
+        studio.view.selectStage(StudioStage.BLUEPRINTS, studio.host);
+        studio.view.blueprints().select(casita);
+        studio.view.blueprints().focusSearch();
+        studio.type("torre");
+        assertEquals(List.of("torre"), studio.view.blueprints().visible(studio.host).stream()
+                .map(BlueprintSummary::name).toList());
+        studio.press("footer:build");
+        assertEquals("komaedit blueprint place " + casita + " -v", studio.host.last());
+    }
 }
