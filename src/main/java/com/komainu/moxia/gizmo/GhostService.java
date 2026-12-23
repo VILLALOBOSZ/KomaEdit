@@ -140,11 +140,13 @@ public final class GhostService {
      * Para lo que no pasa por el motor de siempre (las instancias del Studio): el fantasma con su propia forma de
      * colocarse.
      *
+     * @param request    si se pidió con vista previa ({@link GhostScope#applies})
      * @param permission lo que debe seguir pudiendo el jugador al confirmar (además de usar KomaEdit)
      */
     public static boolean offer(ServerPlayerEntity player, PackedBlockPlan plan, PlanPreviews.PlanBlocks blocks,
-                                String description, Applier applier, Predicate<ServerPlayerEntity> permission) {
-        if (!wants(player, EditRequest.DEFAULT, true)) {
+                                String description, EditRequest request, Applier applier,
+                                Predicate<ServerPlayerEntity> permission) {
+        if (!wants(player, request, true)) {
             return false;
         }
         return start(player, plan, blocks, description, applier, permission);

@@ -144,7 +144,7 @@ public final class BatchEditService {
             return plan.size();
         }
         requireFree(player, plan.size(), context);
-        EditSession editSession = context.session().createEditSession(context.actor());
+        EditSession editSession = WorldEditService.editSession(context);
         enqueue(player, new Job(player, plan, pattern, null, null, null, null, plan.size(), description,
                 editSession, context, listener, null));
         return plan.size();
@@ -163,7 +163,7 @@ public final class BatchEditService {
         }
         WorldEditService.PlayerContext context = WorldEditService.context(player);
         requireFree(player, volume, context);
-        EditSession editSession = context.session().createEditSession(context.actor());
+        EditSession editSession = WorldEditService.editSession(context);
         enqueue(player, new Job(player, null, null, region.iterator(), pattern, null, null, volume, description,
                 editSession, context, null, null));
         return (int) Math.min(Integer.MAX_VALUE, volume);
@@ -195,7 +195,7 @@ public final class BatchEditService {
         }
         WorldEditService.PlayerContext context = WorldEditService.context(player);
         requireFree(player, plan.size(), context);
-        EditSession editSession = context.session().createEditSession(context.actor());
+        EditSession editSession = WorldEditService.editSession(context);
         enqueue(player, new Job(player, plan, null, null, pattern, null, null, plan.size(), description,
                 editSession, context, listener, null));
         return plan.size();
@@ -211,7 +211,7 @@ public final class BatchEditService {
         WorldEditService.PlayerContext context = WorldEditService.context(player);
         requireCapture(plan, player, context);
         Pattern pattern = WorldEditService.parsePatternUnchecked(context, patternInput);
-        EditSession editSession = context.session().createEditSession(context.actor());
+        EditSession editSession = WorldEditService.editSession(context);
         enqueue(player, new Job(player, plan, pattern, null, null, null, null, plan.size(), description,
                 editSession, context, null, listener));
         return plan.size();
@@ -226,7 +226,7 @@ public final class BatchEditService {
     ) {
         WorldEditService.PlayerContext context = WorldEditService.context(player);
         requireCapture(plan, player, context);
-        EditSession editSession = context.session().createEditSession(context.actor());
+        EditSession editSession = WorldEditService.editSession(context);
         enqueue(player, new Job(player, plan, null, null, pattern, null, null, plan.size(), description,
                 editSession, context, null, listener));
         return plan.size();
@@ -254,7 +254,7 @@ public final class BatchEditService {
         }
         WorldEditService.PlayerContext context = WorldEditService.context(player);
         requireFree(player, volume, context);
-        EditSession editSession = context.session().createEditSession(context.actor());
+        EditSession editSession = WorldEditService.editSession(context);
         BlockVector3 target = BlockVector3.at(destination.getX(), destination.getY(), destination.getZ());
         BlockVector3 origin = clipboard.getOrigin();
         BlockVector3 offset = target.subtract(origin);

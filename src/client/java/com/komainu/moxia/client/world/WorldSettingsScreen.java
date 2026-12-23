@@ -2,6 +2,7 @@ package com.komainu.moxia.client.world;
 
 import com.komainu.moxia.client.gizmo.ClientGizmoSettings;
 import com.komainu.moxia.client.gui.studio.ClientStudioHost;
+import com.komainu.moxia.feedback.SettingsLayout;
 import com.komainu.moxia.feedback.WorldFeedbackSettings;
 import com.komainu.moxia.gizmo.GizmoSettings;
 import com.komainu.moxia.studio.BuildEstimate;
@@ -25,8 +26,9 @@ import java.util.function.Function;
  */
 public final class WorldSettingsScreen extends Screen {
     private static final int BUTTON = 150;
-    private static final int ROW = 24;
+    private static final int ROWS = 8;
     private final Screen parent;
+    private SettingsLayout layout = SettingsLayout.fit(240, ROWS);
 
     public WorldSettingsScreen(Screen parent) {
         super(Text.translatable("gui.komaedit.world.title"));
@@ -38,33 +40,33 @@ public final class WorldSettingsScreen extends Screen {
         WorldFeedbackSettings settings = ClientWorldSettings.get();
         int left = width / 2 - BUTTON - 5;
         int right = width / 2 + 5;
-        int top = Math.max(36, height / 2 - 8 * ROW);
+        layout = SettingsLayout.fit(height, ROWS);
         int row = 0;
         addDrawableChild(CyclingButtonWidget.<WorldFeedbackSettings.PreviewStyle>builder(style ->
                         Text.translatable("gui.komaedit.world.style." + style.id()))
                 .values(WorldFeedbackSettings.PreviewStyle.values())
                 .initially(settings.previewStyle())
-                .build(left, top + row * ROW, BUTTON, 20, Text.translatable("gui.komaedit.world.style"),
+                .build(left, layout.row(row), BUTTON, layout.button(), Text.translatable("gui.komaedit.world.style"),
                         (button, value) -> update(current -> current.withPreviewStyle(value))));
-        addDrawableChild(slider(right, top + row * ROW, "gui.komaedit.world.opacity",
+        addDrawableChild(slider(right, layout.row(row), "gui.komaedit.world.opacity",
                 (settings.previewOpacity() - WorldFeedbackSettings.MIN_OPACITY)
                         / (WorldFeedbackSettings.MAX_OPACITY - WorldFeedbackSettings.MIN_OPACITY),
                 value -> WorldFeedbackSettings.MIN_OPACITY
                         + value * (WorldFeedbackSettings.MAX_OPACITY - WorldFeedbackSettings.MIN_OPACITY),
                 (current, opacity) -> current.withPreviewOpacity(opacity)));
         row++;
-        toggle(left, top + row * ROW, "fade", settings.fadeNear(), WorldFeedbackSettings::withFadeNear);
-        toggle(right, top + row * ROW, "selection", settings.selection(), WorldFeedbackSettings::withSelection);
+        toggle(left, layout.row(row), "fade", settings.fadeNear(), WorldFeedbackSettings::withFadeNear);
+        toggle(right, layout.row(row), "selection", settings.selection(), WorldFeedbackSettings::withSelection);
         row++;
-        toggle(left, top + row * ROW, "dimensions", settings.dimensions(), WorldFeedbackSettings::withDimensions);
-        toggle(right, top + row * ROW, "path_numbers", settings.pathNumbers(), WorldFeedbackSettings::withPathNumbers);
+        toggle(left, layout.row(row), "dimensions", settings.dimensions(), WorldFeedbackSettings::withDimensions);
+        toggle(right, layout.row(row), "path_numbers", settings.pathNumbers(), WorldFeedbackSettings::withPathNumbers);
         row++;
-        toggle(left, top + row * ROW, "brush", settings.brushReticle(), WorldFeedbackSettings::withBrushReticle);
-        toggle(right, top + row * ROW, "symmetry", settings.symmetryGuides(),
+        toggle(left, layout.row(row), "brush", settings.brushReticle(), WorldFeedbackSettings::withBrushReticle);
+        toggle(right, layout.row(row), "symmetry", settings.symmetryGuides(),
                 WorldFeedbackSettings::withSymmetryGuides);
         row++;
-        toggle(left, top + row * ROW, "sounds", settings.sounds(), WorldFeedbackSettings::withSounds);
-        addDrawableChild(slider(right, top + row * ROW, "gui.komaedit.world.volume", settings.soundVolume(),
+        toggle(left, layout.row(row), "sounds", settings.sounds(), WorldFeedbackSettings::withSounds);
+        addDrawableChild(slider(right, layout.row(row), "gui.komaedit.world.volume", settings.soundVolume(),
                 value -> value, (current, volume) -> current.withSoundVolume(volume)));
         row++;
         // El fantasma con gizmo: cuándo sale y si la rueda lo mueve (archivo aparte, komaedit-gizmo.json).
@@ -75,12 +77,13 @@ public final class WorldSettingsScreen extends Screen {
                 .initially(gizmo.mode())
                 .tooltip(mode -> net.minecraft.client.gui.tooltip.Tooltip.of(
                         Text.translatable("gui.komaedit.world.gizmo.tooltip")))
-                .build(left, top + row * ROW, BUTTON, 20, Text.translatable("gui.komaedit.world.gizmo"),
+                .build(left, layout.row(row), BUTTON, layout.button(), Text.translatable("gui.komaedit.world.gizmo"),
                         (button, value) -> ClientGizmoSettings.set(ClientGizmoSettings.get().withMode(value))));
         addDrawableChild(CyclingButtonWidget.onOffBuilder(gizmo.wheel())
                 .tooltip(ignored -> net.minecraft.client.gui.tooltip.Tooltip.of(
                         Text.translatable("gui.komaedit.world.gizmo_wheel.tooltip")))
-                .build(right, top + row * ROW, BUTTON, 20, Text.translatable("gui.komaedit.world.gizmo_wheel"),
+                .build(right, layout.row(row), BUTTON, layout.button(),
+                        Text.translatable("gui.komaedit.world.gizmo_wheel"),
                         (button, enabled) -> ClientGizmoSettings.set(ClientGizmoSettings.get().withWheel(enabled))));
         row++;
         // Los colores del Studio (archivo aparte, komaedit/studio.json; también se cambian dentro, con ? o Ctrl+K).
@@ -90,9 +93,9 @@ public final class WorldSettingsScreen extends Screen {
                 .initially(StudioPalette.byId(ClientStudioHost.loadPreferences().theme()))
                 .tooltip(palette -> net.minecraft.client.gui.tooltip.Tooltip.of(
                         Text.translatable(palette.translationKey() + ".help")))
-                .build(left, top + row * ROW, BUTTON, 20, Text.translatable("gui.komaedit.world.theme"),
+                .build(left, layout.row(row), BUTTON, layout.button(), Text.translatable("gui.komaedit.world.theme"),
                         (button, value) -> ClientStudioHost.setTheme(value)));
-        toggle(right, top + row * ROW, "alignment_guide", settings.alignmentGuide(),
+        toggle(right, layout.row(row), "alignment_guide", settings.alignmentGuide(),
                 WorldFeedbackSettings::withAlignmentGuide);
         row++;
         // Hasta qué tamaño se rehace sola la vista previa en vivo del Studio (también en komaedit/studio.json).
@@ -102,18 +105,18 @@ public final class WorldSettingsScreen extends Screen {
                 .initially(ClientStudioHost.loadPreferences().liveLimit())
                 .tooltip(limit -> net.minecraft.client.gui.tooltip.Tooltip.of(
                         Text.translatable("gui.komaedit.world.live_limit.tooltip")))
-                .build(left, top + row * ROW, BUTTON, 20, Text.translatable("gui.komaedit.world.live_limit"),
+                .build(left, layout.row(row), BUTTON, layout.button(),
+                        Text.translatable("gui.komaedit.world.live_limit"),
                         (button, value) -> ClientStudioHost.setLiveLimit(value)));
-        row += 2;
         addDrawableChild(ButtonWidget.builder(Text.translatable("gui.komaedit.world.defaults"), button -> {
             ClientWorldSettings.set(ClientWorldSettings.defaults());
             ClientGizmoSettings.set(GizmoSettings.DEFAULT);
             ClientStudioHost.setTheme(StudioPalette.DEFAULT);
             ClientStudioHost.setLiveLimit(StudioPreferences.DEFAULT_LIVE_LIMIT);
             clearAndInit();
-        }).dimensions(left, top + row * ROW, BUTTON, 20).build());
+        }).dimensions(left, layout.footer(), BUTTON, layout.button()).build());
         addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> close())
-                .dimensions(right, top + row * ROW, BUTTON, 20).build());
+                .dimensions(right, layout.footer(), BUTTON, layout.button()).build());
     }
 
     private void toggle(int x, int y, String id, boolean value,
@@ -121,13 +124,13 @@ public final class WorldSettingsScreen extends Screen {
         addDrawableChild(CyclingButtonWidget.onOffBuilder(value)
                 .tooltip(ignored -> net.minecraft.client.gui.tooltip.Tooltip.of(
                         Text.translatable("gui.komaedit.world." + id + ".tooltip")))
-                .build(x, y, BUTTON, 20, Text.translatable("gui.komaedit.world." + id),
+                .build(x, y, BUTTON, layout.button(), Text.translatable("gui.komaedit.world." + id),
                         (button, enabled) -> update(current -> change.apply(current, enabled))));
     }
 
-    private static SliderWidget slider(int x, int y, String key, double initial, DoubleFunction<Double> map,
+    private SliderWidget slider(int x, int y, String key, double initial, DoubleFunction<Double> map,
                                        BiFunction<WorldFeedbackSettings, Double, WorldFeedbackSettings> change) {
-        return new SliderWidget(x, y, BUTTON, 20, Text.empty(), Math.clamp(initial, 0.0, 1.0)) {
+        return new SliderWidget(x, y, BUTTON, layout.button(), Text.empty(), Math.clamp(initial, 0.0, 1.0)) {
             {
                 updateMessage();
             }
@@ -152,8 +155,7 @@ public final class WorldSettingsScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, Math.max(14, height / 2 - 8 * ROW - 22),
-                0xFFFFFF);
+        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, layout.title(), 0xFFFFFF);
     }
 
     @Override

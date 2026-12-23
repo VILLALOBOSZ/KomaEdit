@@ -480,9 +480,12 @@ public final class BlueprintStage {
                 width));
     }
 
-    /** Colocar el plano elegido con vista previa: el botón del pie en esta etapa. */
+    /**
+     * Colocar el plano elegido con vista previa: el botón del pie en esta etapa. Aunque el buscador lo esconda: el pie
+     * sigue diciendo cuál es.
+     */
     public void place(StudioHost host) {
-        BlueprintSummary current = visible(host).stream()
+        BlueprintSummary current = host.blueprints().list().stream()
                 .filter(blueprint -> blueprint.reference().equals(selected)).findFirst().orElse(null);
         if (current == null) {
             host.status(host.tr("gui.komaedit.blueprint.pick"));

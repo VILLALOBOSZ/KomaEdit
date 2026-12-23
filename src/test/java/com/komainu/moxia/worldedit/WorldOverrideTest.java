@@ -27,9 +27,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * en el Nether: {@code LocalSession.createEditSession} usa el mundo puesto si lo hay.
  */
 class WorldOverrideTest {
-    /** La clase que aún abre las suyas a mano; se quita de aquí al pasarla a {@code WorldEditService.editSession}. */
-    private static final String PENDING = "com/komainu/moxia/edit/BatchEditService";
-
     @Test
     void theEditIsOpenedWithoutTheWorldSetAndItIsPutBack() {
         World nether = (World) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{World.class},
@@ -63,7 +60,6 @@ class WorldOverrideTest {
                 }
             }
         }
-        direct.removeIf(PENDING::equals);
         assertEquals(List.of("com/komainu/moxia/worldedit/WorldEditService"), direct,
                 "abre las ediciones con WorldEditService.editSession");
     }

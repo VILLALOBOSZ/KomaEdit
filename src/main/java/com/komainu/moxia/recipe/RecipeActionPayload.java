@@ -1,6 +1,7 @@
 package com.komainu.moxia.recipe;
 
 import com.komainu.moxia.KomaEditMod;
+import com.komainu.moxia.preview.EditRequest;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.packet.CustomPayload;
@@ -16,6 +17,11 @@ public record RecipeActionPayload(int action, ProceduralRecipe recipe, String in
     public static final int EXPORT_PACKAGE = 6;
     public static final int IMPORT_PACKAGE = 7;
     public static final int LOAD_INSTANCE = 8;
+    /**
+     * En {@code instanceId} de {@link #BUILD}: enseñarla antes de colocarla (el ojo del Studio encendido). Un servidor
+     * anterior no lo mira y la construye como siempre.
+     */
+    public static final String PREVIEW = "preview";
 
     public static final Id<RecipeActionPayload> ID = new Id<>(Identifier.of(KomaEditMod.MOD_ID, "recipe_action"));
     public static final PacketCodec<RegistryByteBuf, RecipeActionPayload> CODEC = PacketCodec.ofStatic(
@@ -33,6 +39,11 @@ public record RecipeActionPayload(int action, ProceduralRecipe recipe, String in
 
     public RecipeActionPayload(int action, ProceduralRecipe recipe) {
         this(action, recipe, "");
+    }
+
+    /** Cómo se construye la figura de esta petición: enseñándola antes o como una orden sin {@code -v}. */
+    public EditRequest request() {
+        return action == BUILD && instanceId.equals(PREVIEW) ? EditRequest.PREVIEW : EditRequest.DEFAULT;
     }
 
     @Override

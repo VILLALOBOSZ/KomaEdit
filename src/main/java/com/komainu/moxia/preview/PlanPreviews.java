@@ -151,6 +151,22 @@ public final class PlanPreviews {
             String description,
             Runnable applyOriginal
     ) {
+        return intercept(player, plan, blocks, description, applyOriginal, false);
+    }
+
+    /**
+     * Lo mismo para lo que hace algo más que escribir el plan (las instancias del Studio guardan lo colocado): con
+     * {@code own}, al confirmar corre {@code applyOriginal} y no el plan congelado, así que tiene que colocar lo que
+     * {@code blocks} contestó la última vez.
+     */
+    public static boolean intercept(
+            ServerPlayerEntity player,
+            PackedBlockPlan plan,
+            PlanBlocks blocks,
+            String description,
+            Runnable applyOriginal,
+            boolean own
+    ) {
         UUID id = player.getUuid();
         Extras extras = EXTRAS.get();
         EditRequest request = EditRequests.resolve(id);
@@ -171,7 +187,7 @@ public final class PlanPreviews {
         server = player.getServer();
         boolean replaced = discardQuietly(id);
         Preparation preparation = new Preparation(id, player.getServerWorld().getRegistryKey(), plan, blocks,
-                description, request, extras, applyOriginal);
+                description, request, extras, applyOriginal, own);
         PREPARING.put(id, preparation);
         if (plan.size() > ANNOUNCE_PREPARING_ABOVE) {
             Feedback.status(player, Feedback.format("Preparando la vista previa de %s (%s bloques)…", description,
@@ -548,6 +564,7 @@ public final class PlanPreviews {
         private final EditRequest request;
         private final Extras extras;
         private final Runnable applyOriginal;
+        private final boolean own;
         private final PackedBlockPlan.Builder frozen;
         /** Por entrada del plan congelado: id crudo del estado final y si antes había aire o queda aire. */
         private final IntArrayList stateIds;
@@ -564,7 +581,8 @@ public final class PlanPreviews {
         private boolean sampling;
 
         private Preparation(UUID player, RegistryKey<World> world, PackedBlockPlan plan, PlanBlocks blocks,
-                            String description, EditRequest request, Extras extras, Runnable applyOriginal) {
+                            String description, EditRequest request, Extras extras, Runnable applyOriginal,
+                            boolean own) {
             this.player = player;
             this.world = world;
             this.plan = plan;
@@ -573,6 +591,7 @@ public final class PlanPreviews {
             this.request = request;
             this.extras = extras;
             this.applyOriginal = applyOriginal;
+            this.own = own;
             this.frozen = PackedBlockPlan.builder(plan.size());
             this.stateIds = new IntArrayList(Math.min(plan.size(), 1 << 20));
             this.seen = new LongOpenHashSet(Math.min(plan.size(), 1 << 20));
@@ -643,6 +662,7 @@ public final class PlanPreviews {
         private final EditRequest request;
         private final Extras extras;
         private final Runnable applyOriginal;
+        private final boolean own;
         private final DisplaySampler.Choice choice;
         private final List<PreviewDisplays.Display> displays;
         private final IntArrayList spawned = new IntArrayList();
@@ -667,6 +687,7 @@ public final class PlanPreviews {
             this.request = preparation.request;
             this.extras = preparation.extras;
             this.applyOriginal = preparation.applyOriginal;
+            this.own = preparation.own;
             this.choice = choice;
             this.displays = displays;
             this.added = preparation.added;
@@ -712,7 +733,7 @@ public final class PlanPreviews {
             }
             try {
                 EditRequests.within(EditRequest.CONFIRMED, () -> {
-                    if (held.freezable) {
+                    if (held.freezable && !held.own) {
                         BatchEditService.submit(online, held.frozen, "air", held.description);
                     } else {
                         held.applyOriginal.run();
@@ -743,7 +764,7 @@ public final class PlanPreviews {
                     EditRequests.within(again, () -> dispatch(online, held.request.command()));
                 } else {
                     EditRequests.within(again, () -> intercept(online, held.original, held.blocks, held.description,
-                            held.applyOriginal));
+                            held.applyOriginal, held.own));
                 }
             } catch (RuntimeException exception) {
                 Feedback.error(online, "No se pudo recalcular " + held.description + ": " + readable(exception));

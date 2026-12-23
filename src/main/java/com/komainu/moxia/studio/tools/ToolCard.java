@@ -294,6 +294,10 @@ public abstract class ToolCard {
             problems.add(requirement);
         }
         for (ToolParam param : params) {
+            if (!param.visible(values)) {
+                // Lo que no se ve no va en la orden: no puede bloquearla sin que se sepa por qué.
+                continue;
+            }
             String text = switch (param) {
                 case ToolParam.Text ignored -> values.text(param.id());
                 case ToolParam.Block ignored -> values.block(param.id());
@@ -470,6 +474,9 @@ public abstract class ToolCard {
 
     /** Los ajustes de texto que van a una bandera no pueden llevar espacios (partirían la orden). */
     protected static void noSpaces(ToolValues values, String id, List<ToolProblem> problems) {
+        if (!values.param(id).visible(values)) {
+            return;
+        }
         String value = values.param(id) instanceof ToolParam.Block ? values.block(id) : values.text(id);
         if (value != null && value.strip().contains(" ")) {
             problems.add(ToolProblem.error("spaces", id));

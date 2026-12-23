@@ -1107,7 +1107,8 @@ public final class FigureStages {
             return false;
         }
         commitName(host);
-        host.recipeAction(RecipeActionPayload.BUILD, draft, "");
+        host.recipeAction(RecipeActionPayload.BUILD, draft,
+                host.preferences().toolPreview() ? RecipeActionPayload.PREVIEW : "");
         selectedInstanceId = "";
         host.status(host.tr("gui.komaedit.status.build.sent"));
         return true;

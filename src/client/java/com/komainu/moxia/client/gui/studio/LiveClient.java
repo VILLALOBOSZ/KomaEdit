@@ -1,9 +1,9 @@
 package com.komainu.moxia.client.gui.studio;
 
+import com.komainu.moxia.client.ClientLeave;
 import com.komainu.moxia.client.gizmo.GhostClient;
 import com.komainu.moxia.studio.live.LivePreviewRequestPayload;
 import com.komainu.moxia.studio.live.LivePreviewResultPayload;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 import java.util.ArrayDeque;
@@ -25,7 +25,7 @@ public final class LiveClient {
     public static void register() {
         ClientPlayNetworking.registerGlobalReceiver(LivePreviewResultPayload.ID, (payload, context) ->
                 context.client().execute(() -> receive(payload)));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(RESULTS::clear));
+        ClientLeave.register("vista previa en vivo", () -> RESULTS.clear());
     }
 
     private static void receive(LivePreviewResultPayload payload) {

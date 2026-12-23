@@ -45,8 +45,8 @@ class PreviewedCommandsTest {
 
     /** Dónde se abre una edición de WorldEdit que no es la de la cola. */
     private static List<String> writesOnItsOwn(InitReach.Phase phase) {
-        return phase.findings((opcode, type, name, descriptor) -> type.equals("com/sk89q/worldedit/LocalSession")
-                        && name.equals("createEditSession") ? name : null).stream()
+        return phase.findings((opcode, type, name, descriptor) -> type.equals(InitReach.OURS
+                        + "worldedit/WorldEditService") && name.equals("editSession") ? name : null).stream()
                 .filter(finding -> !finding.where().startsWith("BatchEditService")).map(Object::toString).toList();
     }
 }

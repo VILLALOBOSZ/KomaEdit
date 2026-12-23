@@ -149,7 +149,13 @@ class StudioViewTest {
         assertTrue(studio.view.historyOpen());
         assertTrue(studio.has("1 204 bloques"));
         studio.click("Río o cañón");
-        assertEquals(2, studio.host.undos, "deshace Árbol y Río para dejar el Río como lo último hecho");
+        assertEquals(1, studio.host.undos, "deshace el Árbol y deja el Río como lo último hecho");
+        assertEquals(0, studio.host.redos);
+        // El servidor cuenta el paso.
+        studio.host.history = new StudioHost.WorldHistory(studio.host.history.entries(), 2);
+        studio.click("Río o cañón");
+        assertEquals(1, studio.host.undos, "ya es lo último hecho");
+        studio.host.history = new StudioHost.WorldHistory(studio.host.history.entries(), 1);
         studio.click("Tejado");
         assertEquals(1, studio.host.redos, "rehace el tejado deshecho");
         assertEquals(StudioView.Click.HANDLED, studio.clickAt(10, 10));
@@ -162,9 +168,30 @@ class StudioViewTest {
         StudioHost.WorldHistory history = new StudioHost.WorldHistory(List.of(
                 new StudioHost.WorldHistory.Entry("a", 1), new StudioHost.WorldHistory.Entry("b", 1),
                 new StudioHost.WorldHistory.Entry("c", 1), new StudioHost.WorldHistory.Entry("d", 1)), 2);
-        assertEquals(List.of(1, 0), List.of(StudioView.steps(history, 2)[0], StudioView.steps(history, 2)[1]));
-        assertEquals(List.of(2, 0), List.of(StudioView.steps(history, 3)[0], StudioView.steps(history, 3)[1]));
+        assertEquals(List.of(0, 0), List.of(StudioView.steps(history, 2)[0], StudioView.steps(history, 2)[1]),
+                "c es lo último hecho");
+        assertEquals(List.of(1, 0), List.of(StudioView.steps(history, 3)[0], StudioView.steps(history, 3)[1]));
         assertEquals(List.of(0, 2), List.of(StudioView.steps(history, 0)[0], StudioView.steps(history, 0)[1]));
+    }
+
+    /** Un doble clic en una fila llega antes de que el servidor cuente el primero: pedía los mismos pasos dos veces. */
+    @Test
+    void aDoubleClickInTheHistoryDoesNotAskTwice() {
+        StudioDriver studio = studio();
+        studio.host.history = new StudioHost.WorldHistory(List.of(
+                new StudioHost.WorldHistory.Entry("Tejado", 1_204),
+                new StudioHost.WorldHistory.Entry("Árbol", 412),
+                new StudioHost.WorldHistory.Entry("Río o cañón", 9_771)), 0);
+        studio.click("Cambios en el mundo: deshacer o rehacer hasta un punto (Ctrl+Z, Ctrl+Y)");
+        studio.click("Río o cañón");
+        studio.click("Río o cañón");
+        assertEquals(2, studio.host.undos);
+        studio.click("Tejado");
+        assertEquals(2, studio.host.redos, "y de vuelta, desde donde va a quedar");
+        // Si el servidor no lo hizo (no se puede deshacer aún), al rato manda lo que él cuenta.
+        studio.host.now += 5_000L;
+        studio.click("Río o cañón");
+        assertEquals(4, studio.host.undos);
     }
 
     @Test

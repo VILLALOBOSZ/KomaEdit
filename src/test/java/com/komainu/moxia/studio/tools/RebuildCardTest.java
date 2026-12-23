@@ -6,6 +6,7 @@ import com.komainu.moxia.rebuild.RebuildOrder;
 import com.komainu.moxia.rebuild.RebuildSettings;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -136,5 +137,58 @@ class RebuildCardTest {
             assertEquals("torre", applied.text("blueprint"), preset.id());
             read(CARD.command(applied, false));
         }
+    }
+
+    /** Un nombre de plano mal escrito no bloquea si ya no se levanta un plano: el ajuste ni se ve. */
+    @Test
+    void aHiddenBlueprintNameDoesNotBlock() {
+        ToolValues values = CARD.defaults().with("source", "blueprint").with("blueprint", "casa grande");
+        assertTrue(CARD.blocked(values, EVERYTHING), "a la vista, sí");
+        assertFalse(CARD.blocked(values.with("source", "selection"), EVERYTHING));
+        assertFalse(CARD.blocked(values.with("blueprint", "casa§").with("source", "selection"), EVERYTHING));
+    }
+
+    /** Un ajuste que no se ve no va en la orden, así que tampoco puede bloquearla ({@link ToolCard#problems}). */
+    @Test
+    void noCardSendsATextThatIsHidden() {
+        int hidden = 0;
+        for (ToolCard card : ToolCatalog.ALL) {
+            for (ToolValues values : variants(card)) {
+                ToolValues marked = values;
+                for (ToolParam param : card.params()) {
+                    if (param instanceof ToolParam.Text || param instanceof ToolParam.Block) {
+                        marked = marked.with(param.id(), "marca_" + param.id());
+                    }
+                }
+                String command = card.command(marked, true);
+                for (ToolParam param : card.params()) {
+                    if ((param instanceof ToolParam.Text || param instanceof ToolParam.Block)
+                            && !param.visible(marked)) {
+                        hidden++;
+                        assertFalse(command.contains("marca_" + param.id() + " ")
+                                || command.endsWith("marca_" + param.id()), card.id() + ": " + command);
+                    }
+                }
+            }
+        }
+        assertTrue(hidden > 20, "solo " + hidden + " ajustes ocultos mirados");
+    }
+
+    /** La tarjeta con cada opción de cada botón y cada interruptor cambiado, de uno en uno y de dos en dos. */
+    private static List<ToolValues> variants(ToolCard card) {
+        List<ToolValues> single = new ArrayList<>(List.of(card.defaults()));
+        for (ToolParam param : card.params()) {
+            for (ToolValues base : List.copyOf(single)) {
+                if (single.size() > 400) {
+                    break;
+                }
+                if (param instanceof ToolParam.Choice choice) {
+                    choice.options().forEach(option -> single.add(base.with(param.id(), option)));
+                } else if (param instanceof ToolParam.Toggle toggle) {
+                    single.add(base.with(param.id(), !toggle.defaultValue()));
+                }
+            }
+        }
+        return single;
     }
 }

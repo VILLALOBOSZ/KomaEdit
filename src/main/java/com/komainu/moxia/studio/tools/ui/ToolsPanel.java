@@ -268,6 +268,7 @@ public final class ToolsPanel {
             stopEditing();
             selected = card;
             namingAction = null;
+            capturingStamp = false;
             biomeSearch = "";
             stampSearch = "";
             openMode(card, host);
@@ -1785,6 +1786,7 @@ public final class ToolsPanel {
         }
         if (action.needsName()) {
             namingAction = action == namingAction ? null : action;
+            capturingStamp = false;
             field = namingAction == null ? Field.NONE : Field.PRESET_NAME;
             input = "";
             return;

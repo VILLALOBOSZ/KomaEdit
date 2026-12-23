@@ -10,9 +10,14 @@ import com.komainu.moxia.roof.RoofSettings;
 import com.komainu.moxia.roof.RoofType;
 import com.komainu.moxia.symmetry.SymmetryMode;
 import com.komainu.moxia.studio.ui.StudioIcons;
+import com.komainu.moxia.text.TextFonts;
+import com.komainu.moxia.text.TextRaster;
 import com.komainu.moxia.text.TextRequest;
 import org.junit.jupiter.api.Test;
 
+import java.awt.Font;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -268,6 +273,33 @@ class ToolCardsTest {
         assertEquals("air", parsed.mask());
         assertEquals(TextRequest.Orientation.LYING, TextRequest.parse(arguments(text.command(
                 text.defaults().with("orientation", "flat"), false), "komaedit text")).orientation());
+    }
+
+    /** Un texto acabado en «\\» se comía la comilla de cierre: «Falta la comilla de cierre del texto». */
+    @Test
+    void aTextThatEndsInABackslashClosesItsQuotes() {
+        ToolCard text = card("text");
+        Font font = TextFonts.load(TextFonts.DEFAULT, Path.of("sin_fuentes"));
+        for (String written : List.of("\\o/ hola \\", "a\\\\", "\\", "dice \"no\\\" y \\")) {
+            String command = text.command(text.defaults().with("text", written), false);
+            TextRequest parsed = TextRequest.parse(arguments(command, "komaedit text"));
+            assertEquals("stone", parsed.material(), command);
+            assertEquals(drawn(TextRaster.render(font, written, parsed.rasterSettings())),
+                    drawn(TextRaster.render(font, parsed.text(), parsed.rasterSettings())), "se ve igual: " + command);
+        }
+    }
+
+    /** Los bloques que son letra. */
+    private static List<String> drawn(TextRaster raster) {
+        List<String> filled = new ArrayList<>();
+        for (int v = raster.minV(); v <= raster.maxV(); v++) {
+            for (int u = raster.minU(); u <= raster.maxU(); u++) {
+                if (raster.filled(u, v)) {
+                    filled.add(u + "," + v);
+                }
+            }
+        }
+        return filled;
     }
 
     @Test

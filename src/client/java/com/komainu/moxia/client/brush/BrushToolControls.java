@@ -4,10 +4,10 @@ import com.komainu.moxia.brush.BrushInput;
 import com.komainu.moxia.brush.BrushTool;
 import com.komainu.moxia.brush.BrushToolPayload;
 import com.komainu.moxia.brush.PressEdge;
+import com.komainu.moxia.client.ClientLeave;
 import com.komainu.moxia.client.preview.PreviewHologramRenderer;
 import com.komainu.moxia.preview.PreviewHologramPayload;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -38,7 +38,7 @@ public final class BrushToolControls {
         // En cada fotograma: pulsando rápido, el botón puede estar suelto menos de un tick.
         WorldRenderEvents.AFTER_ENTITIES.register(context ->
                 USE.seen(MinecraftClient.getInstance().options.useKey.isPressed()));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> PreviewHologramRenderer.clear());
+        ClientLeave.register("holograma de los pinceles", PreviewHologramRenderer::clear);
 
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
             if (!world.isClient() || hand != Hand.MAIN_HAND || !holdingTool(player)) {

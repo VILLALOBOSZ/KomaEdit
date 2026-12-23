@@ -89,7 +89,7 @@ public interface StudioHost extends ToolsPanel.Host, ColorStage.Host {
      */
     default boolean livePreview(LivePreviewRequestPayload request) {
         if (request.figure()) {
-            recipeAction(RecipeActionPayload.BUILD, request.recipe(), "");
+            recipeAction(RecipeActionPayload.BUILD, request.recipe(), RecipeActionPayload.PREVIEW);
         } else {
             send(request.command());
         }
