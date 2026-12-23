@@ -305,7 +305,7 @@ public final class GhostService {
         }
         GhostOptions options = GhostOptions.fromBits(payload.options());
         GhostPlacement.Planner planner = new GhostPlacement.Planner(held.model, transform, options,
-                GhostStates.INSTANCE, placementWorld(player, world));
+                GhostStates.INSTANCE, placementWorld(player, world), held.data::containsKey);
         CHECKING.put(id, new Checking(held, planner, transform, payload.copy()));
         if (held.model.size() > 50_000) {
             Feedback.status(player, "Comprobando el destino de " + held.description + "…");
