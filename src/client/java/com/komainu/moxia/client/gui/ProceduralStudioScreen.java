@@ -22,6 +22,7 @@ import com.komainu.moxia.selection.LassoCamera;
 import com.komainu.moxia.selection.LassoPolygon;
 import com.komainu.moxia.selection.SelectionCombine;
 import com.komainu.moxia.selection.SelectionPayloads;
+import com.komainu.moxia.studio.HeldKey;
 import com.komainu.moxia.studio.tools.SelectionCard;
 import com.komainu.moxia.studio.ui.FigureStages;
 import com.komainu.moxia.studio.ui.StudioKey;
@@ -100,6 +101,8 @@ public final class ProceduralStudioScreen extends Screen {
     private static final long BOX_SEND_MILLIS = 60L;
     private long lastBoxSend;
     private boolean boxPending;
+    private final HeldKey sneak = held(MinecraftClient.getInstance().options.sneakKey);
+    private final HeldKey sprint = held(MinecraftClient.getInstance().options.sprintKey);
 
     public ProceduralStudioScreen() {
         super(Text.translatable("gui.komaedit.title"));
@@ -501,13 +504,14 @@ public final class ProceduralStudioScreen extends Screen {
             return;
         }
         if (stroke.press(array(hit.getBlockPos()), System.currentTimeMillis())) {
-            paint(hit);
+            paint(hit, true);
         }
     }
 
-    private void paint(BlockHitResult hit) {
+    private void paint(BlockHitResult hit, boolean pressed) {
         ClientStudioAim.send(hit);
-        ClientPlayNetworking.send(new BrushToolPayload(BrushInput.of(BrushInput.Base.RIGHT, hasShiftDown())));
+        ClientPlayNetworking.send(new BrushToolPayload(BrushInput.of(BrushInput.Base.RIGHT, hasShiftDown()),
+                pressed));
         view.brushUsed();
     }
 
@@ -592,7 +596,7 @@ public final class ProceduralStudioScreen extends Screen {
         } else if (stroke.active()) {
             BlockHitResult hit = cursorHit(mouseX, mouseY);
             if (hit != null && stroke.drag(array(hit.getBlockPos()), System.currentTimeMillis())) {
-                paint(hit);
+                paint(hit, false);
             }
         } else if (lasso.active()) {
             lasso.add(mouseX, mouseY);
@@ -936,8 +940,12 @@ public final class ProceduralStudioScreen extends Screen {
         client.options.leftKey.setPressed(pressed(window, client.options.leftKey));
         client.options.rightKey.setPressed(pressed(window, client.options.rightKey));
         client.options.jumpKey.setPressed(pressed(window, client.options.jumpKey));
-        client.options.sneakKey.setPressed(!modifiersTaken && pressed(window, client.options.sneakKey));
-        client.options.sprintKey.setPressed(!modifiersTaken && pressed(window, client.options.sprintKey));
+        sneak.hold(!modifiersTaken && pressed(window, client.options.sneakKey));
+        sprint.hold(!modifiersTaken && pressed(window, client.options.sprintKey));
+    }
+
+    private static HeldKey held(KeyBinding binding) {
+        return new HeldKey(binding::isPressed, binding::setPressed);
     }
 
     /** Si está pulsada la tecla del teclado que tiene asignada en Controles (las del ratón son del Studio). */
@@ -954,8 +962,8 @@ public final class ProceduralStudioScreen extends Screen {
         current.options.leftKey.setPressed(false);
         current.options.rightKey.setPressed(false);
         current.options.jumpKey.setPressed(false);
-        current.options.sneakKey.setPressed(false);
-        current.options.sprintKey.setPressed(false);
+        sneak.hold(false);
+        sprint.hold(false);
     }
 
     private static boolean down(long window, int key) {

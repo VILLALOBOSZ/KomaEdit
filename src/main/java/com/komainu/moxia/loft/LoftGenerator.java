@@ -67,8 +67,7 @@ public final class LoftGenerator {
      * @param curves puntos de control de cada curva (de 2 a 6 curvas, de 2 puntos o más cada una)
      */
     public static LoftResult generate(List<List<BlockVector3>> curves, LoftSettings settings) {
-        Vec3[][] grid = surface(curves, settings);
-        return voxelize(grid, settings);
+        return voxelize(surface(curves, settings), settings);
     }
 
     /** Reparte una lista de puntos en {@code count} curvas seguidas del mismo número de puntos. */
@@ -91,8 +90,41 @@ public final class LoftGenerator {
 
     // ---------------------------------------------------------------- superficie
 
-    /** Malla de puntos {@code [muestra a lo largo][fila entre curvas]}. */
-    static Vec3[][] surface(List<List<BlockVector3>> controls, LoftSettings settings) {
+    /**
+     * La malla de puntos, muestra a muestra a lo largo de las curvas. Solo se tienen a la vez las dos que se unen con
+     * triángulos: con curvas largas y separadas la malla entera son decenas de millones de puntos, y guardarla agotaba
+     * la memoria antes de llegar al límite de bloques.
+     *
+     * @param along puntos {@code [muestra][curva]}
+     * @param rows  filas entre cada curva y la siguiente
+     */
+    record Mesh(Vec3[][] along, int[] rows, int rowCount, boolean closed, LoftSettings settings) {
+        int samples() {
+            return along.length;
+        }
+
+        /** Los puntos de una muestra, de la primera curva a la última. */
+        Vec3[] row(int sample) {
+            if (Thread.currentThread().isInterrupted()) {
+                throw new CancellationException();
+            }
+            Vec3[] points = along[sample];
+            Vec3[] result = new Vec3[rowCount];
+            int index = 0;
+            for (int span = 0; span < rows.length; span++) {
+                double hanging = settings.interpolation() == LoftSettings.Interpolation.CATENARY
+                        ? hanging(points[span].distance(points[(span + 1) % points.length]), settings) : 0.0;
+                for (int step = 0; step < rows[span]; step++) {
+                    result[index++] = cross(points, span, (double) step / rows[span], settings, closed, hanging)
+                            .add(NUDGE);
+                }
+            }
+            result[index] = (closed ? points[0] : points[points.length - 1]).add(NUDGE);
+            return result;
+        }
+    }
+
+    static Mesh surface(List<List<BlockVector3>> controls, LoftSettings settings) {
         if (controls.size() < 2 || controls.size() > LoftSettings.MAX_CURVES) {
             throw new IllegalArgumentException("El loft se tiende entre 2 y " + LoftSettings.MAX_CURVES + " curvas");
         }
@@ -146,19 +178,7 @@ public final class LoftGenerator {
         if (total > MAX_ROWS) {
             throw new IllegalArgumentException("Las curvas están demasiado separadas para un loft");
         }
-        int rowCount = total + 1;
-        Vec3[][] grid = new Vec3[samples][rowCount];
-        for (int sample = 0; sample < samples; sample++) {
-            Vec3[] row = along[sample];
-            int index = 0;
-            for (int span = 0; span < spans; span++) {
-                for (int step = 0; step < rows[span]; step++) {
-                    grid[sample][index++] = cross(row, span, (double) step / rows[span], settings, closed).add(NUDGE);
-                }
-            }
-            grid[sample][index] = (closed ? row[0] : row[count - 1]).add(NUDGE);
-        }
-        return grid;
+        return new Mesh(along, rows, total + 1, closed, settings);
     }
 
     /** Si la curva {@code next} va al revés que {@code previous} (sus extremos casan mejor cruzados). */
@@ -172,8 +192,19 @@ public final class LoftGenerator {
         return crossed < same - 1.0E-6;
     }
 
-    /** Punto entre la curva {@code span} y la siguiente, a la fracción {@code t}. */
-    static Vec3 cross(Vec3[] points, int span, double t, LoftSettings settings, boolean closed) {
+    /** Parámetro de la catenaria de un vano (el mismo para todos sus puntos). */
+    private static double hanging(double chord, LoftSettings settings) {
+        double sag = settings.sagFor(chord);
+        return chord < 1.0E-9 || sag <= 0.0 ? 0.0 : catenaryParameter(sag / chord);
+    }
+
+    /**
+     * Punto entre la curva {@code span} y la siguiente, a la fracción {@code t}.
+     *
+     * @param hanging {@link #hanging} del vano, con catenaria
+     */
+    private static Vec3 cross(Vec3[] points, int span, double t, LoftSettings settings, boolean closed,
+                              double hanging) {
         int count = points.length;
         Vec3 from = points[span];
         Vec3 to = points[(span + 1) % count];
@@ -184,7 +215,7 @@ public final class LoftGenerator {
                 double sag = settings.sagFor(chord);
                 Vec3 straight = from.lerp(to, t);
                 yield chord < 1.0E-9 || sag <= 0.0 ? straight
-                        : straight.add(new Vec3(0.0, -sag * hang(sag / chord, t), 0.0));
+                        : straight.add(new Vec3(0.0, -sag * hangAt(hanging, t), 0.0));
             }
             case CATMULL_ROM -> {
                 Vec3 before = span > 0 ? points[span - 1]
@@ -202,7 +233,10 @@ public final class LoftGenerator {
      * a la parábola.
      */
     static double hang(double ratio, double t) {
-        double a = catenaryParameter(ratio);
+        return hangAt(catenaryParameter(ratio), t);
+    }
+
+    private static double hangAt(double a, double t) {
         if (a < 1.0E-4) {
             return 4.0 * t * (1.0 - t);
         }
@@ -251,12 +285,12 @@ public final class LoftGenerator {
 
     // ---------------------------------------------------------------- voxelizado
 
-    private static LoftResult voxelize(Vec3[][] grid, LoftSettings settings) {
+    private static LoftResult voxelize(Mesh mesh, LoftSettings settings) {
         double reach = Math.max(0.5, settings.thickness() / 2.0);
         double reachSquared = reach * reach;
         boolean smooth = settings.smooth().active();
-        int samples = grid.length;
-        int rows = grid[0].length;
+        int samples = mesh.samples();
+        int rows = mesh.rowCount();
         Long2FloatOpenHashMap distance = new Long2FloatOpenHashMap();
         distance.defaultReturnValue(Float.POSITIVE_INFINITY);
         Long2FloatOpenHashMap fractions = new Long2FloatOpenHashMap();
@@ -264,13 +298,16 @@ public final class LoftGenerator {
         int margin = smooth ? 1 : 0;
         int checked = 0;
         double[] triangle = new double[9];
+        Vec3[] next = mesh.row(0);
         for (int sample = 0; sample + 1 < samples; sample++) {
+            Vec3[] current = next;
+            next = mesh.row(sample + 1);
             for (int row = 0; row + 1 < rows; row++) {
                 float across = (float) ((row + 0.5) / (rows - 1));
                 for (int half = 0; half < 2; half++) {
-                    Vec3 a = grid[sample][row];
-                    Vec3 b = half == 0 ? grid[sample + 1][row] : grid[sample + 1][row + 1];
-                    Vec3 c = half == 0 ? grid[sample + 1][row + 1] : grid[sample][row + 1];
+                    Vec3 a = current[row];
+                    Vec3 b = half == 0 ? next[row] : next[row + 1];
+                    Vec3 c = half == 0 ? next[row + 1] : current[row + 1];
                     set(triangle, a, b, c);
                     int minX = (int) Math.ceil(Math.min(a.x(), Math.min(b.x(), c.x())) - reach - 0.5) - margin;
                     int maxX = (int) Math.floor(Math.max(a.x(), Math.max(b.x(), c.x())) + reach - 0.5) + margin;

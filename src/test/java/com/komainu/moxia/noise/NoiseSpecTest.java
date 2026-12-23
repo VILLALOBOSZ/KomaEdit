@@ -125,4 +125,12 @@ class NoiseSpecTest {
         }
         return jump;
     }
+
+    @Test
+    void clampLimitsTheWrongWayRoundAreRejectedWhenWritten() {
+        IllegalArgumentException error = org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> NoiseSpec.parse("Perlin(F:0.02,mn:0.8,mx:0.2)"));
+        assertTrue(error.getMessage().contains("mn") && error.getMessage().contains("mx"), error.getMessage());
+        NoiseSpec.parse("Perlin(F:0.02,mn:0.5,mx:0.5)").build(1L).sample(3, 4, 5);
+    }
 }

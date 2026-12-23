@@ -192,4 +192,40 @@ class StampGalleryTest {
         studio.reset("Cono de ceniza");
         assertFalse(studio.host.preferences.isStampFavorite("cono_ceniza"), "otra vez: se quita");
     }
+
+    /** Con el nombre de un sello a medias, «Guardar preset» de otra tarjeta guardaba el sello, no el preset. */
+    @Test
+    void aHalfNamedStampDoesNotTakeThePresetName() {
+        StudioDriver studio = capturing();
+        studio.view.tools().select(ToolCatalog.byId("tree"), studio.host);
+        studio.click("MÁS AJUSTES");
+        studio.click("Guardar preset");
+        studio.type("mi_bosque");
+        studio.key(StudioKey.of(StudioKey.Code.ENTER));
+        assertEquals("komaedit tree save mi_bosque oak -f", studio.host.sent.getLast());
+    }
+
+    @Test
+    void leavingTheStampCardForgetsTheHalfNamedStamp() {
+        StudioDriver studio = capturing();
+        studio.view.tools().select(ToolCatalog.byId("tree"), studio.host);
+        studio.view.tools().select(ToolCatalog.byId("stamp"), studio.host);
+        studio.render();
+        assertTrue(studio.shows("Guardar la selección como sello"), studio.texts().toString());
+        assertFalse(studio.ui().widgets().stream().anyMatch(widget -> "tools:stamp_capture_name".equals(widget.key())),
+                "el campo del nombre ya no está");
+    }
+
+    /** «Guardar la selección como sello» pulsado, con el nombre propuesto aún sin aceptar. */
+    private static StudioDriver capturing() {
+        StudioDriver studio = studio();
+        ToolCard card = ToolCatalog.byId("stamp");
+        var peaks = OwnStampFixtures.peaks();
+        studio.host.ownStamps.add(OwnStampFixtures.summary(peaks, "Ana", "Encima del pueblo", 140, 140, true),
+                peaks.stamp());
+        studio.view.tools().setValues(card, studio.view.tools().values(card).with("custom", "cumbres_de_ana"));
+        studio.clickKey("tools:stamp_capture");
+        assertTrue(studio.shows("mio_1"), studio.texts().toString());
+        return studio;
+    }
 }

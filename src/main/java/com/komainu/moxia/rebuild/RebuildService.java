@@ -19,6 +19,7 @@ import com.komainu.moxia.progress.ProgressLine;
 import com.komainu.moxia.region.RegionOperationService;
 import com.komainu.moxia.studio.net.StudioAim;
 import com.komainu.moxia.worldedit.EditHistory;
+import com.komainu.moxia.worldedit.PendingClipboard;
 import com.komainu.moxia.worldedit.WorldEditService;
 import com.sk89q.worldedit.EditSession;
 import com.sk89q.worldedit.EmptyClipboardException;
@@ -26,11 +27,9 @@ import com.sk89q.worldedit.IncompleteRegionException;
 import com.sk89q.worldedit.LocalSession;
 import com.sk89q.worldedit.MaxChangedBlocksException;
 import com.sk89q.worldedit.WorldEdit;
-import com.sk89q.worldedit.WorldEditException;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import com.sk89q.worldedit.fabric.FabricAdapter;
 import com.sk89q.worldedit.math.BlockVector3;
-import com.sk89q.worldedit.math.transform.Transform;
 import com.sk89q.worldedit.regions.Region;
 import com.sk89q.worldedit.session.ClipboardHolder;
 import com.sk89q.worldedit.util.SideEffect;
@@ -240,13 +239,7 @@ public final class RebuildService {
                 } catch (EmptyClipboardException exception) {
                     throw new IllegalArgumentException("El portapapeles está vacío: copia algo con //copy");
                 }
-                Transform transform = holder.getTransform();
-                try {
-                    clipboard = transform.isIdentity() ? holder.getClipboard()
-                            : holder.getClipboard().transform(transform);
-                } catch (WorldEditException exception) {
-                    throw new IllegalArgumentException("No se pudo girar el portapapeles: " + exception.getMessage());
-                }
+                clipboard = clipboard(holder);
                 BlockVector3 to = settings.location() == null ? BlockVector3.at(feet.getX(), feet.getY(), feet.getZ())
                         : BlockVector3.at(settings.location()[0], settings.location()[1], settings.location()[2]);
                 offset = to.subtract(clipboard.getOrigin());
@@ -273,15 +266,24 @@ public final class RebuildService {
             }
             default -> throw new IllegalStateException();
         }
-        EditLimits.check(EditLimits.Kind.CAPTURE, volume, RegionOperationService.MAX_CAPTURE_BLOCKS)
-                .ifPresent(excess -> {
-                    throw new IllegalArgumentException(excess.message(capitalized(what), false));
-                });
+        checkSize(volume, what);
         String description = "Reconstrucción de " + what + " (" + settings.order().description() + ")";
         Job job = new Job(player, source, settings, world, context.session(), positions, clipboard, offset,
                 description, volume);
         JOBS.put(owner, job);
         return "Leyendo " + what + " para reconstruirla " + settings.order().description() + "…";
+    }
+
+    /** El portapapeles con su giro pendiente; si no cabe se dice antes de girarlo, que lo copia entero. */
+    static Clipboard clipboard(ClipboardHolder holder) {
+        return PendingClipboard.of(holder, volume -> checkSize(volume, "el portapapeles"));
+    }
+
+    private static void checkSize(long volume, String what) {
+        EditLimits.check(EditLimits.Kind.CAPTURE, volume, RegionOperationService.MAX_CAPTURE_BLOCKS)
+                .ifPresent(excess -> {
+                    throw new IllegalArgumentException(excess.message(capitalized(what), false));
+                });
     }
 
     /** Donde va la base de un plano: encima del bloque que miras (o del clic del Studio), o a tus pies. */

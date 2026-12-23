@@ -72,7 +72,8 @@ public final class TerrainJobs {
                 index -> columns.liquidTop(field.xOf(index), field.zOf(index)), checkCancelled);
         int changed = TerrainWriter.write(columns, field, result.hasWater() ? result : null, palette, false, sink,
                 checkCancelled, result::keepSurface);
-        String detail = switch (settings.kind()) {
+        // Si no se ha tocado ninguna columna no hay cumbre ni fondo que contar.
+        String detail = !Double.isFinite(result.highest()) ? "" : switch (settings.kind()) {
             case RANGE -> String.format(Locale.ROOT, "cumbre a Y %.0f, %d ramales", result.highest(),
                     result.branches());
             case COAST -> String.format(Locale.ROOT, "acantilado hasta Y %.0f, %d farallones%s", result.highest(),

@@ -124,10 +124,10 @@ public final class BlockSetRegion extends AbstractRegion implements FlatRegion {
                         if (!BlockSet.storable(at[1]) || at[1] < minY || at[1] > maxY) {
                             break;
                         }
-                        result.add(at[0], at[1], at[2]);
-                    }
-                    if (result.size() > maxBlocks) {
-                        throw failure("La selección pasaría de " + maxBlocks + " bloques");
+                        // El máximo, bloque a bloque: //expand 60000000 llenaba la memoria antes de mirarlo.
+                        if (result.add(at[0], at[1], at[2]) && result.size() > maxBlocks) {
+                            throw failure("La selección pasaría de " + maxBlocks + " bloques");
+                        }
                     }
                 }
             }

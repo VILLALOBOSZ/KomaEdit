@@ -34,9 +34,14 @@ import java.util.concurrent.ConcurrentHashMap;
  * heightmaps/&lt;nombre&gt;.json   autor, descripción, tamaño, alturas y categoría (solo los capturados o importados)
  * </pre>
  *
- * <p>El PNG se escribe primero y el JSON el último, los dos con {@link AtomicStorage}. Se leen con el
- * {@link StampCatalog} de la misma carpeta, así el pincel, la orden sobre la selección, la huella de pintar y la
- * cordillera los usan por su nombre sin más. Java puro: las pruebas le dan una carpeta temporal.</p>
+ * <p>El JSON se escribe primero y el PNG el último, los dos con {@link AtomicStorage}: un corte entre los dos deja un
+ * JSON suelto, que no es un sello, y nunca un PNG sin su autor. Se leen con el {@link StampCatalog} de la misma carpeta,
+ * así el pincel, la orden sobre la selección, la huella de pintar y la cordillera los usan por su nombre sin más. Java
+ * puro: las pruebas le dan una carpeta temporal.</p>
+ *
+ * <p>{@link #list}, {@link #save}, {@link #delete} y {@link #describe} leen la carpeta entera (la primera vez, todos los
+ * PNG) y van en el hilo de los sellos o en el de los paquetes. {@link #find} y {@link #taken} miran un solo sello y no
+ * esperan a los otros: valen en el hilo del servidor.</p>
  */
 public final class OwnStamps {
     public static final String META = ".json";
@@ -121,8 +126,13 @@ public final class OwnStamps {
         return entries;
     }
 
-    public synchronized Entry find(String input) {
+    public Entry find(String input) {
         return read(StampCatalog.normalize(input));
+    }
+
+    /** ¿Hay un sello propio con ese nombre (ya en su forma normal)? Solo mira el archivo, sin leerlo. */
+    public boolean taken(String name) {
+        return Files.isRegularFile(catalog.directory().resolve(name + IMAGE));
     }
 
     /** Lo que se sabe del sello propio, o {@code null} si no hay. */
@@ -242,20 +252,38 @@ public final class OwnStamps {
                         + " borra alguno con /komaedit sello borrar");
             }
         }
-        Path directory = catalog.directory();
         try {
-            Files.createDirectories(directory);
+            Files.createDirectories(catalog.directory());
             ByteArrayOutputStream png = new ByteArrayOutputStream();
             StampImages.write(stamp, png, 16);
-            Path image = directory.resolve(name + IMAGE);
-            writeBytes(image, png.toByteArray());
-            AtomicStorage.writeString(directory.resolve(name + META), GSON.toJson(meta.withName(name).toJson()));
+            write(name, GSON.toJson(meta.withName(name).toJson()), png.toByteArray());
         } catch (IOException exception) {
             throw new IllegalStateException("No se pudo guardar el sello: " + exception.getMessage(), exception);
         }
         Entry saved = read(name);
         list();
         return saved;
+    }
+
+    /** Los dos archivos o ninguno: si el PNG no se puede escribir, el JSON vuelve a como estaba. */
+    private void write(String name, String meta, byte[] png) throws IOException {
+        Path json = catalog.directory().resolve(name + META);
+        byte[] before = Files.isRegularFile(json) ? Files.readAllBytes(json) : null;
+        AtomicStorage.writeString(json, meta);
+        try {
+            writeBytes(catalog.directory().resolve(name + IMAGE), png);
+        } catch (IOException exception) {
+            try {
+                if (before == null) {
+                    Files.deleteIfExists(json);
+                } else {
+                    writeBytes(json, before);
+                }
+            } catch (IOException undo) {
+                exception.addSuppressed(undo);
+            }
+            throw exception;
+        }
     }
 
     /** Borra un sello propio: su PNG, su JSON y sus copias de seguridad. */

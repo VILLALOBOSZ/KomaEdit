@@ -10,6 +10,7 @@ import com.komainu.moxia.persistence.AtomicStorage;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -52,7 +53,7 @@ public final class SharedViews {
 
     /**
      * Lee el archivo (si existe); las vistas rotas se saltan. Devuelve cuántas se saltaron. Si el archivo entero no se
-     * puede leer (a medias o de una versión más nueva), se aparta como {@code views.broken-N.json} para que las vistas
+     * puede leer (a medias, sin ser UTF-8 o de una versión más nueva), se aparta como {@code views.broken-N.json} para que las vistas
      * nuevas no lo pisen, y lanza diciendo dónde quedó.
      */
     public synchronized int load() {
@@ -63,6 +64,8 @@ public final class SharedViews {
         String json;
         try {
             json = Files.readString(file, StandardCharsets.UTF_8);
+        } catch (CharacterCodingException exception) {
+            throw setAside("no está en UTF-8", exception);
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
         }
@@ -70,13 +73,17 @@ public final class SharedViews {
             return read(json);
         } catch (RuntimeException exception) {
             views.clear();
-            try {
-                Path aside = AtomicStorage.setAside(file);
-                throw new IllegalStateException("No se pudo leer " + file.getFileName() + " (" + exception.getMessage()
-                        + "); quedó apartado como " + aside.getFileName(), exception);
-            } catch (IOException moveFailure) {
-                throw new UncheckedIOException(moveFailure);
-            }
+            throw setAside(exception.getMessage(), exception);
+        }
+    }
+
+    private RuntimeException setAside(String reason, Exception cause) {
+        try {
+            Path aside = AtomicStorage.setAside(file);
+            return new IllegalStateException("No se pudo leer " + file.getFileName() + " (" + reason
+                    + "); quedó apartado como " + aside.getFileName(), cause);
+        } catch (IOException moveFailure) {
+            return new UncheckedIOException(moveFailure);
         }
     }
 

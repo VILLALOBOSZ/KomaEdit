@@ -12,7 +12,8 @@ import java.util.SplittableRandom;
  * {@code /komaedit flowline}: una o varias líneas de flujo que salen de los ojos del jugador hacia donde mira. En
  * cada paso la dirección es la de la mirada torcida por un ruido 3D, mezclada con la anterior según la inercia y
  * con la gravedad sumada en vertical. Son como mucho unos miles de bloques, así que se calcula en el hilo del
- * servidor y puede leer el mundo directamente para pegarse a las superficies ({@code -s}).
+ * servidor y puede leer el mundo directamente para pegarse a las superficies ({@code -s}), hasta donde haya chunks
+ * cargados.
  */
 public final class FlowLine {
     public static final int MAX_LENGTH = 2_048;
@@ -50,10 +51,19 @@ public final class FlowLine {
     @FunctionalInterface
     public interface Terrain {
         boolean solid(int x, int y, int z);
+
+        /** Si el chunk de esa columna está cargado: preguntar por un bloque de uno que no lo está lo carga. */
+        default boolean loaded(int x, int z) {
+            return true;
+        }
     }
 
-    /** Bloques de las líneas en orden y los puntos de la selección convexa, si se pidió. */
-    public record Result(LongLinkedOpenHashSet blocks, List<double[]> convex) {
+    /**
+     * Bloques de las líneas en orden y los puntos de la selección convexa, si se pidió.
+     *
+     * @param cut alguna línea con {@code -s} se paró donde acababan los chunks cargados
+     */
+    public record Result(LongLinkedOpenHashSet blocks, List<double[]> convex, boolean cut) {
     }
 
     /**
@@ -66,6 +76,7 @@ public final class FlowLine {
         LongLinkedOpenHashSet blocks = new LongLinkedOpenHashSet();
         List<double[]> path = new ArrayList<>();
         double[] baseLook = normalize(look.clone());
+        boolean cut = false;
         for (int line = 0; line < settings.lines(); line++) {
             double[] shift = {0, 0, 0};
             double[] heading = baseLook.clone();
@@ -98,6 +109,11 @@ public final class FlowLine {
                 normalize(direction);
                 double[] next = {position[0] + direction[0], position[1] + direction[1], position[2] + direction[2]};
                 if (settings.snap() && terrain != null) {
+                    if (!terrain.loaded((int) Math.floor(next[0]), (int) Math.floor(next[2]))) {
+                        // Seguir la superficie más allá cargaría (y generaría) chunk tras chunk en el hilo del servidor.
+                        cut = true;
+                        break;
+                    }
                     next = snap(next, terrain);
                 }
                 draw(position, next, blocks);
@@ -105,7 +121,7 @@ public final class FlowLine {
                 position = next;
             }
         }
-        return new Result(blocks, convex(path, settings.convexPoints()));
+        return new Result(blocks, convex(path, settings.convexPoints()), cut);
     }
 
     /** Lleva el punto a la superficie más cercana en vertical: sube si está enterrado, baja si está en el aire. */

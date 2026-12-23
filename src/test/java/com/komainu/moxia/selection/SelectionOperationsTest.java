@@ -118,6 +118,66 @@ class SelectionOperationsTest {
                 SelectionMorphology.invertSurface(ring, terrain, false, 1_000));
     }
 
+    /** Un terreno con dos zonas cargadas alrededor de dos lazos y sin cargar entre medias; cuenta lo que se lee. */
+    private static final class TwoPatches implements Voxels {
+        private final int distance;
+        private final boolean loadedBetween;
+        private long reads;
+
+        private TwoPatches(int distance, boolean loadedBetween) {
+            this.distance = distance;
+            this.loadedBetween = loadedBetween;
+        }
+
+        private static boolean near(int value, int center) {
+            return value >= center - 16 && value < center + 32;
+        }
+
+        @Override
+        public int kind(int x, int y, int z) {
+            reads++;
+            if (near(x, 0) && near(z, 0) || near(x, distance) && near(z, distance)) {
+                return y <= GROUND ? SOLID : AIR;
+            }
+            return loadedBetween ? AIR : UNLOADED;
+        }
+
+        @Override
+        public int minY() {
+            return -64;
+        }
+
+        @Override
+        public int maxY() {
+            return 319;
+        }
+    }
+
+    private static BlockSet twoLassos(int distance) {
+        BlockSet set = BlockSet.box(0, GROUND, 0, 4, GROUND, 4);
+        set.addAll(BlockSet.box(distance, GROUND, distance, distance + 4, GROUND, distance + 4));
+        return set;
+    }
+
+    @Test
+    void invertingBetweenFarLassosSkipsTheUnloadedChunks() {
+        TwoPatches terrain = new TwoPatches(1_600, false);
+        BlockSet inverted = SelectionMorphology.invertSurface(twoLassos(1_600), terrain, false, 100_000);
+        // Solo hay suelo cargado junto a los dos lazos: las columnas de su rectángulo que caen ahí, menos los lazos.
+        assertEquals(32 * 32 - 25 + 21 * 21 - 25, inverted.size());
+        long columns = 1_605L * 1_605L;
+        assertTrue(terrain.reads < columns / 16 + 1_000_000, "un trozo sin cargar se descarta sin mirar sus columnas: "
+                + terrain.reads + " lecturas para " + columns + " columnas");
+    }
+
+    @Test
+    void invertingBySurfaceStopsWhenThereIsTooMuchToSearch() {
+        TwoPatches terrain = new TwoPatches(3_000, true);
+        assertThrows(IllegalArgumentException.class, () -> SelectionMorphology.invertSurface(twoLassos(3_000), terrain,
+                false, 100_000));
+        assertTrue(terrain.reads <= SelectionMorphology.MAX_INVERT_READS + 1_000, terrain.reads + " lecturas");
+    }
+
     @Test
     void surfaceOperationsWorkOnWallsToo() {
         TestTerrain terrain = TestTerrain.flat(GROUND).fill(-20, GROUND + 1, 10, 20, GROUND + 20, 15, Voxels.SOLID);

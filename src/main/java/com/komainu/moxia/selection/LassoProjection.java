@@ -33,6 +33,8 @@ public final class LassoProjection {
     public static final int MAX_RAYS = 250_000;
     private static final int[][] INWARD = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
     private static final long NONE = Long.MIN_VALUE;
+    /** Bloques visibles a los que se les da profundidad entre dos miradas al plazo. */
+    private static final int DEEPEN_BATCH = 16;
 
     private final LassoCamera camera;
     private final LassoPolygon polygon;
@@ -49,6 +51,17 @@ public final class LassoProjection {
     private long[] previousRow;
     private double[] previousDistance;
     private int row;
+    /** La fila que se está lanzando y por dónde va: sus rayos y luego sus celdas con la anterior. */
+    private long[] blocks;
+    private double[] distances;
+    private int column;
+    private int refined;
+    /** En cuántas partes se afina la celda que toca, y qué fila de sus rayos va ahora. */
+    private int divisions;
+    private int refinedRow;
+    /** Lo visible que falta por profundizar y lo que ya se ha sacado. */
+    private ObjectIterator<Long2ByteOpenHashMap.Entry> pending;
+    private BlockSet deepened;
     private int rays;
     private long steps;
     private BlockSet result;
@@ -90,16 +103,17 @@ public final class LassoProjection {
     }
 
     /**
-     * Avanza hasta que {@code expired} diga basta (se mira después de cada fila de la rejilla).
+     * Avanza hasta que {@code expired} diga basta. Se mira después de cada rayo de la rejilla gruesa y de cada fila de
+     * una celda afinada: por filas enteras de la rejilla, un lazo lejano y de canto se pasaba cientos de milisegundos de su plazo.
      *
      * @return {@code true} si aún queda
      */
     public boolean step(BooleanSupplier expired) {
         while (result == null) {
             if (row < rows) {
-                sampleRow();
+                sample();
             } else {
-                result = deepen();
+                deepen();
             }
             if (expired.getAsBoolean()) {
                 break;
@@ -131,64 +145,80 @@ public final class LassoProjection {
         return steps;
     }
 
-    /** Los rayos de una fila de la rejilla gruesa y, con la anterior, el afinado de las celdas entre las dos. */
-    private void sampleRow() {
-        long[] blocks = new long[columns];
-        double[] distances = new double[columns];
-        double screenY = originY + row * COARSE;
-        for (int column = 0; column < columns; column++) {
-            double screenX = originX + column * COARSE;
-            long hit = cast(screenX, screenY);
+    /**
+     * Un trozo de una fila de la rejilla: uno de sus rayos o, cuando están todos, algo del afinado de una celda entre
+     * ella y la anterior.
+     */
+    private void sample() {
+        if (blocks == null) {
+            blocks = new long[columns];
+            distances = new double[columns];
+            column = 0;
+            refined = 0;
+        }
+        if (column < columns) {
+            long hit = cast(originX + column * COARSE, originY + row * COARSE);
             blocks[column] = hit;
             distances[column] = hit == NONE ? Double.POSITIVE_INFINITY : lastDistance;
+            column++;
+            return;
         }
-        if (previousRow != null) {
-            for (int column = 0; column + 1 < columns; column++) {
-                refine(column, previousRow[column], previousRow[column + 1], blocks[column], blocks[column + 1],
-                        max(previousDistance[column], previousDistance[column + 1], distances[column],
-                                distances[column + 1]));
+        if (previousRow != null && refined + 1 < columns) {
+            if (refinedRow == 0) {
+                divisions = divisions(previousRow[refined], previousRow[refined + 1], blocks[refined],
+                        blocks[refined + 1], max(previousDistance[refined], previousDistance[refined + 1],
+                                distances[refined], distances[refined + 1]));
             }
+            if (divisions > 1) {
+                refine();
+                refinedRow++;
+            }
+            if (divisions <= 1 || refinedRow > divisions) {
+                refinedRow = 0;
+                refined++;
+            }
+            return;
         }
         previousRow = blocks;
         previousDistance = distances;
+        blocks = null;
         row++;
     }
 
     /**
-     * Una celda de la rejilla gruesa: si sus cuatro esquinas dan en el mismo bloque o en bloques que se tocan, no
+     * En cuántas partes se afina una celda de la rejilla gruesa (0 o 1, en ninguna): si sus cuatro esquinas dan en el mismo bloque o en bloques que se tocan, no
      * hace falta nada más; si no, se lanzan rayos por dentro. El paso sale de lo más lejano que se ve en ella (un
      * bloque lejano es pequeño en la pantalla) y de cuántos bloques hay entre sus esquinas (mirando de lado, los
      * bloques del suelo se aplastan): como mucho {@value #FINEST} unidades.
      */
-    private void refine(int column, long topLeft, long topRight, long bottomLeft, long bottomRight, double farthest) {
+    private int divisions(long topLeft, long topRight, long bottomLeft, long bottomRight, double farthest) {
         if (topLeft == NONE && topRight == NONE && bottomLeft == NONE && bottomRight == NONE) {
-            return;
+            return 0;
         }
         if (touching(topLeft, topRight) && touching(topLeft, bottomLeft) && touching(topLeft, bottomRight)
                 && touching(topRight, bottomLeft) && touching(topRight, bottomRight)
                 && touching(bottomLeft, bottomRight)) {
-            return;
+            return 0;
         }
         double distance = Double.isFinite(farthest) ? farthest : reach;
         double step = Math.clamp(camera.pixelsPerBlock(distance) * 0.5, FINEST, COARSE);
         int span = span(new long[]{topLeft, topRight, bottomLeft, bottomRight});
-        int divisions = Math.min((int) Math.round(COARSE / FINEST),
+        return Math.min((int) Math.round(COARSE / FINEST),
                 Math.max((int) Math.ceil(COARSE / step), 2 * span + 1));
-        if (divisions <= 1) {
-            return;
-        }
-        double left = originX + column * COARSE;
-        double top = originY + (row - 1) * COARSE;
-        for (int v = 0; v <= divisions; v++) {
-            for (int u = 0; u <= divisions; u++) {
-                double screenX = left + COARSE * u / divisions;
-                double screenY = top + COARSE * v / divisions;
-                // Las esquinas ya tienen su rayo, y fuera del lazo no hace falta afinar.
-                if ((u == 0 || u == divisions) && (v == 0 || v == divisions) || !polygon.contains(screenX, screenY)) {
-                    continue;
-                }
-                cast(screenX, screenY);
+    }
+
+    /** Una fila de los rayos de dentro de la celda que se está afinando. */
+    private void refine() {
+        double left = originX + refined * COARSE;
+        double screenY = originY + (row - 1) * COARSE + COARSE * refinedRow / divisions;
+        for (int u = 0; u <= divisions; u++) {
+            double screenX = left + COARSE * u / divisions;
+            // Las esquinas ya tienen su rayo, y fuera del lazo no hace falta afinar.
+            if ((u == 0 || u == divisions) && (refinedRow == 0 || refinedRow == divisions)
+                    || !polygon.contains(screenX, screenY)) {
+                continue;
             }
+            cast(screenX, screenY);
         }
     }
 
@@ -309,15 +339,17 @@ public final class LassoProjection {
         }
     }
 
-    /** Lo visible y, si se pide, lo que hay detrás hacia dentro. */
-    private BlockSet deepen() {
-        BlockSet blocks = new BlockSet();
+    /** Lo visible y, si se pide, lo que hay detrás hacia dentro: unos cuantos bloques visibles cada vez. */
+    private void deepen() {
+        if (pending == null) {
+            pending = surface.long2ByteEntrySet().fastIterator();
+            deepened = new BlockSet();
+        }
         int depth = settings.reach();
-        ObjectIterator<Long2ByteOpenHashMap.Entry> iterator = surface.long2ByteEntrySet().fastIterator();
-        while (iterator.hasNext()) {
-            Long2ByteOpenHashMap.Entry entry = iterator.next();
+        for (int count = 0; count < DEEPEN_BATCH && pending.hasNext(); count++) {
+            Long2ByteOpenHashMap.Entry entry = pending.next();
             long block = entry.getLongKey();
-            blocks.addPacked(block);
+            deepened.addPacked(block);
             int[] inward = INWARD[entry.getByteValue()];
             int x = BlockSet.x(block);
             int y = BlockSet.y(block);
@@ -329,13 +361,15 @@ public final class LassoProjection {
                 if (!BlockSet.storable(y) || !voxels.counts(x, y, z, settings.nonSolid())) {
                     break;
                 }
-                blocks.add(x, y, z);
+                deepened.add(x, y, z);
             }
-            if (blocks.size() > maxBlocks) {
+            if (deepened.size() > maxBlocks) {
                 throw tooMany();
             }
         }
-        return blocks;
+        if (!pending.hasNext()) {
+            result = deepened;
+        }
     }
 
     private IllegalArgumentException tooMany() {

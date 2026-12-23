@@ -34,7 +34,7 @@ public final class TubeBender {
     /** Peso vertical al buscar el eje en modo vertical: prima la columna sobre la distancia en altura. */
     private static final double VERTICAL_WEIGHT = 0.3;
     private static final long MAX_TEMPLATE_VOLUME = 8_000_000L;
-    private static final long MAX_CANDIDATES = 64_000_000L;
+    private static final String TOO_BIG = "La estructura doblada es demasiado voluminosa; acorta el recorrido";
 
     private TubeBender() {
     }
@@ -100,9 +100,6 @@ public final class TubeBender {
         TubeCenterline line = TubeCenterline.create(path, tubeSettings, TubeCurve.NONE);
         Layout layout = Layout.of(line, section.scaled() ? inherentRadius : Double.NaN, grid, settings);
         LongArrayList bricks = markBricks(line, templateReach / inherentRadius);
-        if ((long) bricks.size() * 512L > MAX_CANDIDATES) {
-            throw new IllegalArgumentException("La estructura doblada es demasiado voluminosa; acorta el recorrido");
-        }
 
         boolean vertical = settings.normalMode() == TubeSettings.NormalMode.UPRIGHT;
         TubeCenterline.SegmentTree columnTree = vertical ? columnTree(line) : null;
@@ -258,11 +255,11 @@ public final class TubeBender {
                 radius = Math.max(radius, line.radius[index - 1]);
             }
             TubeVoxelizer.markSphere(seen, ordered, line.px[index], line.py[index], line.pz[index],
-                    reachPerRadius * radius + margin);
+                    reachPerRadius * radius + margin, TOO_BIG);
         }
         int last = line.count - 1;
         TubeVoxelizer.markSphere(seen, ordered, line.px[last], line.py[last], line.pz[last],
-                reachPerRadius * line.radius[last] + margin);
+                reachPerRadius * line.radius[last] + margin, TOO_BIG);
         return ordered;
     }
 

@@ -156,6 +156,10 @@ public final class ClientBlueprintCatalog {
         REQUESTED.clear();
         ASSEMBLER.clear();
         blueprints = List.of();
+        canSave = false;
+        canPlace = false;
+        canStamp = false;
+        canShare = false;
         received = false;
         refreshedAt = 0L;
     }

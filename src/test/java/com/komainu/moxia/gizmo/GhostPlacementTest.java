@@ -16,6 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GhostPlacementTest {
+    private static final java.util.function.IntPredicate NO_DATA = entry -> false;
+
     /** Un mundo de mentira: aire salvo lo que se ponga; con zonas donde no se puede construir. */
     private static final class World implements GhostPlacement.World {
         private final Long2IntOpenHashMap blocks = new Long2IntOpenHashMap();
@@ -119,7 +121,7 @@ class GhostPlacementTest {
             }
             // Lo que coloca el servidor al confirmar en un mundo vacío.
             GhostPlacement.Planner planner = new GhostPlacement.Planner(model, transform, GhostOptions.DEFAULT, states,
-                    new World(states, packed -> false));
+                    new World(states, packed -> false), NO_DATA);
             while (!planner.step(7)) {
                 // por tramos, como entre ticks
             }
@@ -196,13 +198,13 @@ class GhostPlacementTest {
         long protectedPosition = PackedBlockPlan.pack(3, 64, 2);
         World world = new World(states, packed -> packed == protectedPosition);
         GhostPlacement.Planner planner = new GhostPlacement.Planner(model, model.start(), GhostOptions.DEFAULT, states,
-                world);
+                world, NO_DATA);
         assertTrue(planner.step(10_000));
         assertTrue(planner.blocked());
         assertEquals(protectedPosition, planner.blockedAt());
         // Movido fuera de la zona, sí.
         GhostPlacement.Planner moved = new GhostPlacement.Planner(model, model.start().moved(20, 0, 0),
-                GhostOptions.DEFAULT, states, world);
+                GhostOptions.DEFAULT, states, world, NO_DATA);
         assertTrue(moved.step(10_000));
         assertFalse(moved.blocked());
         assertEquals(model.size(), moved.writes().size());
@@ -221,6 +223,29 @@ class GhostPlacementTest {
         assertEquals(2, writes.size());
         assertEquals(new HashSet<>(java.util.List.of(0, 1)),
                 new HashSet<>(java.util.List.of(writes.captures()[0], writes.captures()[1])));
+    }
+
+    /**
+     * Un cofre o un cartel sobre otro igual: el bloque es el mismo, pero lo que lleva dentro no. Se daba por «ya está»
+     * y el cofre de destino se quedaba con lo suyo.
+     */
+    @Test
+    void aBlockWithDataIsWrittenEvenOverTheSameBlock() {
+        FakeStates states = new FakeStates();
+        GhostModel.Builder builder = GhostModel.builder(3);
+        builder.add(0, 64, 0, states.state("stone"), false, PackedBlockPlan.NO_CAPTURE);
+        builder.add(1, 64, 0, states.state("stone"), false, PackedBlockPlan.NO_CAPTURE);
+        GhostModel model = builder.build();
+        World world = new World(states, packed -> false);
+        world.set(0, 64, 0, states.state("stone"));
+        world.set(1, 64, 0, states.state("stone"));
+        GhostPlacement.Writes writes = run(model, model.start(), GhostOptions.DEFAULT, states, world,
+                entry -> entry == 1);
+        assertArrayEquals(new int[]{1}, writes.entries(), "solo el que lleva datos");
+        assertEquals(1, writes.unchanged());
+        GhostOptions keep = GhostOptions.DEFAULT.withKeepExisting(true);
+        assertEquals(0, run(model, model.start(), keep, states, world, entry -> true).size(),
+                "con «conservar lo que hay» no se pisa");
     }
 
     @Test
@@ -249,7 +274,14 @@ class GhostPlacementTest {
 
     private static GhostPlacement.Writes run(GhostModel model, GhostTransform transform, GhostOptions options,
                                              FakeStates states, World world) {
-        GhostPlacement.Planner planner = new GhostPlacement.Planner(model, transform, options, states, world);
+        return run(model, transform, options, states, world, NO_DATA);
+    }
+
+    private static GhostPlacement.Writes run(GhostModel model, GhostTransform transform, GhostOptions options,
+                                             FakeStates states, World world,
+                                             java.util.function.IntPredicate carriesData) {
+        GhostPlacement.Planner planner = new GhostPlacement.Planner(model, transform, options, states, world,
+                carriesData);
         while (!planner.step(16)) {
             // tramos
         }

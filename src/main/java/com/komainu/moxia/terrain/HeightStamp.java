@@ -2,6 +2,8 @@ package com.komainu.moxia.terrain;
 
 import com.komainu.moxia.terrain.stamp.StampPlacement;
 
+import java.util.BitSet;
+
 /**
  * Un sello de relieve: una imagen en escala de grises donde el blanco es lo más alto. {@code neutral} es el gris que
  * no cambia nada; por debajo, el sello hunde (cráteres, dolinas). Los valores van de 0 a 1.
@@ -14,8 +16,14 @@ public final class HeightStamp {
     private final int height;
     private final float[] values;
     private final double neutral;
+    /** Los píxeles transparentes de la imagen, que no tocan el terreno en ningún modo; {@code null} si no hay. */
+    private final BitSet transparent;
 
     public HeightStamp(String name, int width, int height, float[] values, double neutral) {
+        this(name, width, height, values, neutral, null);
+    }
+
+    HeightStamp(String name, int width, int height, float[] values, double neutral, BitSet transparent) {
         if (width < 2 || height < 2 || width > MAX_SIZE || height > MAX_SIZE) {
             throw new IllegalArgumentException("El sello debe medir entre 2 y " + MAX_SIZE + " píxeles por lado");
         }
@@ -30,6 +38,7 @@ public final class HeightStamp {
         this.height = height;
         this.values = values;
         this.neutral = neutral;
+        this.transparent = transparent == null || transparent.isEmpty() ? null : transparent;
     }
 
     public String name() {
@@ -49,7 +58,7 @@ public final class HeightStamp {
     }
 
     public HeightStamp withNeutral(double value) {
-        return new HeightStamp(name, width, height, values, value);
+        return new HeightStamp(name, width, height, values, value, transparent);
     }
 
     /** Valor del píxel (columna, fila), de 0 a 1. */
@@ -78,6 +87,15 @@ public final class HeightStamp {
         double top = a + (b - a) * fx;
         double bottom = c + (d - c) * fx;
         return top + (bottom - top) * fy;
+    }
+
+    /** ¿Hay imagen en ese punto ({@code u}, {@code v} como {@link #sample})? Fuera o en lo transparente, no. */
+    public boolean covers(double u, double v) {
+        if (!(u >= 0.0 && u <= 1.0 && v >= 0.0 && v <= 1.0)) {
+            return false;
+        }
+        return transparent == null || !transparent.get((int) Math.round(v * (height - 1)) * width
+                + (int) Math.round(u * (width - 1)));
     }
 
     /**

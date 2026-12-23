@@ -1,9 +1,11 @@
 package com.komainu.moxia.region;
 
+import com.sk89q.worldedit.regions.Region;
 import com.sk89q.worldedit.registry.state.Property;
 import com.sk89q.worldedit.world.block.BlockState;
 import com.sk89q.worldedit.world.block.BlockType;
 import com.sk89q.worldedit.world.block.BlockTypes;
+import net.minecraft.server.world.ServerWorld;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -40,6 +42,12 @@ public final class TweakOperation implements RegionOperation {
                 }
             }
         }
+    }
+
+    /** La cera de los carteles va en sus datos, no en su estado. */
+    @Override
+    public DataChanges dataChanges(ServerWorld world, Region selection) {
+        return tweak == TweakRules.Tweak.WAX ? SignWax.changes(world, selection, enable) : DataChanges.NONE;
     }
 
     private BlockState transform(BlockState state) {

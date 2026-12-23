@@ -1,6 +1,7 @@
 package com.komainu.moxia.client.world;
 
 import com.komainu.moxia.client.ButtonCommandClient;
+import com.komainu.moxia.client.ClientLeave;
 import com.komainu.moxia.client.gui.studio.ToolClientState;
 import com.komainu.moxia.feedback.AlignmentGuidePayload;
 import com.komainu.moxia.feedback.Feedback;
@@ -14,7 +15,6 @@ import com.komainu.moxia.progress.ProgressLine;
 import com.komainu.moxia.selection.SelectionPayloads;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.block.BlockState;
@@ -79,11 +79,9 @@ public final class WorldFeedbackClient {
                 WorldOverlayRenderer.outline(payload));
         ClientPlayNetworking.registerGlobalReceiver(FeedbackEventPayload.ID, (payload, context) ->
                 context.client().execute(() -> sound(context.client(), payload.kind())));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
-            PlanPreviewRenderer.clear();
-            WorldOverlayRenderer.clear();
-            AlignmentGuideRenderer.clear();
-        }));
+        ClientLeave.register("vista previa", PlanPreviewRenderer::clear);
+        ClientLeave.register("selección y simetría", WorldOverlayRenderer::clear);
+        ClientLeave.register("alineación", AlignmentGuideRenderer::clear);
         WorldRenderEvents.LAST.register(PlanPreviewRenderer::render);
         WorldRenderEvents.AFTER_ENTITIES.register(WorldOverlayRenderer::render);
         WorldRenderEvents.AFTER_ENTITIES.register(AlignmentGuideRenderer::renderLabels);

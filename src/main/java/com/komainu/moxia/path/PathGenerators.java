@@ -190,7 +190,7 @@ public final class PathGenerators {
         if (points < 3) {
             throw new IllegalArgumentException("Hacen falta al menos 3 puntos");
         }
-        if (relativeSag < 0 || relativeSag > MAX_RELATIVE_SAG) {
+        if (!(relativeSag >= 0 && relativeSag <= MAX_RELATIVE_SAG)) {
             throw new IllegalArgumentException("La comba va de 0 a " + (int) MAX_RELATIVE_SAG);
         }
         double span = Math.sqrt(start.distanceSq(end));

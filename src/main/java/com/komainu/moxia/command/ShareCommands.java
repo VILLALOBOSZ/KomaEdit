@@ -14,6 +14,7 @@ import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.MutableText;
@@ -22,6 +23,7 @@ import net.minecraft.util.Formatting;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 import static net.minecraft.server.command.CommandManager.argument;
@@ -112,41 +114,51 @@ public final class ShareCommands {
     /** Lo que el jugador puede compartir, con un botón por cosa. */
     private static int list(CommandContext<ServerCommandSource> context) throws CommandSyntaxException {
         return EzCommandSupport.run(context, player -> {
-            ShareTarget target = new ShareTarget(player.getUuid(), player.getGameProfile().getName(), node -> true);
-            boolean any = false;
-            Feedback.reply(player, Text.literal("Pulsa una cosa para sacar su código, o escribe ")
-                    .append(Feedback.fix("/ke share export tipo:nombre…", "/komaedit share export "))
-                    .append(" para juntar varias."));
-            for (ShareKind kind : ShareKinds.all()) {
-                List<String> names;
-                try {
-                    names = kind.names(target);
-                } catch (RuntimeException exception) {
-                    continue;
+            MinecraftServer server = player.getServer();
+            ShareService.names(everything(player), ShareKinds.all()).thenAccept(owned -> server.execute(() -> {
+                ServerPlayerEntity online = server.getPlayerManager().getPlayer(player.getUuid());
+                if (online != null) {
+                    list(online, owned);
                 }
-                if (names.isEmpty()) {
-                    continue;
-                }
-                any = true;
-                String prefix = kind.aliases().isEmpty() ? kind.id() : kind.aliases().getFirst();
-                MutableText line = Text.literal("  " + capitalized(kind.plural()) + ": ").formatted(Formatting.YELLOW);
-                for (int index = 0; index < Math.min(LISTED, names.size()); index++) {
-                    String ref = prefix + ":" + names.get(index);
-                    line.append(Feedback.button(names.get(index), "/komaedit share export " + ref, Formatting.WHITE,
-                            "/komaedit share export " + ref)).append(" ");
-                }
-                if (names.size() > 1) {
-                    line.append(Feedback.button("[todos]", "/komaedit share export " + prefix + ":*",
-                            Formatting.AQUA, "Un paquete con " + names.size() + " " + kind.plural()));
-                }
-                player.sendMessage(line, false);
-            }
-            if (!any) {
-                Feedback.reply(player, "Aún no tienes nada guardado que compartir: paletas, ruidos, presets, recetas"
-                        + " o planos");
-            }
+            }));
             return 1;
         });
+    }
+
+    private static void list(ServerPlayerEntity player, Map<ShareKind, List<String>> owned) {
+        boolean any = false;
+        Feedback.reply(player, Text.literal("Pulsa una cosa para sacar su código, o escribe ")
+                .append(Feedback.fix("/ke share export tipo:nombre…", "/komaedit share export "))
+                .append(" para juntar varias."));
+        for (Map.Entry<ShareKind, List<String>> entry : owned.entrySet()) {
+            ShareKind kind = entry.getKey();
+            List<String> names = entry.getValue();
+            if (names.isEmpty()) {
+                continue;
+            }
+            any = true;
+            String prefix = kind.aliases().isEmpty() ? kind.id() : kind.aliases().getFirst();
+            MutableText line = Text.literal("  " + capitalized(kind.plural()) + ": ").formatted(Formatting.YELLOW);
+            for (int index = 0; index < Math.min(LISTED, names.size()); index++) {
+                String ref = prefix + ":" + names.get(index);
+                line.append(Feedback.button(names.get(index), "/komaedit share export " + ref, Formatting.WHITE,
+                        "/komaedit share export " + ref)).append(" ");
+            }
+            if (names.size() > 1) {
+                line.append(Feedback.button("[todos]", "/komaedit share export " + prefix + ":*",
+                        Formatting.AQUA, "Un paquete con " + names.size() + " " + kind.plural()));
+            }
+            player.sendMessage(line, false);
+        }
+        if (!any) {
+            Feedback.reply(player, "Aún no tienes nada guardado que compartir: paletas, ruidos, presets, recetas"
+                    + " o planos");
+        }
+    }
+
+    /** El jugador para mirar solo sus nombres: no se comprueba ningún permiso. */
+    private static ShareTarget everything(ServerPlayerEntity player) {
+        return new ShareTarget(player.getUuid(), player.getGameProfile().getName(), node -> true);
     }
 
     /** Los archivos de {@code config/komaedit/imports}, con un botón para importar cada uno. */
@@ -195,20 +207,17 @@ public final class ShareCommands {
             return last.buildFuture();
         }
         String typed = word.substring(colon + 1);
-        try {
-            ShareTarget target = new ShareTarget(player.getUuid(), player.getGameProfile().getName(), node -> true);
-            for (String name : kind.names(target)) {
+        return ShareService.names(everything(player), List.of(kind)).thenApply(owned -> {
+            for (String name : owned.get(kind)) {
                 if (name.toLowerCase(Locale.ROOT).startsWith(typed)) {
                     last.suggest(word.substring(0, colon + 1) + name);
                 }
             }
-        } catch (RuntimeException ignored) {
-            // Sin proyecto abierto no hay nada que sugerir.
-        }
-        if ("*".startsWith(typed)) {
-            last.suggest(word.substring(0, colon + 1) + "*");
-        }
-        return last.buildFuture();
+            if ("*".startsWith(typed)) {
+                last.suggest(word.substring(0, colon + 1) + "*");
+            }
+            return last.build();
+        });
     }
 
     private static SuggestionProvider<ServerCommandSource> fileSuggestions() {

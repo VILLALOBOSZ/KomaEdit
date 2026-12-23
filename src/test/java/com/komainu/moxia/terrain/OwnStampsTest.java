@@ -13,6 +13,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -171,6 +173,63 @@ class OwnStampsTest {
         assertEquals("montana_propio", in.normalizeName("montana"), "no tapa a uno de serie");
         SharePack.Item broken = new SharePack.Item("stamp", "roto", 1, item.data(), new byte[]{1, 2, 3});
         assertThrows(IllegalArgumentException.class, () -> in.check(broken, null));
+    }
+
+    /**
+     * Buscar un nombre libre (al capturar, en el hilo del servidor) descodificaba el PNG de cada sello que se cruzaba:
+     * para saber si un nombre está cogido basta con mirar si está su archivo.
+     */
+    @Test
+    void lookingForAFreeNameReadsNoStamp(@TempDir Path folder) {
+        OwnStamps before = new OwnStamps(new StampCatalog(folder));
+        for (int number = 1; number <= 3; number++) {
+            save(before, "mio_" + number, "Ana", ANA, number);
+        }
+        StampCatalog catalog = new StampCatalog(folder);
+        assertEquals("mio_4", StampService.freeName(new OwnStamps(catalog)));
+        assertEquals(0, catalog.cached(), "leyó los PNG de los sellos que ya había");
+    }
+
+    /** El hilo del servidor busca un sello mientras el de los sellos lista o guarda, que puede tardar segundos. */
+    @Test
+    void lookingForAStampDoesNotWaitForTheListing(@TempDir Path folder) throws Exception {
+        OwnStamps stamps = new OwnStamps(new StampCatalog(folder));
+        save(stamps, "uno", "Ana", ANA, 1L);
+        CompletableFuture<OwnStamps.Entry> found;
+        synchronized (stamps) {
+            found = CompletableFuture.supplyAsync(() -> stamps.find("uno"));
+            assertEquals("Ana", found.get(5, TimeUnit.SECONDS).meta().author());
+        }
+    }
+
+    /**
+     * Un fallo a medio guardar (disco lleno, sin permiso) dejaba el PNG nuevo sin su JSON: un sello sin autor, que ya no
+     * podía borrar quien lo hizo; o, al sustituir uno, el relieve nuevo con los datos del anterior.
+     */
+    @Test
+    void aStampThatCannotBeSavedWholeIsNotSavedAtAll(@TempDir Path folder) throws IOException {
+        OwnStamps stamps = new OwnStamps(new StampCatalog(folder));
+        for (String suffix : List.of(OwnStamps.META, OwnStamps.IMAGE)) {
+            // Una carpeta donde va el temporal: escribir ese archivo falla en cualquier sistema.
+            Files.createDirectories(folder.resolve("nuevo" + suffix + ".tmp"));
+            assertThrows(IllegalStateException.class, () -> save(stamps, "nuevo", "Ana", ANA, 1L));
+            assertNull(stamps.find("nuevo"), "sin " + suffix + " queda un sello a medias");
+            assertFalse(Files.exists(folder.resolve("nuevo.png")), suffix);
+            assertFalse(Files.exists(folder.resolve("nuevo.json")), suffix);
+            Files.delete(folder.resolve("nuevo" + suffix + ".tmp"));
+        }
+        save(stamps, "suyo", "Ana", ANA, 1L);
+        OwnStamps.Entry before = stamps.find("suyo");
+        StampCapture.Result bigger = captured("suyo", 20);
+        for (String suffix : List.of(OwnStamps.META, OwnStamps.IMAGE)) {
+            Files.createDirectories(folder.resolve("suyo" + suffix + ".tmp"));
+            assertThrows(IllegalStateException.class, () -> stamps.save(meta("suyo", "Ana", ANA, 2L, bigger),
+                    bigger.stamp(), true, ANA, false, OwnStamps.Limits.DEFAULT, false));
+            OwnStamps.Entry after = new OwnStamps(new StampCatalog(folder)).find("suyo");
+            assertEquals(before.meta(), after.meta(), "sin " + suffix + " se mezclan los datos de los dos");
+            assertEquals(before.hash(), after.hash(), "sin " + suffix + " se mezclan los relieves de los dos");
+            Files.delete(folder.resolve("suyo" + suffix + ".tmp"));
+        }
     }
 
     private static HeightStamp loaded(OwnStamps stamps, String name) {

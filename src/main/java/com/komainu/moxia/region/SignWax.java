@@ -1,17 +1,13 @@
 package com.komainu.moxia.region;
 
-import com.komainu.moxia.worldedit.EditHistory;
-import com.komainu.moxia.worldedit.WorldEditService;
-import com.sk89q.worldedit.EditSession;
-import com.sk89q.worldedit.IncompleteRegionException;
-import com.sk89q.worldedit.WorldEditException;
+import com.sk89q.worldedit.fabric.FabricAdapter;
+import com.sk89q.worldedit.function.pattern.Pattern;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.regions.Region;
 import com.sk89q.worldedit.util.concurrency.LazyReference;
 import com.sk89q.worldedit.world.block.BaseBlock;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.SignBlockEntity;
-import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import org.enginehub.linbus.tree.LinCompoundTag;
 
@@ -20,48 +16,32 @@ import java.util.List;
 
 /**
  * La parte de {@code tweak wax} que no cabe en el estado del bloque: los carteles (también los colgantes) guardan la
- * cera en sus datos ({@code is_waxed}), y un cartel encerado ya no se puede editar. Se cambia con una edición de
- * WorldEdit, así que {@code //undo} la deshace; va en su propia entrada, aparte de la del cobre.
+ * cera en sus datos ({@code is_waxed}), y un cartel encerado ya no se puede editar. Va en el mismo plan que el cobre:
+ * la misma vista previa y el mismo {@code //undo}.
  */
-public final class SignWax {
+final class SignWax {
     /** Columnas de chunks como mucho que se recorren buscando carteles (solo las cargadas cuentan). */
     private static final long MAX_CHUNKS = 1_000_000L;
 
     private SignWax() {
     }
 
-    /** @return los carteles cambiados */
-    public static int apply(ServerPlayerEntity player, boolean wax) throws IncompleteRegionException {
-        Region region = WorldEditService.selection(player);
-        List<BlockVector3> signs = find(player.getServerWorld(), region, wax);
-        if (signs.isEmpty()) {
-            return 0;
+    static RegionOperation.DataChanges changes(ServerWorld world, Region region, boolean wax) {
+        return new RegionOperation.DataChanges(find(world, region, wax), position -> waxed(world, position, wax));
+    }
+
+    /**
+     * El cartel como está ahora, con la cera puesta o quitada: se lee al escribirlo, así no se pierde lo que alguien
+     * haya escrito en él mientras la vista previa esperaba.
+     */
+    private static Pattern waxed(ServerWorld world, BlockVector3 position, boolean wax) {
+        BaseBlock block = FabricAdapter.adapt(world).getFullBlock(position);
+        LinCompoundTag data = block.getNbt();
+        if (data == null) {
+            return null;
         }
-        WorldEditService.PlayerContext context = WorldEditService.context(player);
-        EditSession editSession = context.session().createEditSession(context.actor());
-        int changed = 0;
-        try {
-            for (BlockVector3 position : signs) {
-                BaseBlock block = editSession.getFullBlock(position);
-                LinCompoundTag data = block.getNbt();
-                if (data == null) {
-                    continue;
-                }
-                LinCompoundTag waxed = data.toBuilder().putByte("is_waxed", (byte) (wax ? 1 : 0)).build();
-                if (editSession.setBlock(position, block.toImmutableState().toBaseBlock(
-                        LazyReference.computed(waxed)))) {
-                    changed++;
-                }
-            }
-        } catch (WorldEditException exception) {
-            throw new IllegalStateException("No se pudieron encerar los carteles: " + exception.getMessage(),
-                    exception);
-        } finally {
-            editSession.close();
-            EditHistory.label(editSession, "Encerar carteles");
-            context.session().remember(editSession);
-        }
-        return changed;
+        LinCompoundTag waxed = data.toBuilder().putByte("is_waxed", (byte) (wax ? 1 : 0)).build();
+        return block.toImmutableState().toBaseBlock(LazyReference.computed(waxed));
     }
 
     /** Carteles de la selección que hay que cambiar, en los chunks cargados. */

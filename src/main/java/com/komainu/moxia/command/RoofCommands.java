@@ -14,13 +14,14 @@ import com.komainu.moxia.persistence.PathStore;
 import com.komainu.moxia.preview.PlanPreviews;
 import com.komainu.moxia.progress.ProgressLine;
 import com.komainu.moxia.region.RegionOperationService;
-import com.komainu.moxia.region.RegionSnapshot;
 import com.komainu.moxia.roof.Footprint;
 import com.komainu.moxia.roof.RoofGenerator;
+import com.komainu.moxia.roof.RoofReach;
 import com.komainu.moxia.roof.RoofResult;
 import com.komainu.moxia.roof.RoofSettings;
 import com.komainu.moxia.roof.RoofType;
 import com.komainu.moxia.roof.RoofWorld;
+import com.komainu.moxia.roof.SnapshotRoofWorld;
 import com.komainu.moxia.shape.smooth.SmoothPiece;
 import com.komainu.moxia.worldedit.WorldEditService;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -174,25 +175,23 @@ final class RoofCommands {
                 maximum.z(), maximum.y() + 1, (x, z) -> selection.contains(BlockVector3.at(x, maximum.y(), z)));
         int base = maximum.y() + 1;
         int margin = settings.overhang() + 2;
-        double slope = Math.max(settings.slope(), 1.0);
-        double layer = settings.thickness() * Math.sqrt(1.0 + slope * slope);
-        int rise = (int) Math.ceil(Math.max(3.0, slope + 1.0) * (Math.max(sizeX, sizeZ) / 2.0 + margin)
-                + 2 * layer + 8);
-        if (!Double.isNaN(settings.height())) {
-            rise = Math.max(rise, (int) Math.ceil(settings.height() + layer + 4));
-        }
-        rise = Math.min(rise, RoofGenerator.MAX_HEIGHT + 8);
-        int drop = (int) Math.ceil(settings.overhang() * slope * 2 + layer + 3);
-        int low = settings.detectWalls() ? minimum.y() : base - drop;
-        CuboidRegion capture = new CuboidRegion(WorldEditService.context(player).world(),
-                BlockVector3.at(minimum.x() - margin, Math.min(low, base - drop), minimum.z() - margin),
-                BlockVector3.at(maximum.x() + margin, base + rise, maximum.z() + margin));
+        int lowX = minimum.x() - margin;
+        int lowZ = minimum.z() - margin;
+        int highX = maximum.x() + margin;
+        int highZ = maximum.z() + margin;
+        int[] levels = RoofReach.of(settings, sizeX, sizeZ).levels(base, settings.detectWalls() ? minimum.y() : base,
+                (long) (highX - lowX + 1) * (highZ - lowZ + 1), RegionOperationService.MAX_CAPTURE_BLOCKS);
+        int[] read = {lowX, levels[0], lowZ, highX, levels[1], highZ};
+        // Lo que se lee no es lo que se cambia: como selección cuenta solo la planta.
+        CuboidRegion plant = new CuboidRegion(WorldEditService.context(player).world(),
+                BlockVector3.at(minimum.x(), maximum.y(), minimum.z()), maximum);
         String description = "Tejado " + settings.type().displayName().toLowerCase(Locale.ROOT);
         UUID playerId = player.getUuid();
         MinecraftServer server = player.getServer();
         ServerWorld origin = player.getServerWorld();
-        RegionOperationService.capture(player, capture, 0, description, snapshot -> {
-            SnapshotWorld world = new SnapshotWorld(snapshot);
+        RegionOperationService.capture(player, plant, 0, read, description, snapshot -> {
+            RoofWorld world = new SnapshotRoofWorld(snapshot, origin.getBottomY(), origin.getTopY() - 1,
+                    settings.replace());
             EzCommandSupport.status(player, description + ": calculando fuera del hilo del servidor…");
             AsyncEngine.submit(
                     playerId,
@@ -260,29 +259,6 @@ final class RoofCommands {
             PendingBuilds.submitOrHold(current, description, BuildEstimate.of(planned.plan()), submit, true);
         } catch (IllegalArgumentException | IllegalStateException exception) {
             EzCommandSupport.fail(current.getCommandSource(), description + ": " + readable(exception));
-        }
-    }
-
-    /** La foto del mundo vista como lo que necesita el tejado. Fuera de lo leído todo es aire y no se comprueba. */
-    private record SnapshotWorld(RegionSnapshot snapshot) implements RoofWorld {
-        @Override
-        public boolean air(int x, int y, int z) {
-            return !snapshot.contains(x, y, z) || snapshot.isAir(x, y, z);
-        }
-
-        @Override
-        public boolean solid(int x, int y, int z) {
-            return snapshot.contains(x, y, z) && snapshot.isSolid(x, y, z);
-        }
-
-        @Override
-        public String blockId(int x, int y, int z) {
-            return snapshot.contains(x, y, z) && !snapshot.isAir(x, y, z) ? snapshot.blockId(x, y, z) : null;
-        }
-
-        @Override
-        public int stateId(int x, int y, int z) {
-            return snapshot.contains(x, y, z) ? snapshot.rawId(x, y, z) : PackedBlockPlan.NO_EXPECTED_STATE;
         }
     }
 

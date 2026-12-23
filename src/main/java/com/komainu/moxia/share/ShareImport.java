@@ -2,6 +2,7 @@ package com.komainu.moxia.share;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -159,11 +160,31 @@ public final class ShareImport {
         return entries.stream().anyMatch(entry -> entry.status().importable());
     }
 
+    /** ¿Trae algo que se guarda aparte ({@link ShareKind#savesApart})? */
+    public boolean hasApart() {
+        return entries.stream().anyMatch(entry -> entry.status().importable() && apart(entry));
+    }
+
+    private static boolean apart(Entry entry) {
+        return entry.kind() != null && entry.kind().savesApart();
+    }
+
     /** Guarda lo que se puede importar; lo que choca, según {@code policy}. */
     public List<Outcome> apply(ShareTarget target, Policy policy) {
+        return inOrder(apply(target, policy, false), apply(target, policy, true));
+    }
+
+    /**
+     * Guarda una de las dos partes: con {@code apart}, solo los tipos que van en el hilo de los paquetes; sin él, los
+     * demás. Un nombre solo choca con los de su tipo, así que cada parte se basta sola.
+     */
+    public List<Outcome> apply(ShareTarget target, Policy policy, boolean apart) {
         List<Outcome> outcomes = new ArrayList<>();
         Set<String> written = new HashSet<>();
         for (Entry entry : entries) {
+            if (apart(entry) != apart) {
+                continue;
+            }
             if (!entry.status().importable()) {
                 outcomes.add(new Outcome(entry, "", false, entry.problem()));
                 continue;
@@ -199,6 +220,17 @@ public final class ShareImport {
             } catch (RuntimeException exception) {
                 outcomes.add(new Outcome(entry, "", false, message(exception)));
             }
+        }
+        return outcomes;
+    }
+
+    /** Lo que pasó con las dos partes, en el orden del paquete. */
+    public List<Outcome> inOrder(List<Outcome> server, List<Outcome> apart) {
+        List<Outcome> outcomes = new ArrayList<>();
+        Iterator<Outcome> here = server.iterator();
+        Iterator<Outcome> there = apart.iterator();
+        for (Entry entry : entries) {
+            outcomes.add((apart(entry) ? there : here).next());
         }
         return outcomes;
     }

@@ -94,7 +94,9 @@ public final class DisplayCard extends ToolCard {
                 if (!values.choice("align").equals("centro")) {
                     line.flag("-a", values.choice("align"));
                 }
-                yield line.word(values.text("display_text").replace("\n", "\\n")).build();
+                String written = values.text("display_text").strip().replace("\n", "\\n");
+                // Lo que empieza por «-» sería una bandera más: &r (sin formato) no cambia nada y lo separa.
+                yield line.word(written.startsWith("-") ? "&r" + written : written).build();
             }
             default -> new CommandLine("komaedit display block").word(values.block("block")).build();
         };

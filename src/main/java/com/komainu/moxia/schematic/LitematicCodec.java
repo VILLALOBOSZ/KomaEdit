@@ -29,7 +29,7 @@ import java.util.Map;
  *     <li>Los bloques van de la esquina mínima de la región en el orden {@code x + z·ancho + y·ancho·fondo}, empaquetados
  *     con {@link PackedStates}.</li>
  *     <li>Los datos de bloque llevan {@code x, y, z} desde la esquina mínima de la región; las entidades, {@code Pos}
- *     desde {@code Position}.</li>
+ *     desde {@code Position}, igual que el bloque de los marcos y cuadros ({@link HangingTile}).</li>
  * </ul>
  * Al leer, varias regiones se juntan en una caja que las abarca a todas (cada una en su sitio; el aire de una no borra
  * lo de otra y, donde se pisan, gana la última por orden alfabético), o se lee solo la que se pida. Los ticks pendientes no se leen: un portapapeles de WorldEdit no los
@@ -256,6 +256,10 @@ public final class LitematicCodec {
                 }
                 NbtCompound data = entry.copy();
                 SpongeCodec.strip(data, "id", "Pos");
+                // El bloque de un marco o un cuadro, desde Position como la posición (los viejos guardan el del mundo).
+                HangingTile.settle(data, x, y, z, HangingTile.minus(HangingTile.of(data),
+                        (int) (min[0] - region.position()[0]), (int) (min[1] - region.position()[1]),
+                        (int) (min[2] - region.position()[2])));
                 entities.add(new SchematicData.Entity(x, y, z, id, data));
             }
         }

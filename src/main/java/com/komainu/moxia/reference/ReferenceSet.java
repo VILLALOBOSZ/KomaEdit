@@ -4,14 +4,19 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.komainu.moxia.persistence.AtomicStorage;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.IntSupplier;
 import java.util.zip.CRC32;
 
@@ -126,23 +131,41 @@ public record ReferenceSet(boolean shown, List<ReferenceImage> references) {
         return root.toString();
     }
 
+    /**
+     * Las referencias guardadas en ese archivo; ninguna si no existe. Si algo no se entiende, el archivo se aparta como
+     * {@code <clave>.broken-N.json}, para que lo que se guarde después no lo pise, y se sigue con lo que se entendió.
+     */
+    public static ReferenceSet load(Path file) throws IOException {
+        if (!Files.isRegularFile(file)) {
+            return EMPTY;
+        }
+        AtomicBoolean damaged = new AtomicBoolean();
+        ReferenceSet set = parse(Files.readString(file, StandardCharsets.UTF_8), damaged);
+        if (damaged.get()) {
+            AtomicStorage.setAside(file);
+            AtomicStorage.writeString(file, set.toJson());
+        }
+        return set;
+    }
+
     /** Lee un conjunto guardado; un archivo roto da el conjunto vacío y una referencia rota se salta. */
     public static ReferenceSet parse(String json) {
+        return parse(json, new AtomicBoolean());
+    }
+
+    private static ReferenceSet parse(String json, AtomicBoolean damaged) {
         try {
-            JsonElement element = JsonParser.parseString(json == null ? "" : json);
-            if (!element.isJsonObject()) {
-                return EMPTY;
-            }
-            JsonObject root = element.getAsJsonObject();
+            JsonObject root = JsonParser.parseString(json == null ? "" : json).getAsJsonObject();
             List<ReferenceImage> references = new ArrayList<>();
             JsonElement list = root.get("references");
             if (list != null && list.isJsonArray()) {
                 for (JsonElement entry : list.getAsJsonArray()) {
-                    ReferenceImage.parse(entry).ifPresent(references::add);
+                    ReferenceImage.parse(entry).ifPresentOrElse(references::add, () -> damaged.set(true));
                 }
             }
             return new ReferenceSet(ReferenceImage.bool(root, "shown", true), references);
         } catch (RuntimeException exception) {
+            damaged.set(true);
             return EMPTY;
         }
     }

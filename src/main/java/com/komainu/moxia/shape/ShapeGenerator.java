@@ -1991,27 +1991,25 @@ public final class ShapeGenerator {
         Vec3 previousRight = null;
         for (int sample = 0; sample <= samples; sample++) {
             checkInterrupted();
-            double distance = path.length() * sample / samples;
-            double progress = path.length() <= 1.0E-6 ? 0.0 : distance / path.length();
-            SampledPath.Frame frame = path.at(distance);
-            double arch = height * 4.0 * progress * (1.0 - progress);
-            Vec3 tangent = new Vec3(frame.tangent().x(), 0.0, frame.tangent().z()).normalized();
-            if (tangent.length() < 0.5) {
-                tangent = frame.tangent();
+            BridgeSection section = BridgeSection.at(path, path.length() * sample / samples, height);
+            Vec3 center = section.center();
+            Vec3 left = center.add(section.side().multiply(halfWidth));
+            Vec3 right = center.subtract(section.side().multiply(halfWidth));
+            if (previousCenter != null) {
+                // En una curva el borde de fuera avanza más que el centro: secciones de más para no dejar huecos.
+                int extra = (int) Math.ceil(Math.max(flatDistance(previousLeft, left),
+                        flatDistance(previousRight, right)) / 0.75);
+                for (int step = 1; step < extra; step++) {
+                    BridgeSection between = BridgeSection.at(path,
+                            path.length() * (sample - 1 + (double) step / extra) / samples, height);
+                    bridgeSection(canvas, between, halfWidth, deckThickness);
+                }
             }
-            Vec3 side = new Vec3(-tangent.z(), 0.0, tangent.x()).normalized();
-            Vec3 center = frame.position().add(new Vec3(0.0, arch, 0.0));
-            canvas.rectangle(center, side, new Vec3(0.0, 1.0, 0.0), halfWidth, deckThickness * 0.5, 1);
-            Vec3 left = center.add(side.multiply(halfWidth));
-            Vec3 right = center.subtract(side.multiply(halfWidth));
+            bridgeSection(canvas, section, halfWidth, deckThickness);
             if (previousCenter != null) {
                 canvas.line(previousCenter, center, deckThickness);
                 canvas.line(previousLeft, left, Math.max(2, deckThickness));
                 canvas.line(previousRight, right, Math.max(2, deckThickness));
-            }
-            for (int railHeight = 1; railHeight <= 3; railHeight++) {
-                canvas.add(left.add(new Vec3(0.0, railHeight, 0.0)));
-                canvas.add(right.add(new Vec3(0.0, railHeight, 0.0)));
             }
             if (sample % Math.max(3, (int) Math.round(width * 0.55)) == 0) {
                 canvas.line(left.add(new Vec3(0.0, 3.0, 0.0)), right.add(new Vec3(0.0, 3.0, 0.0)), 1);
@@ -2023,6 +2021,35 @@ public final class ShapeGenerator {
             previousLeft = left;
             previousRight = right;
         }
+    }
+
+    /** Corte del puente en un punto del recorrido: el centro del tablero, ya en el arco, y hacia dónde queda el pretil. */
+    private record BridgeSection(Vec3 center, Vec3 side) {
+        static BridgeSection at(SampledPath path, double distance, double height) {
+            double progress = path.length() <= 1.0E-6 ? 0.0 : distance / path.length();
+            SampledPath.Frame frame = path.at(distance);
+            double arch = height * 4.0 * progress * (1.0 - progress);
+            Vec3 tangent = new Vec3(frame.tangent().x(), 0.0, frame.tangent().z()).normalized();
+            if (tangent.length() < 0.5) {
+                tangent = frame.tangent();
+            }
+            return new BridgeSection(frame.position().add(new Vec3(0.0, arch, 0.0)),
+                    new Vec3(-tangent.z(), 0.0, tangent.x()).normalized());
+        }
+    }
+
+    /** El tablero y los pretiles de un corte. */
+    private static void bridgeSection(VoxelCanvas canvas, BridgeSection section, double halfWidth, int deckThickness) {
+        canvas.rectangle(section.center(), section.side(), new Vec3(0.0, 1.0, 0.0), halfWidth, deckThickness * 0.5, 1);
+        Vec3 edge = section.side().multiply(halfWidth);
+        for (int railHeight = 1; railHeight <= 3; railHeight++) {
+            canvas.add(section.center().add(edge).add(new Vec3(0.0, railHeight, 0.0)));
+            canvas.add(section.center().subtract(edge).add(new Vec3(0.0, railHeight, 0.0)));
+        }
+    }
+
+    private static double flatDistance(Vec3 first, Vec3 second) {
+        return Math.hypot(second.x() - first.x(), second.z() - first.z());
     }
 
     private static void tiles(VoxelCanvas canvas, SampledPath path, ShapeParameters parameters) {

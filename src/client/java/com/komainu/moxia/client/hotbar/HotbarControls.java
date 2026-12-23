@@ -1,5 +1,6 @@
 package com.komainu.moxia.client.hotbar;
 
+import com.komainu.moxia.client.ClientLeave;
 import com.komainu.moxia.hotbar.HotbarCodec;
 import com.komainu.moxia.hotbar.HotbarPayloads.HotbarActionPayload;
 import com.komainu.moxia.hotbar.HotbarPayloads.HotbarSyncPayload;
@@ -10,7 +11,6 @@ import com.komainu.moxia.hotbar.ui.HotbarAction;
 import com.komainu.moxia.hotbar.ui.HotbarSwitcher;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
@@ -51,7 +51,7 @@ public final class HotbarControls {
                 (payload, context) -> context.client().execute(() -> ClientHotbars.update(payload)));
         ClientPlayNetworking.registerGlobalReceiver(HotbarTextPayload.ID,
                 (payload, context) -> context.client().execute(() -> exported(context.client(), payload)));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+        ClientLeave.register("barras", () -> {
             ClientHotbars.clear();
             SWITCHER.cancel();
             exportListener = null;

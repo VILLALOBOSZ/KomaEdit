@@ -258,6 +258,11 @@ public final class PaintCard extends ToolCard {
             noSpaces(values, "only_blocks", problems);
         }
         noSpaces(values, "mask", problems);
+        if (values.param("height_low").visible(values)
+                && (values.number("height_low") == null) != (values.number("height_high") == null)) {
+            // La orden lleva las dos (-y desde..hasta) o ninguna.
+            problems.add(ToolProblem.warning("height_pair"));
+        }
         return problems;
     }
 }

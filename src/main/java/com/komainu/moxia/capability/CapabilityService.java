@@ -5,6 +5,7 @@ import com.komainu.moxia.feedback.Feedback;
 import com.komainu.moxia.performance.PlayerLeave;
 import com.komainu.moxia.permission.KomaPermissions;
 import com.komainu.moxia.progress.ProgressLine;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -57,6 +58,8 @@ public final class CapabilityService {
     private static final Map<UUID, PendingSmear> SMEARS = new ConcurrentHashMap<>();
     private static final Map<UUID, CapabilityRules.Throttle> THROTTLES = new ConcurrentHashMap<>();
     private static final Map<UUID, CapabilityStatePayload> SENT = new ConcurrentHashMap<>();
+    /** La velocidad de vuelo que le puso KomaEdit a cada uno (en décimas); sin nada, la de Minecraft. */
+    private static final Map<UUID, Integer> FLY_SPEEDS = new ConcurrentHashMap<>();
     /** Entradas por atender en el próximo tick, cuando el proyecto del jugador ya está abierto. */
     private static final Set<UUID> PENDING_JOINS = ConcurrentHashMap.newKeySet();
 
@@ -76,6 +79,11 @@ public final class CapabilityService {
         // hilo del servidor se ejecutaría en el acto, antes que él.
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
                 PENDING_JOINS.add(handler.player.getUuid()));
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            // Es otro ServerPlayerEntity, con la velocidad de Minecraft.
+            FLY_SPEEDS.remove(newPlayer.getUuid());
+            checkFlySpeed(newPlayer);
+        });
         PlayerLeave.register((handler, server) -> remove(handler.player.getUuid()));
         ServerTickEvents.END_SERVER_TICK.register(CapabilityService::tick);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> clearAll());
@@ -620,8 +628,21 @@ public final class CapabilityService {
     }
 
     private static void applyFlySpeed(ServerPlayerEntity player, int tenths) {
+        FLY_SPEEDS.put(player.getUuid(), tenths);
         player.getAbilities().setFlySpeed(VANILLA_FLY_SPEED * tenths / 10.0F);
         player.sendAbilitiesUpdate();
+    }
+
+    /** La velocidad de vuelo según lo guardado y lo permitido ahora, si ha cambiado. */
+    private static void checkFlySpeed(ServerPlayerEntity player) {
+        CapabilitySettings settings = SETTINGS.get(player.getUuid());
+        int applied = FLY_SPEEDS.getOrDefault(player.getUuid(), CapabilityRules.NORMAL_FLY_SPEED);
+        if (settings == null || settings.flySpeed() == applied && applied == CapabilityRules.NORMAL_FLY_SPEED) {
+            return;
+        }
+        CapabilityRules.flySpeedChange(settings.flySpeed(),
+                KomaPermissions.can(player, BuildCapability.FLY_SPEED_PERMISSION), CapabilityConfig.limits(), applied)
+                .ifPresent(tenths -> applyFlySpeed(player, tenths));
     }
 
     public static CapabilityStatePayload state(ServerPlayerEntity player) {
@@ -693,13 +714,10 @@ public final class CapabilityService {
             return;
         }
         CapabilitySettings settings = settings(player);
-        if (settings.flySpeed() != 10) {
-            if (KomaPermissions.can(player, BuildCapability.FLY_SPEED_PERMISSION)) {
-                applyFlySpeed(player, CapabilityRules.flySpeed(settings.flySpeed(), CapabilityConfig.limits()));
-            } else {
-                applyFlySpeed(player, 10);
-                store(player, settings.withFlySpeed(10));
-            }
+        if (settings.flySpeed() != CapabilityRules.NORMAL_FLY_SPEED) {
+            // Entra con la de la otra vez, que Minecraft guarda con el jugador.
+            FLY_SPEEDS.put(player.getUuid(), CapabilityRules.UNKNOWN_FLY_SPEED);
+            checkFlySpeed(player);
         }
         applyReach(player);
         sync(player);
@@ -724,6 +742,7 @@ public final class CapabilityService {
             }
             // El modo de juego o los permisos pueden haber cambiado por fuera (/gamemode, LuckPerms).
             applyReach(player);
+            checkFlySpeed(player);
             if (ServerPlayNetworking.canSend(player, CapabilityStatePayload.ID)) {
                 CapabilityStatePayload state = state(player);
                 if (!state.equals(SENT.get(player.getUuid()))) {
@@ -740,6 +759,7 @@ public final class CapabilityService {
         SMEARS.remove(playerId);
         THROTTLES.remove(playerId);
         SENT.remove(playerId);
+        FLY_SPEEDS.remove(playerId);
     }
 
     private static void clearAll() {
@@ -748,6 +768,7 @@ public final class CapabilityService {
         SMEARS.clear();
         THROTTLES.clear();
         SENT.clear();
+        FLY_SPEEDS.clear();
     }
 
     private static void message(ServerPlayerEntity player, String message) {

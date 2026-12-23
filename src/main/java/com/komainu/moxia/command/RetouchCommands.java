@@ -3,7 +3,6 @@ package com.komainu.moxia.command;
 import com.komainu.moxia.feedback.Feedback;
 import com.komainu.moxia.permission.KomaPermissions;
 import com.komainu.moxia.region.RegionOperationService;
-import com.komainu.moxia.region.SignWax;
 import com.komainu.moxia.region.TweakOperation;
 import com.komainu.moxia.region.TweakRules;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -198,7 +197,10 @@ public final class RetouchCommands {
             case LOOSE -> FluidCommands.clean(player, options);
             case GRAVITY -> BuilderCommands.gravity(player, options);
             case BIOME -> BuilderCommands.biome(player, options);
-            default -> tweak(player, mode.tweak(), state(options));
+            default -> {
+                tweak(player, mode.tweak(), state(options));
+                yield null;
+            }
         };
     }
 
@@ -213,9 +215,9 @@ public final class RetouchCommands {
 
     /**
      * Un retoque de supervivencia sobre la selección ({@code deinfest}, {@code persist}, {@code waterlog},
-     * {@code wax}); la cera de los carteles va en otra edición, también con //undo.
+     * {@code wax}).
      */
-    static String tweak(ServerPlayerEntity player, TweakRules.Tweak tweak, String state)
+    static void tweak(ServerPlayerEntity player, TweakRules.Tweak tweak, String state)
             throws IncompleteRegionException {
         KomaPermissions.requireBuild(player, "tweak." + tweak.id());
         boolean enable = TweakRules.enabled(state);
@@ -224,13 +226,5 @@ public final class RetouchCommands {
         }
         RegionOperationService.submit(player, 0, tweak.displayName() + (enable ? "" : " (off)"),
                 new TweakOperation(tweak, enable));
-        if (tweak == TweakRules.Tweak.WAX) {
-            int signs = SignWax.apply(player, enable);
-            if (signs > 0) {
-                return signs + (signs == 1 ? " cartel " : " carteles ") + (enable ? "encerado" : "desencerado")
-                        + (signs == 1 ? "" : "s") + " · //undo para deshacerlo";
-            }
-        }
-        return null;
     }
 }

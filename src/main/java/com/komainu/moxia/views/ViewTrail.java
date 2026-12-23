@@ -18,6 +18,8 @@ public final class ViewTrail {
     public static final int MAX_BACK = 16;
     private final Deque<ViewTeleport.Target> back = new ArrayDeque<>();
     private ViewTeleport.Target pinnedReturn;
+    /** Lo que cambia en esta lista cuando el servidor acepte el último salto pedido. */
+    private Runnable arrival;
 
     /** Antes de cada salto: dónde estaba. */
     public void left(ViewTeleport.Target from) {
@@ -27,9 +29,15 @@ public final class ViewTrail {
         }
     }
 
-    /** El sitio de antes del último salto, que se quita de la lista. */
+    /** Se pide un salto desde aquí: si el servidor lo acepta, queda para volver. */
+    public void leaving(ViewTeleport.Target from) {
+        arrival = () -> left(from);
+    }
+
+    /** El sitio de antes del último salto; se quita de la lista cuando el servidor acepta volver. */
     public Optional<ViewTeleport.Target> back() {
-        return Optional.ofNullable(back.poll());
+        arrival = back::poll;
+        return Optional.ofNullable(back.peek());
     }
 
     public boolean canGoBack() {
@@ -40,18 +48,27 @@ public final class ViewTrail {
     public ViewTeleport.Target pinned(ViewTeleport.Target current, SavedView pinned) {
         ViewTeleport.Target view = ViewTeleport.Target.of(pinned);
         if (pinnedReturn != null && near(current, view)) {
-            ViewTeleport.Target target = pinnedReturn;
-            pinnedReturn = null;
-            return target;
+            arrival = () -> pinnedReturn = null;
+            return pinnedReturn;
         }
-        pinnedReturn = current;
+        arrival = () -> pinnedReturn = current;
         return view;
+    }
+
+    /** El servidor contestó al último salto pedido. Si no lo dejó, todo sigue como estaba. */
+    public void answered(boolean ok) {
+        Runnable change = arrival;
+        arrival = null;
+        if (ok && change != null) {
+            change.run();
+        }
     }
 
     /** Al cambiar de mundo o de servidor. */
     public void clear() {
         back.clear();
         pinnedReturn = null;
+        arrival = null;
     }
 
     static boolean near(ViewTeleport.Target a, ViewTeleport.Target b) {

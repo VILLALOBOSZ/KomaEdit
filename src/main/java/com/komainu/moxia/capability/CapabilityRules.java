@@ -1,6 +1,7 @@
 package com.komainu.moxia.capability;
 
 import java.util.Optional;
+import java.util.OptionalInt;
 
 /**
  * Reglas del servidor para las capacidades, sin Minecraft: quién puede usarlas, hasta dónde llega y cuántas
@@ -74,10 +75,27 @@ public final class CapabilityRules {
         return dx * dx + dy * dy + dz * dz < limit * limit;
     }
 
-    /** Velocidad de vuelo (en décimas de la normal) dentro del límite del servidor. */
     /** Velocidad de vuelo en décimas: de ×0,5 (como el menú y la documentación) al tope del servidor. */
     public static int flySpeed(int requested, CapabilityLimits limits) {
         return Math.clamp(requested, Math.min(5, limits.maxFlySpeed()), limits.maxFlySpeed());
+    }
+
+    /** La velocidad de vuelo de Minecraft, en décimas. */
+    public static final int NORMAL_FLY_SPEED = 10;
+    /** No se sabe qué velocidad lleva (acaba de entrar con la de la otra vez). */
+    public static final int UNKNOWN_FLY_SPEED = -1;
+
+    /**
+     * La velocidad de vuelo que hay que ponerle, si no es la que ya le puso KomaEdit: la guardada mientras tenga el
+     * permiso y la normal sin él. A quien no la ha cambiado no se le toca (puede llevar la de otro mod).
+     *
+     * @param saved   la guardada, en décimas
+     * @param applied la que le puso KomaEdit ({@link #NORMAL_FLY_SPEED} si ninguna, también tras morir) o
+     *                {@link #UNKNOWN_FLY_SPEED}
+     */
+    public static OptionalInt flySpeedChange(int saved, boolean permitted, CapabilityLimits limits, int applied) {
+        int wanted = permitted ? flySpeed(saved, limits) : NORMAL_FLY_SPEED;
+        return wanted == applied ? OptionalInt.empty() : OptionalInt.of(wanted);
     }
 
     private static double distanceToSpan(double coordinate, int block) {

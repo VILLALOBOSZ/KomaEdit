@@ -52,9 +52,12 @@ public final class UtilityCards {
             return List.of("text", "material", "font", "size");
         }
 
-        /** El texto entre comillas, con las comillas de dentro escapadas como pide la orden. */
+        /**
+         * El texto entre comillas, con las comillas de dentro escapadas como pide la orden. Acabado en «\», un
+         * espacio (que no se ve) lo separa de la comilla de cierre, que si no contaría como una de dentro.
+         */
         static String quoted(String text) {
-            return "\"" + text.replace("\"", "\\\"") + "\"";
+            return "\"" + text.replace("\"", "\\\"") + (text.endsWith("\\") ? " \"" : "\"");
         }
 
         @Override

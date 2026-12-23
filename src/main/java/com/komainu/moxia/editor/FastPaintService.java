@@ -46,7 +46,7 @@ public final class FastPaintService {
         }
         WorldEditService.PlayerContext context = WorldEditService.context(player);
         Pattern pattern = WorldEditService.parsePatternUnchecked(context, patternInput);
-        EditSession editSession = context.session().createEditSession(context.actor());
+        EditSession editSession = WorldEditService.editSession(context);
         editSession.setBlockChangeLimit(strokeLimit(editSession.getBlockChangeLimit(),
                 OperationPolicy.limit(player)));
         STROKES.put(player.getUuid(), new Stroke(

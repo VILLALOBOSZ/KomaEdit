@@ -26,6 +26,11 @@ public final class SelectionMorphology {
     public static final int SLOPE = 8;
     /** Lo que se busca por encima y por debajo de la selección al invertir por la superficie. */
     public static final int INVERT_SEARCH = 64;
+    /**
+     * Bloques que como mucho se miran al invertir por la superficie. El rectángulo de dos lazos muy separados tiene
+     * decenas de millones de columnas y se recorre en el hilo del servidor.
+     */
+    static final long MAX_INVERT_READS = 64_000_000L;
     private static final int[][] FACES = offsets(6);
     private static final int[][] EDGES = offsets(18);
     private static final int[][] CORNERS = offsets(26);
@@ -273,6 +278,7 @@ public final class SelectionMorphology {
         }
         int middle = (columns.lowest + columns.highest) / 2;
         int search = (columns.highest - columns.lowest) / 2 + INVERT_SEARCH;
+        Voxels counted = counted(voxels);
         BlockSet result = new BlockSet();
         for (int u = minU; u <= maxU; u++) {
             for (int v = minV; v <= maxV; v++) {
@@ -280,9 +286,9 @@ public final class SelectionMorphology {
                 if (columns.surface.containsKey(column)) {
                     continue;
                 }
-                int found = columns.findSurface(column, middle, search, voxels, nonSolid);
+                int found = columns.findSurface(column, middle, search, counted, nonSolid);
                 if (found != Integer.MIN_VALUE) {
-                    columns.fill(result, column, found, usual, voxels, nonSolid);
+                    columns.fill(result, column, found, usual, counted, nonSolid);
                     if (result.size() > maxBlocks) {
                         throw tooMany(maxBlocks);
                     }
@@ -290,6 +296,32 @@ public final class SelectionMorphology {
             }
         }
         return result;
+    }
+
+    /** El mismo mundo, que se planta al pasar de {@link #MAX_INVERT_READS} lecturas. */
+    private static Voxels counted(Voxels voxels) {
+        return new Voxels() {
+            private long reads;
+
+            @Override
+            public int kind(int x, int y, int z) {
+                if (++reads > MAX_INVERT_READS) {
+                    throw new IllegalArgumentException("La selección está demasiado repartida para invertirla por la "
+                            + "superficie: inviértela por partes, más juntas");
+                }
+                return voxels.kind(x, y, z);
+            }
+
+            @Override
+            public int minY() {
+                return voxels.minY();
+            }
+
+            @Override
+            public int maxY() {
+                return voxels.maxY();
+            }
+        };
     }
 
     /**
@@ -305,6 +337,8 @@ public final class SelectionMorphology {
         final Long2IntOpenHashMap thickness = new Long2IntOpenHashMap();
         int lowest = Integer.MAX_VALUE;
         int highest = Integer.MIN_VALUE;
+        /** El último trozo sin cargar que se encontró al buscar en vertical: sus demás columnas no se miran. */
+        private long unloaded = Long.MIN_VALUE;
 
         private Columns(int face) {
             axis = face >> 1;
@@ -362,12 +396,26 @@ public final class SelectionMorphology {
          * no la copa. {@link Integer#MIN_VALUE} si no hay.
          */
         int findSurface(long column, int around, int range, Voxels voxels, boolean nonSolid) {
+            int[] first = at(column, around);
+            long chunk = (long) (first[0] >> 4) << 32 | first[2] >> 4 & 0xFFFFFFFFL;
+            if (axis == 1 && chunk == unloaded) {
+                return Integer.MIN_VALUE;
+            }
             for (int step = 0; step <= 2 * range; step++) {
                 // 0, +1, −1, +2, −2…: hacia fuera primero, para que en un escalón gane el de arriba.
                 int offset = (step + 1) / 2 * (step % 2 == 1 ? 1 : -1);
                 int w = around + offset * outward;
                 int[] here = at(column, w);
-                if (!BlockSet.storable(here[1]) || !voxels.counts(here[0], here[1], here[2], nonSolid)) {
+                if (!BlockSet.storable(here[1]) || here[1] < voxels.minY() || here[1] > voxels.maxY()) {
+                    continue;
+                }
+                int kind = voxels.kind(here[0], here[1], here[2]);
+                if (kind == Voxels.UNLOADED && axis == 1) {
+                    // Una columna vertical está entera en el mismo trozo: si no está cargado, no hay nada que buscar.
+                    unloaded = chunk;
+                    return Integer.MIN_VALUE;
+                }
+                if (!Voxels.counts(kind, nonSolid)) {
                     continue;
                 }
                 int[] outside = at(column, w + outward);

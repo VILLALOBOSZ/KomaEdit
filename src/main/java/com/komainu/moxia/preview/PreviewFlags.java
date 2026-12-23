@@ -13,6 +13,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.mojang.brigadier.tree.RootCommandNode;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -117,14 +118,13 @@ public final class PreviewFlags {
         Set<CommandNode<S>> visited = Collections.newSetFromMap(new IdentityHashMap<>());
         int[] count = {0};
         for (CommandNode<S> child : List.copyOf(root.getChildren())) {
-            walk(dispatcher, root, root, child, List.of(), hooks, visited, count);
+            walk(dispatcher, root, child, List.of(), hooks, visited, count);
         }
         return count[0];
     }
 
     private static <S> void walk(
             CommandDispatcher<S> dispatcher,
-            CommandNode<S> root,
             CommandNode<S> parent,
             CommandNode<S> node,
             List<String> parentPath,
@@ -144,7 +144,7 @@ public final class PreviewFlags {
         if (original != null && hooks.eligible(List.copyOf(path))) {
             if (isGreedy(node)) {
                 // addChild con el mismo nombre fusiona: solo sustituye la orden del nodo existente.
-                parent.addChild(copy(node, greedy(dispatcher, root, node.getName(), original, hooks)));
+                parent.addChild(copy(node, greedy(dispatcher, node.getName(), original, hooks)));
             } else {
                 parent.addChild(copy(node, plain(original, hooks)));
                 // Con un hijo de texto libre, la bandera la recoge ese hijo: un literal «-v» al lado le quitaría
@@ -158,7 +158,7 @@ public final class PreviewFlags {
             count[0]++;
         }
         for (CommandNode<S> child : children) {
-            walk(dispatcher, root, node, child, path, hooks, visited, count);
+            walk(dispatcher, node, child, path, hooks, visited, count);
         }
     }
 
@@ -174,7 +174,6 @@ public final class PreviewFlags {
 
     private static <S> Command<S> greedy(
             CommandDispatcher<S> dispatcher,
-            CommandNode<S> root,
             String argument,
             Command<S> original,
             Hooks<S> hooks
@@ -182,7 +181,7 @@ public final class PreviewFlags {
         return context -> {
             UUID player = hooks.player(context.getSource());
             String value = context.getArgument(argument, String.class);
-            Stripped stripped = strip(value, !hooks.shortFlagTaken(runtimePath(context, root)));
+            Stripped stripped = strip(value, !hooks.shortFlagTaken(runtimePath(context)));
             StringRange range = rangeOf(context, argument);
             if (!stripped.found() || range == null) {
                 return run(player, EditRequest.command(context.getInput(), false), () -> original.run(context));
@@ -222,14 +221,16 @@ public final class PreviewFlags {
                 && type.getType() == StringArgumentType.StringType.GREEDY_PHRASE;
     }
 
-    /** Ruta escrita sin la raíz: literales y valores de los argumentos, en minúsculas. */
-    static <S> List<String> runtimePath(CommandContext<S> context, CommandNode<S> root) {
+    /**
+     * Ruta escrita sin la raíz: literales y valores de los argumentos, en minúsculas. La raíz ({@code komaedit}) es el
+     * primer nodo salvo si se llegó por un alias, que empieza ya dentro de ella; no se busca por identidad porque el
+     * árbol que se ejecuta puede ser una copia de este.
+     */
+    static <S> List<String> runtimePath(CommandContext<S> context) {
         List<String> path = new ArrayList<>();
-        for (ParsedCommandNode<S> parsed : context.getNodes()) {
+        int skipped = context.getRootNode() instanceof RootCommandNode<S> ? 1 : 0;
+        for (ParsedCommandNode<S> parsed : context.getNodes().stream().skip(skipped).toList()) {
             CommandNode<S> node = parsed.getNode();
-            if (node == root) {
-                continue;
-            }
             String text = node instanceof LiteralCommandNode<S> literal
                     ? literal.getLiteral()
                     : parsed.getRange().get(context.getInput());

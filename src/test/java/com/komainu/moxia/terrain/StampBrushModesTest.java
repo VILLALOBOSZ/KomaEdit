@@ -107,6 +107,48 @@ class StampBrushModesTest {
         assertEquals(30.0 + 2, field.get(2, 32), 1e-9, "fuera de su huella no cambia");
     }
 
+    /**
+     * Donde el sello vale el gris neutro, su altura es la del clic: aplanar se lo saltaba y dejaba el terreno como
+     * estaba, con escalones al lado de lo aplanado.
+     */
+    @Test
+    void flattenAlsoLevelsWhereTheStampIsNeutral() {
+        for (String name : StampLibrary.descriptions().keySet()) {
+            HeightStamp stamp = StampLibrary.get(name);
+            HeightField field = field(64, (x, z) -> 58);
+            StampBrush.Settings flatten = settings(name, StampBrush.Mode.FLATTEN, 24, 12, 50);
+            StampBrush.apply(field, 32.5, 32.5, flatten, NO_CANCEL);
+            StampPlacement placement = flatten.placement();
+            for (int z = 0; z < 64; z++) {
+                for (int x = 0; x < 64; x++) {
+                    double dx = x + 0.5 - 32.5;
+                    double dz = z + 0.5 - 32.5;
+                    double footprint = placement.footprint(dx, dz);
+                    double height = 50 + placement.relief(stamp, dx, dz) * 12;
+                    assertEquals(58 + (height - 58) * footprint, field.get(x, z), 1e-6, name + " en " + x + "," + z);
+                }
+            }
+        }
+    }
+
+    /** Lo transparente de un PNG sigue sin tocar el terreno, también al aplanar. */
+    @Test
+    void flattenLeavesTheTransparentPartsAlone() {
+        BufferedImage image = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+        for (int row = 0; row < 64; row++) {
+            for (int column = 32; column < 64; column++) {
+                // A la derecha, negro opaco (el gris neutro); a la izquierda, nada.
+                image.setRGB(column, row, 0xFF000000);
+            }
+        }
+        HeightStamp stamp = StampImages.fromImage("media", image, 0.0);
+        HeightField field = field(64, (x, z) -> 58);
+        StampBrush.apply(field, 32.5, 32.5, new StampBrush.Settings(stamp, StampBrush.Mode.FLATTEN, 24, 12, 1.0, 0.0,
+                50), NO_CANCEL);
+        assertEquals(50.0, field.get(40, 32), 1e-6, "lo opaco se aplana");
+        assertEquals(58.0, field.get(24, 32), 1e-6, "lo transparente no se toca");
+    }
+
     @Test
     void smoothSoftensWhatIsUnderTheStampAndNothingElse() {
         HeightField field = field(64, (x, z) -> 40 + ((x * 7 + z * 13) % 5) * 2);

@@ -73,6 +73,8 @@ public final class FakeStudioHost implements StudioHost {
     public final List<String> sent = new ArrayList<>();
     public final List<String> copied = new ArrayList<>();
     public final List<Integer> recipeActions = new ArrayList<>();
+    /** La última petición de receta, con lo que lleva (la vista previa de la figura). */
+    public com.komainu.moxia.recipe.RecipeActionPayload lastRecipeAction;
     public final StudioPreferences preferences = new StudioPreferences();
     public String status = "";
     public int requests;
@@ -356,6 +358,7 @@ public final class FakeStudioHost implements StudioHost {
     @Override
     public void recipeAction(int action, ProceduralRecipe recipe, String instanceId) {
         recipeActions.add(action);
+        lastRecipeAction = new com.komainu.moxia.recipe.RecipeActionPayload(action, recipe, instanceId);
         if (onRecipeBuild != null && action == com.komainu.moxia.recipe.RecipeActionPayload.BUILD) {
             onRecipeBuild.accept(recipe);
         }

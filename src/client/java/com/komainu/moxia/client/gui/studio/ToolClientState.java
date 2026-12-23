@@ -1,6 +1,7 @@
 package com.komainu.moxia.client.gui.studio;
 
 import com.komainu.moxia.capability.CapabilityStatePayload;
+import com.komainu.moxia.client.ClientLeave;
 import com.komainu.moxia.client.capability.CapabilityClientState;
 import com.komainu.moxia.client.preview.PathHologramRenderer;
 import com.komainu.moxia.progress.ProgressLine;
@@ -12,7 +13,6 @@ import com.komainu.moxia.studio.tools.ToolContext;
 import com.komainu.moxia.studio.tools.ui.ToolsInfo;
 import com.komainu.moxia.studio.ui.StudioHost;
 import com.komainu.moxia.worldedit.EditHistory;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.registry.RegistryKeys;
@@ -52,7 +52,7 @@ public final class ToolClientState {
                 }));
         ClientPlayNetworking.registerGlobalReceiver(MaterialListPayload.ID,
                 (payload, context) -> context.client().execute(() -> materials = payload));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> clear());
+        ClientLeave.register("herramientas del Studio", ToolClientState::clear);
     }
 
     public static void clear() {

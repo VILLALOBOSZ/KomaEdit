@@ -6,6 +6,7 @@ import com.komainu.moxia.placement.PlacementBrushStructures;
 import com.komainu.moxia.placement.PlacementService;
 import com.komainu.moxia.placement.PlacementSettings;
 import com.komainu.moxia.placement.ParamText;
+import com.komainu.moxia.placement.StructureSpec;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -116,10 +117,7 @@ public final class PlacementCommands {
             throws CommandSyntaxException {
         ServerPlayerEntity player = context.getSource().getPlayerOrThrow();
         try {
-            String first = ParamText.words(input).stream().findFirst().orElse("");
-            String structure = ParamText.normalize(first.contains("(") ? first.substring(0, first.indexOf('(')) : first);
-            if (structure.startsWith("cl") || structure.startsWith("sc") || structure.equals("portapapeles")
-                    || structure.equals("esquema")) {
+            if (needsClipboard(kind, input)) {
                 KomaPermissions.require(player, KomaPermissions.CLIPBOARD);
             }
             EzCommandSupport.info(player, PlacementService.start(player, kind, input));
@@ -131,6 +129,15 @@ public final class PlacementCommands {
         } catch (IllegalArgumentException | IllegalStateException exception) {
             return fail(context.getSource(), exception.getMessage());
         }
+    }
+
+    /**
+     * ¿Coloca el portapapeles o un esquema? Se decide con la estructura ya leída, la misma que se va a colocar: mirando
+     * el texto, bastaba ponerla entre comillas ({@code place "Cl"}) para saltarse el permiso.
+     */
+    static boolean needsClipboard(PlacementSettings.Kind kind, String input) {
+        StructureSpec.Type type = StructureSpec.parse(PlacementSettings.parse(kind, input).structure()).type();
+        return type == StructureSpec.Type.CLIPBOARD || type == StructureSpec.Type.SCHEMATIC;
     }
 
     private static int usage(CommandContext<ServerCommandSource> context, PlacementSettings.Kind kind) {

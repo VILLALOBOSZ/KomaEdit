@@ -86,7 +86,7 @@ class CommandTreeSmokeTest {
     @BeforeAll
     static void registerEverything() {
         dispatcher = new RecordingDispatcher();
-        MoxiaCommands.register(dispatcher);
+        MoxiaCommands.registerTree(dispatcher);
         komaedit = dispatcher.getRoot().getChild("komaedit");
         assertNotNull(komaedit);
     }

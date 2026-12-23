@@ -2,6 +2,7 @@ package com.komainu.moxia.share;
 
 import com.google.gson.JsonObject;
 import com.komainu.moxia.gradient.GradientAxis;
+import com.komainu.moxia.persistence.NamedDefinitions;
 import com.komainu.moxia.recipe.ProceduralRecipe;
 import com.komainu.moxia.recipe.RecipeExtensions;
 import com.komainu.moxia.recipe.RecipeStore;
@@ -62,6 +63,16 @@ class ShareKindsTest {
         travel("paleta:rocas");
         assertEquals("stone;andesite;oak_stairs[facing=east]",
                 ShareFixtures.store(root, BRUNO, "palettes").get("rocas").orElseThrow());
+    }
+
+    /** Guardada, una paleta va desplegada: pasa de los 1024 caracteres de lo que se escribe en el chat. */
+    @Test
+    void longPalettesTravel() {
+        String saved = String.join(";", java.util.Collections.nCopies(120, "polished_andesite;oak_stairs[facing=east]"));
+        assertTrue(saved.length() > 1_024 && saved.length() <= NamedDefinitions.MAX_VALUE_LENGTH);
+        ShareFixtures.store(root, ALICE, "palettes").put("larga", saved, false);
+        travel("paleta:larga");
+        assertEquals(saved, ShareFixtures.store(root, BRUNO, "palettes").get("larga").orElseThrow());
     }
 
     @Test

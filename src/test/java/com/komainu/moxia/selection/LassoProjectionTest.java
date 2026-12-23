@@ -192,6 +192,48 @@ class LassoProjectionTest {
     }
 
     @Test
+    void eachStepIsAShortPieceOfWork() {
+        // Mirando casi rasante, cada celda de la rejilla se afina: una fila entera eran miles de rayos sin mirar el
+        // plazo. Y «hasta el fondo», todas las columnas de una vez.
+        long[] reads = {0};
+        TestTerrain ground = new TestTerrain(-64, GROUND);
+        Voxels terrain = new Voxels() {
+            @Override
+            public int kind(int x, int y, int z) {
+                reads[0]++;
+                return ground.kind(x, y, z);
+            }
+
+            @Override
+            public int minY() {
+                return ground.minY();
+            }
+
+            @Override
+            public int maxY() {
+                return ground.maxY();
+            }
+        };
+        LassoCamera camera = LassoCamera.looking(new Vec3(0.5, GROUND + 12.0, 0.5), 0.0, 12.0, 70.0, WIDTH, HEIGHT);
+        LassoPolygon square = rectangle(60, 140, 420, 200);
+        LassoSettings through = new LassoSettings(LassoSettings.Depth.THROUGH, 1, false);
+        LassoProjection projection = new LassoProjection(camera, square, through, terrain, 256, 4_000_000);
+        long longest = 0;
+        int mostRays = 0;
+        boolean more = true;
+        while (more) {
+            long readsBefore = reads[0];
+            int raysBefore = projection.rays();
+            more = projection.step(() -> true);
+            longest = Math.max(longest, reads[0] - readsBefore);
+            mostRays = Math.max(mostRays, projection.rays() - raysBefore);
+        }
+        assertTrue(mostRays <= 17, "una fila de una celda afinada como mucho: " + mostRays + " rayos");
+        assertTrue(longest <= 17 * 450, longest + " bloques leídos sin mirar el plazo");
+        assertEquals(new LassoProjection(camera, square, through, ground, 256, 4_000_000).run(), projection.result());
+    }
+
+    @Test
     void steppingGivesTheSameResult() {
         TestTerrain terrain = TestTerrain.flat(GROUND);
         LassoCamera camera = LassoCamera.looking(new Vec3(0.5, GROUND + 20.0, 0.5), 45.0, 35.0, 70.0, WIDTH, HEIGHT);

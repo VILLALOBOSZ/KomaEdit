@@ -328,6 +328,10 @@ public final class RoofGenerator {
                                     : polygon(x, z, normalsX, normalsZ);
                             surface.set(index, base + offset + slope * (radius - distance - settings.overhang()), slope,
                                     thickness);
+                            if (grid.inPlan(cx, cz)) {
+                                // Como en los anillos: donde la figura cuelga sobre la planta, tapa lo alto del muro.
+                                surface.top[index] = Math.max(surface.top[index], base + 0.5);
+                            }
                             continue;
                         }
                         if (grid.inPlan(cx, cz)) {

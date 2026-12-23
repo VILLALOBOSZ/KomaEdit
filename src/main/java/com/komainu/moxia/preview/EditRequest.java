@@ -27,6 +27,8 @@ public record EditRequest(Kind kind, String command, String label) {
     private static final Set<String> ROOTS = Set.of("komaedit", "ke", "moxia", "mx");
 
     public static final EditRequest DEFAULT = new EditRequest(Kind.DEFAULT, null, null);
+    /** Vista previa de algo que no viene de una orden escrita (una figura del Studio). */
+    public static final EditRequest PREVIEW = new EditRequest(Kind.PREVIEW, null, null);
     public static final EditRequest CONFIRMED = new EditRequest(Kind.CONFIRMED, null, null);
     public static final EditRequest TOOL = new EditRequest(Kind.TOOL, null, null);
 

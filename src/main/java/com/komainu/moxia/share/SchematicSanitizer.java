@@ -17,6 +17,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -270,15 +271,22 @@ public final class SchematicSanitizer {
             return;
         }
         NbtList list = blocks.getList("BlockEntities", NbtElement.COMPOUND_TYPE);
+        Set<Long> wanted = new HashSet<>();
+        for (int index = 0; index < list.size(); index++) {
+            long at = indexOf(list.getCompound(index).getIntArray("Pos"), sizeX, sizeY, sizeZ);
+            if (at >= 0) {
+                wanted.add(at);
+            }
+        }
+        Map<Long, String> states = statesAt(blocks, wanted);
         NbtList kept = new NbtList();
         int removed = 0;
         for (int index = 0; index < list.size(); index++) {
             NbtCompound entry = list.getCompound(index);
             String id = entry.getString("Id");
             int[] pos = entry.getIntArray("Pos");
-            boolean inside = pos.length == 3 && pos[0] >= 0 && pos[0] < sizeX && pos[1] >= 0 && pos[1] < sizeY
-                    && pos[2] >= 0 && pos[2] < sizeZ;
-            if (!inside || !KEPT_BLOCK_ENTITIES.contains(id)) {
+            String state = states.get(indexOf(pos, sizeX, sizeY, sizeZ));
+            if (state == null || !KEPT_BLOCK_ENTITIES.contains(id) || !belongs(id, state)) {
                 removed++;
                 continue;
             }
@@ -310,6 +318,66 @@ public final class SchematicSanitizer {
         if (removed > 0) {
             check.warn(removed + " bloques con datos llegan vacíos (generadores, bóvedas, órdenes u otros mods)");
         }
+    }
+
+    /**
+     * ¿Son de ese bloque unos datos que dicen ser {@code id}? Minecraft no mira el {@code Id}: lee los datos con el
+     * bloque que hay en la posición. Un cartel que se declarara cofre pasaría sin quitarle los clics.
+     *
+     * @param id    uno de {@link #KEPT_BLOCK_ENTITIES}
+     * @param state el bloque ya saneado, con o sin propiedades y de cualquier mod
+     */
+    static boolean belongs(String id, String state) {
+        int properties = state.indexOf('[');
+        String name = state.substring(state.indexOf(':') + 1, properties < 0 ? state.length() : properties);
+        String type = id.substring(id.indexOf(':') + 1);
+        return switch (type) {
+            case "hanging_sign" -> name.endsWith("_hanging_sign");
+            case "sign" -> name.endsWith("_sign") && !name.endsWith("_hanging_sign");
+            case "shulker_box" -> name.equals(type) || name.endsWith("_shulker_box");
+            case "campfire" -> name.equals(type) || name.equals("soul_campfire");
+            case "brushable_block" -> name.equals("suspicious_sand") || name.equals("suspicious_gravel");
+            case "banner" -> name.endsWith("_banner");
+            case "skull" -> !name.equals("piston_head") && (name.endsWith("_skull") || name.endsWith("_head"));
+            case "bed" -> name.endsWith("_bed");
+            case "beehive" -> name.equals(type) || name.equals("bee_nest");
+            case "piston" -> name.equals("moving_piston");
+            default -> name.equals(type);
+        };
+    }
+
+    /** El bloque ya saneado que hay en cada una de esas posiciones (su índice en los datos del esquema). */
+    private static Map<Long, String> statesAt(NbtCompound blocks, Set<Long> wanted) {
+        NbtCompound palette = blocks.getCompound("Palette");
+        Map<Integer, String> byIndex = new HashMap<>();
+        palette.getKeys().forEach(key -> byIndex.put(palette.getInt(key), key));
+        Map<Long, String> states = new HashMap<>();
+        byte[] data = blocks.getByteArray("Data");
+        long index = 0;
+        // palette() ya comprobó que los datos cuadran: cada valor acaba en un byte sin el bit alto.
+        for (int position = 0; position < data.length && states.size() < wanted.size(); index++) {
+            int value = 0;
+            int shift = 0;
+            int read;
+            do {
+                read = data[position++];
+                value |= (read & 0x7F) << shift;
+                shift += 7;
+            } while ((read & 0x80) != 0);
+            if (wanted.contains(index)) {
+                states.put(index, byIndex.get(value));
+            }
+        }
+        return states;
+    }
+
+    /** El índice de una posición en los datos de Sponge (X, luego Z, luego Y), o -1 si se sale del esquema. */
+    private static long indexOf(int[] pos, int sizeX, int sizeY, int sizeZ) {
+        if (pos.length != 3 || pos[0] < 0 || pos[0] >= sizeX || pos[1] < 0 || pos[1] >= sizeY || pos[2] < 0
+                || pos[2] >= sizeZ) {
+            return -1;
+        }
+        return pos[0] + (long) sizeX * (pos[2] + (long) sizeZ * pos[1]);
     }
 
     private static void entities(NbtCompound body, ShareCheck check) {

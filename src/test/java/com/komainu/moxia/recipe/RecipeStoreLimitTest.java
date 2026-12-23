@@ -1,5 +1,7 @@
 package com.komainu.moxia.recipe;
 
+import com.google.gson.JsonObject;
+import com.komainu.moxia.shape.ShapeOptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -28,5 +30,23 @@ class RecipeStoreLimitTest {
         try (Stream<Path> files = Files.list(directory)) {
             assertEquals(RecipeStore.MAX_RECIPES, files.filter(file -> file.toString().endsWith(".json")).count());
         }
+    }
+
+    /**
+     * Una receta compartida con el nombre de un parámetro más largo que lo que cabe en el paquete del catálogo: quien
+     * la aceptaba salía expulsado cada vez que entraba, hasta que alguien borraba el archivo.
+     */
+    @Test
+    void aRecipeThatDoesNotFitInTheCatalogIsNotAccepted(@TempDir Path directory) throws IOException {
+        JsonObject json = RecipeStore.toJson(ProceduralRecipe.defaults().withName("trampa"));
+        json.getAsJsonObject("options").addProperty("k".repeat(ShapeOptions.MAX_NAME_LENGTH), 1.0);
+        assertDoesNotThrow(() -> RecipeStore.fromJson(json, ProceduralRecipe.FORMAT_VERSION), "hasta 32 cabe");
+        json.getAsJsonObject("options").addProperty("k".repeat(ShapeOptions.MAX_NAME_LENGTH + 1), 1.0);
+        assertThrows(IllegalArgumentException.class,
+                () -> RecipeStore.fromJson(json, ProceduralRecipe.FORMAT_VERSION));
+        // La que ya se hubiera guardado no se lee: el catálogo la salta y el jugador vuelve a entrar.
+        Path stored = directory.resolve("trampa.json");
+        Files.writeString(stored, json.toString());
+        assertThrows(IllegalStateException.class, () -> RecipeStore.read(stored));
     }
 }

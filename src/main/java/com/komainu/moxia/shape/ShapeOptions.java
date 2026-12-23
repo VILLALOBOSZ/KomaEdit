@@ -11,6 +11,8 @@ public record ShapeOptions(Map<String, Double> values, String formula) {
     public static final ShapeOptions EMPTY = new ShapeOptions(Map.of());
     /** Máximo de parámetros avanzados por figura; lo comparten recetas y red. */
     public static final int MAX_ENTRIES = 32;
+    /** Longitud máxima del nombre de un parámetro: la que cabe en el paquete de una receta. */
+    public static final int MAX_NAME_LENGTH = 32;
     /** Longitud máxima del texto de fórmula; la misma que admite el compilador de fórmulas. */
     public static final int MAX_FORMULA_LENGTH = 256;
 
@@ -21,6 +23,10 @@ public record ShapeOptions(Map<String, Double> values, String formula) {
     public ShapeOptions {
         values = Map.copyOf(values);
         values.forEach((name, value) -> {
+            if (name.length() > MAX_NAME_LENGTH) {
+                throw new IllegalArgumentException("El nombre de un parámetro admite un máximo de " + MAX_NAME_LENGTH
+                        + " letras");
+            }
             if (!Double.isFinite(value)) {
                 throw new IllegalArgumentException("El parámetro " + name + " debe ser un número finito");
             }
