@@ -3266,7 +3266,7 @@ El arte generativo de los «flow fields», como `//ezflowfield` y `//ezflowline`
 | `-c <puntos>` | flowline | Crea una selección convexa de WorldEdit con esos puntos repartidos a lo largo de las líneas. |
 | `-l <líneas>` | flowline | Número de líneas (1, hasta 32). |
 | `-r <azar>` | flowline | Cuánto difieren las líneas: desplaza el ruido de cada una hasta r bloques y tuerce su arranque hasta r/2 grados (50). |
-| `-s` | flowline | Pega las líneas a las superficies: cada paso sube o baja hasta 8 bloques hasta el suelo y pinta su bloque de arriba. |
+| `-s` | flowline | Pega las líneas a las superficies: cada paso sube o baja hasta 8 bloques hasta el suelo y pinta su bloque de arriba. La línea acaba donde acaban los chunks cargados (el chat lo dice). |
 
 Ejemplos:
 
@@ -4704,7 +4704,7 @@ Seleccionar con el ratón como en Axiom: rodeando con un **lazo** lo que se ve o
 | `/komaedit sel undo` | Deshace el último trazo: un lazo, un trazo del pincel o una de estas operaciones (también `quitar` y `caja`). Guarda los 16 últimos, con 4 millones de bloques entre todos. No deshace ediciones del mundo (eso es `Ctrl+Z`). Alias `deshacer`. |
 | `/komaedit sel grow <bloques> [sphere\|cube\|octahedron] [-s] [-n]` | Amplía de 1 a 16 bloques. Sin `-s`, en todas direcciones con el aire incluido, paso a paso con la forma (cubo de serie, octaedro, o esfera redondeada). Con `-s`, **por la superficie**: columna a columna en la dirección hacia la que mira la selección (arriba en un terreno, de lado en una fachada), con el bloque que se ve en cada columna nueva (el más cercano al de la columna de al lado, como mucho 8 más arriba o más abajo: bajo un árbol sigue el suelo, no la copa) y tantos hacia dentro como tenía la de al lado. `-n`: lo no sólido cuenta como suelo. Alias `ampliar`. |
 | `/komaedit sel shrink <bloques> [forma] [-s] [-n]` | Reduce: sin `-s` se va todo lo que tiene al lado algo sin seleccionar (una selección de una capa desaparece entera); con `-s` se quitan enteras las columnas cercanas al borde. Alias `reducir`. |
-| `/komaedit sel complement [-s] [-n]` | Invierte: lo que no estaba dentro de su caja; con `-s`, las columnas de su rectángulo que no estaban, con su bloque visible y el grosor más repetido. Alias `complemento`. (`sel invert` sigue siendo invertir el orden de los puntos.) |
+| `/komaedit sel complement [-s] [-n]` | Invierte: lo que no estaba dentro de su caja; con `-s`, las columnas de su rectángulo que no estaban, con su bloque visible y el grosor más repetido. Los chunks sin cargar no cuentan, y con dos zonas muy separadas (miles de bloques) puede pedir que lo hagas por partes. Alias `complemento`. (`sel invert` sigue siendo invertir el orden de los puntos.) |
 | `/komaedit sel box` | Cambia la selección por la caja que la contiene, una selección de WorldEdit de siempre. Alias `caja`. |
 | `/komaedit sel clear` | Quita la selección (`sel undo` la recupera). Alias `quitar`. |
 
@@ -4780,7 +4780,7 @@ Alias: `/komaedit seleccion`. Para una catenaria como trayectoria (puntos P) est
 
 ### Rendimiento y limitaciones
 
-- `encapsulate` revisa hasta 1 000 000 de bloques en el hilo del servidor; `encapsulatenear` admite un radio de hasta 48.
+- `encapsulate` revisa hasta 1 000 000 de bloques; `encapsulatenear` admite un radio de hasta 48. Si la zona está cargada, responde al momento. Si le falta algún chunk, no lo carga de golpe: lee la zona por tramos, como las operaciones de región, y ajusta la selección al acabar (con la barra de progreso y `/komaedit cancel`). Así no sirven las máscaras de bioma ni `#current` (ver [Máscaras de las operaciones de región](#máscaras-de-las-operaciones-de-región)).
 - Las selecciones se guardan en `<mundo>/komaedit/players/<uuid>/selections/selections.json`.
 
 ## Colocar estructuras
@@ -5243,7 +5243,7 @@ Antes `biome` (`bioma`), que sigue valiendo; el pincel es también `/komaedit pi
 - **`-m`**: solo las celdas con algún bloque que acepte la máscara (`-m grass_block` cambia el bioma donde hay hierba). Sin máscara no se lee el mundo.
 - **Pincel:** el **clic derecho** pinta una esfera del radio (8 por defecto, hasta 32) alrededor del bloque mirado; el **clic izquierdo** toma el bioma del bloque mirado (cuentagotas) y lo deja en el pincel.
 - **Deshacer y clientes:** el cambio se escribe con WorldEdit (`setBiome`) repartido entre ticks y queda en **una sola entrada de `//undo`**; al terminar, WorldEdit reenvía los biomas de los chunks tocados a los jugadores, así que se ve el color nuevo de la hierba, las hojas y el agua **sin volver a entrar**. Al deshacer pasa lo mismo.
-- Rendimiento: el límite de bloques por operación cuenta celdas (cada celda es una escritura). Con `-v` una zona de 100×100 son unas 60 000 celdas en un mundo de 384 de alto. Los chunks deben estar cargados (WorldEdit los carga si hace falta). La bossbar enseña el avance y `/komaedit cancel` lo para (lo ya pintado se deshace con `//undo`).
+- Rendimiento: el límite de bloques por operación cuenta celdas (cada celda es una escritura), con un máximo de 16 000 000 aunque no tengas límite; si la zona pasa, lo dice antes de calcularla y en cuántos trozos partirla. Con `-v` una zona de 100×100 son unas 60 000 celdas en un mundo de 384 de alto. Los chunks sin cargar los carga WorldEdit según pinta; cada tanda se guarda y se manda a los jugadores antes de que se descarguen. La bossbar enseña el avance y `/komaedit cancel` lo para (lo ya pintado se deshace con `//undo`).
 - Limitaciones: la hierba, las hojas y el agua cambian de color en cuanto el cliente recibe el bioma; la nieve, el hielo y la vegetación de cada bioma no aparecen solos (usa `retocar nieve`). Las máscaras de bioma de WorldEdit (`$plains`) no sirven en `-m`.
 
 ## Vistas, regla y notas
