@@ -127,6 +127,12 @@ public final class TerrainCards {
             return List.of(ToolUse.PARAM, RELIEF, "stamp", "vdm", "radius", "height", "mode", "blend", "strength");
         }
 
+        /** La altura vale en automático, y la fuerza, al 100 %. */
+        @Override
+        public Set<String> foldedWhenCompact() {
+            return Set.of("height", "strength");
+        }
+
         /** El sello que se usa: el propio escrito o el elegido en la galería. */
         static String stamp(ToolValues values) {
             String custom = values.text("custom").strip();

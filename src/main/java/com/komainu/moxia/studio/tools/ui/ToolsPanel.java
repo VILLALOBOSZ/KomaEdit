@@ -689,14 +689,17 @@ public final class ToolsPanel {
         List<ToolParam> others = new ArrayList<>();
         for (ToolParam param : card.params()) {
             if (param.visible(values) && !param.id().equals(ToolUse.PARAM)) {
-                (card.essential(param) ? essentials : others).add(param);
+                boolean shown = card.essential(param) && !(compact && card.foldedWhenCompact().contains(param.id()));
+                (shown ? essentials : others).add(param);
             }
         }
         // Primero el modo (qué hace la herramienta), luego lo que se elige viendo, después el estilo (presets) y los
         // demás ajustes esenciales.
         ToolParam mode = card.modeParam() == null ? null : values.param(card.modeParam());
         if (mode != null && essentials.remove(mode)) {
-            column.section();
+            if (!compact) {
+                column.section();
+            }
             drawParam(ui, column, host, card, mode, info);
         }
         for (ToolParam param : essentials) {

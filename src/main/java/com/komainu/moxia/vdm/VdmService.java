@@ -90,7 +90,7 @@ public final class VdmService {
     }
 
     private static void handle(ServerPlayerEntity player, String name) {
-        if (!KomaPermissions.can(player, USE)) {
+        if (!KomaPermissions.canAccess(player) || !KomaPermissions.can(player, USE)) {
             return;
         }
         MinecraftServer server = player.getServer();
