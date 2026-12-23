@@ -261,6 +261,24 @@ class RoofGeneratorTest {
         }
     }
 
+    /** En una planta alargada la pirámide no llega a los extremos: cuelga por debajo del muro y lo dejaba abierto. */
+    @Test
+    void fourSidedSpiresCoverLongPlans() {
+        for (int[] plan : new int[][]{{9, 9}, {15, 9}, {9, 20}, {24, 7}}) {
+            Footprint tower = Footprint.rectangle(0, 0, plan[0] - 1, plan[1] - 1, BASE);
+            for (String flags : List.of("spire -lados 4", "spire -lados 4 -a 0", "spire -lados 4 -p 1:1 -a 3",
+                    "spire -lados 4 -h 12", "spire", "cone")) {
+                RoofResult result = roof(tower, flags);
+                for (int x = 0; x < plan[0]; x++) {
+                    for (int z = 0; z < plan[1]; z++) {
+                        assertTrue(topLevel(result, x, z) >= BASE, flags + " en " + plan[0] + "×" + plan[1]
+                                + ": el muro queda abierto en " + x + "," + z);
+                    }
+                }
+            }
+        }
+    }
+
     @Test
     void dormersKeepTheAtticSealed() {
         Footprint house = Footprint.rectangle(0, 0, 16, 10, BASE);
