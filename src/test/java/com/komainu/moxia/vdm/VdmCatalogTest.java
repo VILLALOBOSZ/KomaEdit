@@ -57,6 +57,29 @@ class VdmCatalogTest {
         assertNotSame(first, catalog.load("roca"));
     }
 
+    /** Leer una carpeta llena de EXR no se queda con todos en memoria. */
+    @Test
+    void keepsOnlyTheLastOnesInMemory() throws IOException {
+        VdmCatalog catalog = new VdmCatalog(folder);
+        for (int index = 0; index <= VdmCatalog.MAX_READY; index++) {
+            put("roca" + index + ".exr");
+            catalog.load("roca" + index);
+        }
+        assertTrue(catalog.ready("roca" + VdmCatalog.MAX_READY));
+        assertTrue(!catalog.ready("roca0"), "la primera ya no está");
+    }
+
+    @Test
+    void theVersionOfAnEntryChangesWithTheFile() throws IOException {
+        put("roca.exr");
+        VdmCatalog catalog = new VdmCatalog(folder);
+        VdmCatalog.Entry before = catalog.entries().getFirst();
+        assertEquals("roca", before.name());
+        assertEquals(before, catalog.entries().getFirst());
+        Files.setLastModifiedTime(folder.resolve("roca.exr"), FileTime.fromMillis(1_000_000L));
+        assertTrue(before.version() != catalog.entries().getFirst().version());
+    }
+
     @Test
     void neverLeavesTheFolder() throws IOException {
         VdmCatalog catalog = new VdmCatalog(folder.resolve("dentro"));

@@ -78,6 +78,16 @@ public final class KomaEditClient implements ClientModInitializer {
                 (payload, context) -> context.client().execute(
                         () -> com.komainu.moxia.client.terrain.ClientStampCatalog.receive(payload.preview()))
         );
+        ClientPlayNetworking.registerGlobalReceiver(
+                com.komainu.moxia.vdm.VdmPayloads.VdmNames.ID,
+                (payload, context) -> context.client().execute(
+                        () -> com.komainu.moxia.client.terrain.ClientVdmCatalog.update(payload))
+        );
+        ClientPlayNetworking.registerGlobalReceiver(
+                com.komainu.moxia.vdm.VdmPayloads.VdmPreview.ID,
+                (payload, context) -> context.client().execute(
+                        () -> com.komainu.moxia.client.terrain.ClientVdmCatalog.receive(payload))
+        );
         com.komainu.moxia.client.blueprint.ClientSchematicFiles.register();
         ClientLeave.register("pantalla del Studio", () -> {
             MinecraftClient client = MinecraftClient.getInstance();
@@ -94,6 +104,7 @@ public final class KomaEditClient implements ClientModInitializer {
         ClientLeave.register("instancias", ClientInstanceCatalog::clear);
         ClientLeave.register("planos", ClientBlueprintCatalog::clear);
         ClientLeave.register("sellos", com.komainu.moxia.client.terrain.ClientStampCatalog::clear);
+        ClientLeave.register("VDM", com.komainu.moxia.client.terrain.ClientVdmCatalog::clear);
         WorldRenderEvents.AFTER_ENTITIES.register(PathHologramRenderer::render);
         WorldRenderEvents.AFTER_ENTITIES.register(EditorOverlayRenderer::render);
         WorldRenderEvents.AFTER_TRANSLUCENT.register(ProceduralPreviewRenderer::render);

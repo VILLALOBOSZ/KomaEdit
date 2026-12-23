@@ -68,8 +68,12 @@ class ToolsPanelTest {
     }
 
     private boolean hasTile(String name) {
+        return hasTile("tools:stamp", name);
+    }
+
+    private boolean hasTile(String group, String name) {
         studio.render();
-        return studio.ui().widgets().stream().anyMatch(widget -> "tools:stamp".equals(widget.group())
+        return studio.ui().widgets().stream().anyMatch(widget -> group.equals(widget.group())
                 && widget.tooltip().startsWith(name + "\n"));
     }
 
@@ -356,6 +360,34 @@ class ToolsPanelTest {
         studio.type("a");
         assertTrue(studio.has("‹") && studio.has("›"), "más sellos que casillas: se pasa de página");
         studio.click("›", "tools:stamp:page");
+    }
+
+    /** Los voladizos: las formas de serie y, detrás, los EXR del servidor con su miniatura o su porqué. */
+    @Test
+    void theOverhangGalleryAlsoHasTheServersOwn() {
+        studio.host.vdms.names.addAll(java.util.List.of("mi_roca", "seta", "rota"));
+        studio.host.vdms.problems.put("rota", "va comprimido con PIZ");
+        select("stamp");
+        studio.click("Voladizos");
+        studio.render();
+        assertTrue(studio.host.vdms.refreshes > 0, "pide los del servidor");
+        assertFalse(studio.has("Categoría"), "la galería de alturas no está");
+        for (int step = 0; step < 6 && !hasTile("tools:vdm", "mi roca"); step++) {
+            studio.click("›", "tools:vdm:page");
+        }
+        studio.click("mi roca", "tools:vdm");
+        assertEquals("mi_roca", values("stamp").text("vdm_custom"));
+        studio.click("Al pincel");
+        assertEquals("komaedit pincel vdm mi_roca 12 100 auto", studio.host.last());
+        assertTrue(studio.host.vdms.asked.contains("seta"), "la que sustituye a una de serie enseña la suya");
+        assertTrue(studio.widget("rota").tooltip().contains("PIZ"), studio.widget("rota").tooltip());
+        for (int step = 0; step < 6 && !hasTile("tools:vdm", "Arco"); step++) {
+            studio.click("‹", "tools:vdm:page");
+        }
+        studio.click("Arco", "tools:vdm");
+        assertEquals("", values("stamp").text("vdm_custom"));
+        studio.click("Al pincel");
+        assertEquals("komaedit pincel vdm arco 12 100 auto", studio.host.last());
     }
 
     @Test

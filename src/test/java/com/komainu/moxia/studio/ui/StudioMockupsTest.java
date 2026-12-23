@@ -330,6 +330,15 @@ class StudioMockupsTest {
             driver.clickValue("Category");
         }));
         scenes.add(new Scene("854_gui2_sello_es.png", 427, 240, 2, "es_es", StudioMockupsTest::stampGallery));
+        // Voladizos: las formas VDM de serie y las del servidor (una, ilegible, dice por qué).
+        scenes.add(new Scene("1080p_gui3_voladizos_es.png", 640, 360, 3, "es_es", driver -> {
+            overhangs(driver);
+            int[] tile = driver.where("Cornisa");
+            driver.mouseX = tile[0];
+            driver.mouseY = tile[1];
+        }));
+        scenes.add(new Scene("1080p_gui2_voladizos_en.png", 960, 540, 2, "en_us", StudioMockupsTest::overhangs));
+        scenes.add(new Scene("854_gui2_voladizos_es.png", 427, 240, 2, "es_es", StudioMockupsTest::overhangs));
         // «Míos»: los sellos propios del servidor, con «Guardar la selección como sello» arriba.
         scenes.add(new Scene("1080p_gui3_sello_mios_es.png", 640, 360, 3, "es_es", driver -> {
             ownStamps(driver);
@@ -629,6 +638,13 @@ class StudioMockupsTest {
         driver.host.preferences.toggleStampFavorite("volcan");
         driver.host.preferences.toggleStampFavorite("pico");
         tools(driver, "stamp");
+    }
+
+    static void overhangs(StudioDriver driver) {
+        driver.host.vdms.names.addAll(List.of("colmillo_doble", "roca_rota"));
+        driver.host.vdms.problems.put("roca_rota", "va comprimido con PIZ; guárdalo con ZIP");
+        driver.host.vdms.thumbnails.put("colmillo_doble", ChoiceThumbnails.get("stamp", "vdm", "colmillo"));
+        tool(driver, "stamp", "relief", "voladizos", "vdm", "arco");
     }
 
     /** Tres sellos propios capturados del mundo, con «Cumbres de Ana» elegido. */

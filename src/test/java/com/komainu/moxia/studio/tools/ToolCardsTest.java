@@ -332,6 +332,48 @@ class ToolCardsTest {
                 stamp.command(stamp.defaults().with("stamp", "pico").with("radius", 20), false));
     }
 
+    /** Estampar relieve con voladizos: la misma tarjeta, con el pincel VDM. */
+    @Test
+    void theStampCardAlsoDrivesTheVdmBrush() {
+        ToolCard stamp = card("stamp");
+        ToolValues vdm = stamp.defaults().with("relief", "voladizos");
+        assertEquals("komaedit pincel vdm penasco 12 100 auto", stamp.command(vdm, false));
+        assertEquals("komaedit pincel vdm mi_roca 20 150 mesa -f 35 -r 90 -x 0 -s 7 -k -m stone -p",
+                stamp.command(vdm.with("vdm", "arco").with("vdm_custom", "mi_roca").with("radius", 20)
+                        .with("strength", 150).with("palette", "mesa").with("blend", 35).with("rotation", "90")
+                        .with("variation", 0).with("seed", 7).with("lock_seed", true).with("mask", "stone")
+                        .with("brush_preview", true), false));
+        // El radio del sello llega a 1; el de un VDM, a 3.
+        assertEquals("komaedit pincel vdm penasco 3 100 auto", stamp.command(vdm.with("radius", 1), false));
+        assertEquals(List.of("komaedit.build.brush.vdm"), stamp.permissions(vdm));
+        assertTrue(stamp.allPermissions().containsAll(List.of("komaedit.build.brush.vdm",
+                "komaedit.build.brush.heightmap")));
+        for (String hidden : List.of("stamp", "custom", "height", "mode", "intensity", "neutral")) {
+            assertFalse(vdm.param(hidden).visible(vdm), hidden);
+        }
+        for (String shown : List.of("vdm", "vdm_custom", "strength", "blend")) {
+            assertTrue(vdm.param(shown).visible(vdm), shown);
+            assertFalse(vdm.param(shown).visible(stamp.defaults()), shown);
+        }
+        // Sobre la selección solo hay sellos de alturas, se eligiera lo que se eligiera con el pincel.
+        ToolValues selection = vdm.with("use", "selection");
+        assertTrue(stamp.command(selection, false).startsWith("komaedit relieve montana "));
+        assertEquals(List.of("komaedit.build.brush.heightmap"), stamp.permissions(selection));
+        assertFalse(selection.param("relief").visible(selection));
+        assertTrue(selection.param("stamp").visible(selection));
+    }
+
+    @Test
+    void eachKindOfReliefHasItsOwnPresets() {
+        ToolCard stamp = card("stamp");
+        ToolValues vdm = stamp.defaults().with("relief", "voladizos").with("vdm_custom", "mi_roca");
+        assertTrue(stamp.presets(vdm).stream().allMatch(preset -> preset.values().containsKey("vdm")));
+        assertTrue(stamp.presets(stamp.defaults()).stream().allMatch(preset -> preset.values().containsKey("stamp")));
+        ToolValues applied = stamp.apply(vdm, stamp.presets(vdm).getFirst());
+        assertEquals("voladizos", applied.choice("relief"));
+        assertEquals("", applied.text("vdm_custom"));
+    }
+
     /**
      * Cada modo de Retocar manda los mismos argumentos que la orden de antes (la de la tarjeta suelta), detrás de
      * {@code retocar <modo>}: el servidor los lee con el mismo código.

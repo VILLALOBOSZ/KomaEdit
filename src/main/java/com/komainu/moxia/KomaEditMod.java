@@ -87,6 +87,7 @@ public final class KomaEditMod implements ModInitializer {
         );
         com.komainu.moxia.blueprint.BlueprintNetwork.register();
         com.komainu.moxia.terrain.StampService.register();
+        com.komainu.moxia.vdm.VdmService.register();
         com.komainu.moxia.blueprint.BlueprintTransfers.register();
         com.komainu.moxia.hotbar.HotbarService.register();
         com.komainu.moxia.share.ShareService.register();

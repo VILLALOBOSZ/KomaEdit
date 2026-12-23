@@ -6,11 +6,12 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.TreeSet;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.TreeMap;
 
 /**
  * Los VDM de una carpeta ({@code config/komaedit/vdm/}): los EXR que haya y los de serie. Uno con el nombre de uno de
@@ -18,14 +19,21 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class VdmCatalog {
     static final String README = "LEEME.txt";
+    static final int MAX_READY = 24;
     private static final long MAX_FILE_BYTES = 64L * 1024 * 1024;
     private static final String EXTENSION = ".exr";
     private static final String NAME = "[a-z0-9_\\-]{1,64}";
 
     private final Path directory;
-    private final Map<Path, Cached> cache = new ConcurrentHashMap<>();
+    /** Los últimos usados: cada uno ocupa un mega. */
+    private final Map<Path, Cached> cache = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75F, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Path, Cached> eldest) {
+            return size() > MAX_READY;
+        }
+    });
 
-    private record Cached(long modified, long size, VdmMap map) {
+    private record Cached(long version, VdmMap map) {
     }
 
     public VdmCatalog(Path directory) {
@@ -63,22 +71,41 @@ public final class VdmCatalog {
         return true;
     }
 
-    /** Los de la carpeta, por orden alfabético. */
-    public List<String> own() {
-        TreeSet<String> names = new TreeSet<>();
+    /** Un EXR de la carpeta. {@code version} cambia cuando cambia el archivo. */
+    public record Entry(String name, long version) {
+    }
+
+    /** Los de la carpeta, por orden alfabético. No los lee: solo mira sus nombres y fechas. */
+    public List<Entry> entries() {
+        TreeMap<String, Entry> entries = new TreeMap<>();
         if (Files.isDirectory(directory)) {
             try (DirectoryStream<Path> files = Files.newDirectoryStream(directory)) {
                 for (Path file : files) {
                     String name = name(file);
-                    if (name != null) {
-                        names.add(name);
+                    if (name != null && Files.isRegularFile(file)) {
+                        entries.putIfAbsent(name, new Entry(name, version(file)));
                     }
                 }
             } catch (IOException ignored) {
                 // Sin carpeta legible quedan los de serie.
             }
         }
-        return new ArrayList<>(names);
+        return List.copyOf(entries.values());
+    }
+
+    /** El EXR de ese nombre, o {@code null} si no hay. */
+    public Entry entry(String input) throws IOException {
+        String name = normalize(input);
+        Path real = find(name);
+        return real == null ? null : new Entry(name, version(real));
+    }
+
+    private static long version(Path file) throws IOException {
+        return Files.getLastModifiedTime(file).toMillis() * 31L + Files.size(file);
+    }
+
+    public List<String> own() {
+        return entries().stream().map(Entry::name).toList();
     }
 
     /** Los de serie y, detrás, los de la carpeta que no se llaman como uno de ellos. */
@@ -119,24 +146,21 @@ public final class VdmCatalog {
         if (ready != null) {
             return ready;
         }
-        long modified = Files.getLastModifiedTime(real).toMillis();
-        long size = Files.size(real);
-        if (size > MAX_FILE_BYTES) {
+        long version = version(real);
+        if (Files.size(real) > MAX_FILE_BYTES) {
             throw new IOException("pasa de 64 MB");
         }
         VdmMap map;
         try (SeekableByteChannel channel = Files.newByteChannel(real)) {
             map = VdmMap.of(name, ExrImage.read(channel, VdmMap.MAX_SIDE));
         }
-        cache.keySet().removeIf(path -> !Files.isRegularFile(path));
-        cache.put(real, new Cached(modified, size, map));
+        cache.put(real, new Cached(version, map));
         return map;
     }
 
     private VdmMap cached(Path real) throws IOException {
         Cached cached = cache.get(real);
-        return cached != null && cached.modified == Files.getLastModifiedTime(real).toMillis()
-                && cached.size == Files.size(real) ? cached.map : null;
+        return cached != null && cached.version == version(real) ? cached.map : null;
     }
 
     /** El archivo de un nombre, o {@code null} si no hay. */
