@@ -53,6 +53,27 @@ class ServerThreadStampsTest {
         assertTrue(threads.methods().stream().anyMatch(id -> id.owner().equals(OWN_STAMPS) && id.name().equals("list")));
     }
 
+    /**
+     * {@code AsyncEngine} hace un cálculo por jugador y el nuevo corta el anterior sin decir nada: el sello cortaba el
+     * árbol o el degradado que se estuviera calculando, y lanzar cualquier cosa después de capturar perdía el sello.
+     */
+    @Test
+    void aCaptureDoesNotCancelOtherCalculationsNorTheyIt() {
+        assertEquals(List.of(), InitOrderTest.reach().asyncEngineSubmissions().values().stream()
+                .filter(from -> from.owner().startsWith(InitReach.OURS + "terrain/StampService"))
+                .map(InitReach.MethodId::label).toList());
+    }
+
+    /** {@code /komaedit cancel} decía que no había nada en marcha mientras se leía el terreno de un sello. */
+    @Test
+    void cancelStopsACapture() {
+        InitReach reach = InitOrderTest.reach();
+        InitReach.Phase cancel = reach.follow(methods(reach, InitReach.OURS + "command/PreviewCommands",
+                "stopAll"::equals), null);
+        assertTrue(cancel.cleared().stream().anyMatch(field -> field.endsWith("terrain/StampService.JOBS")),
+                "vacía " + cancel.cleared());
+    }
+
     private static List<InitReach.MethodId> methods(InitReach reach, String owner, Predicate<String> names) {
         List<InitReach.MethodId> found = new ArrayList<>();
         for (MethodNode method : reach.node(owner).methods) {
