@@ -1,5 +1,6 @@
 package com.komainu.moxia.edit;
 
+import com.komainu.moxia.shape.smooth.SmoothPiece;
 import com.sk89q.worldedit.MaxChangedBlocksException;
 import com.sk89q.worldedit.math.BlockVector3;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,10 @@ class PlanApplicationTest {
         @Override
         public int rawIdAt(int x, int y, int z) {
             return blocks.getOrDefault(PackedBlockPlan.pack(x, y, z), 0);
+        }
+
+        public boolean airAt(int x, int y, int z) {
+            return rawIdAt(x, y, z) == 0;
         }
 
         @Override
@@ -150,5 +155,31 @@ class PlanApplicationTest {
         assertEquals(50, application.processed());
         assertEquals(50, application.written() + application.protectedBlocks());
         assertEquals(3, application.protectedBlocks(), "14 (había otra cosa), 30 y 40 (no había piedra)");
+    }
+
+    /** Las piezas que asoman fuera de la figura ({@code -w}) rellenan aire: no cambian el suelo de al lado por losas. */
+    @Test
+    void addedPiecesOnlyGoWhereThereIsAir() throws MaxChangedBlocksException {
+        PackedBlockPlan.Builder builder = PackedBlockPlan.builder(4);
+        byte slab = SmoothPiece.slab(false);
+        byte[] pieces = {SmoothPiece.added(slab), SmoothPiece.added(slab), slab, SmoothPiece.FULL};
+        for (int index = 0; index < pieces.length; index++) {
+            builder.addPattern(index, 64, 0);
+            builder.setPiece(index, pieces[index]);
+        }
+        PackedBlockPlan plan = builder.build();
+        World world = new World(plan, Integer.MAX_VALUE);
+        for (int x = 1; x < 4; x++) {
+            world.blocks.put(PackedBlockPlan.pack(x, 64, 0), 1);
+        }
+        PlanApplication application = new PlanApplication(plan);
+        application.step(world, 10, FAR, () -> 0L);
+        assertEquals(100, world.rawIdAt(0, 64, 0), "en el aire se pone");
+        assertEquals(1, world.rawIdAt(1, 64, 0), "el suelo se queda");
+        assertEquals(102, world.rawIdAt(2, 64, 0), "lo que es de la figura se pone igual");
+        assertEquals(103, world.rawIdAt(3, 64, 0));
+        assertEquals(3, application.written());
+        assertEquals(0, application.protectedBlocks(), "no es un cambio hecho a mano");
+        assertTrue(application.done());
     }
 }

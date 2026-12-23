@@ -606,6 +606,12 @@ public final class PlanPreviews {
                 int current = Block.getRawIdFromState(currentState);
                 BlockState placed = FabricAdapter.adapt(state);
                 int expected = plan.expectedStateId(index);
+                if (expected == PackedBlockPlan.ONLY_AIR) {
+                    if (!currentState.isAir()) {
+                        continue;
+                    }
+                    expected = current;
+                }
                 boolean repeated = !seen.add(packed);
                 if (!repeated && !data && Block.getRawIdFromState(placed) == current) {
                     continue;
