@@ -2,7 +2,6 @@ package com.komainu.moxia.command;
 
 import com.komainu.moxia.brush.BrushManager;
 import com.komainu.moxia.brush.BrushSettings;
-import com.komainu.moxia.brush.ToolHandout;
 import com.komainu.moxia.edit.BatchEditService;
 import com.komainu.moxia.edit.BuildEstimate;
 import com.komainu.moxia.edit.PendingBuilds;
@@ -28,9 +27,6 @@ import com.komainu.moxia.persistence.ProjectStorage;
 import com.komainu.moxia.persistence.QuietMode;
 import com.komainu.moxia.persistence.SculptPresetStore;
 import com.komainu.moxia.permission.KomaPermissions;
-import com.komainu.moxia.recipe.ProceduralRecipe;
-import com.komainu.moxia.recipe.RecipeBuildService;
-import com.komainu.moxia.recipe.RecipeExtensions;
 import com.komainu.moxia.recipe.StructureBendService;
 import com.komainu.moxia.region.TweakRules;
 import com.komainu.moxia.shape.PathShape;
@@ -66,15 +62,12 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.sk89q.worldedit.IncompleteRegionException;
-import com.sk89q.worldedit.MaxChangedBlocksException;
 import com.sk89q.worldedit.extension.input.InputParseException;
 import com.sk89q.worldedit.math.BlockVector3;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
 import net.minecraft.item.BlockItem;
 import net.minecraft.registry.Registries;
 import net.minecraft.text.ClickEvent;
@@ -101,11 +94,6 @@ public final class MoxiaCommands {
             "45%light_blue_concrete,25%white_concrete,20%sea_lantern,10%verdant_froglight";
     private static final SuggestionProvider<ServerCommandSource> SHAPE_SUGGESTIONS = (context, builder) -> {
         Arrays.stream(PathShape.values()).forEach(shape -> builder.suggest(shape.id(), Text.literal(shape.displayName())));
-        return builder.buildFuture();
-    };
-    private static final SuggestionProvider<ServerCommandSource> FIGURE_SUGGESTIONS = (context, builder) -> {
-        Arrays.stream(PathShape.values()).filter(PathShape::isFigure)
-                .forEach(shape -> builder.suggest(shape.id(), Text.literal(shape.displayName())));
         return builder.buildFuture();
     };
     private static final SuggestionProvider<ServerCommandSource> PROFILE_SUGGESTIONS = (context, builder) -> {
@@ -892,52 +880,6 @@ public final class MoxiaCommands {
                 .executes(MoxiaCommands::confirmPendingBuild);
     }
 
-    private static LiteralArgumentBuilder<ServerCommandSource> brushCommand() {
-        RequiredArgumentBuilder<ServerCommandSource, String> figure = argument("brush_figure", StringArgumentType.word())
-                .suggests(FIGURE_SUGGESTIONS)
-                .executes(context -> configureBrush(context, "hand", null, null, null));
-        RequiredArgumentBuilder<ServerCommandSource, String> pattern = argument("brush_pattern", StringArgumentType.string())
-                .executes(context -> configureBrush(
-                        context, StringArgumentType.getString(context, "brush_pattern"), null, null, null
-                ));
-        RequiredArgumentBuilder<ServerCommandSource, Integer> scale = argument(
-                "brush_scale", IntegerArgumentType.integer(1, 128)
-        ).executes(context -> configureBrush(
-                context,
-                StringArgumentType.getString(context, "brush_pattern"),
-                IntegerArgumentType.getInteger(context, "brush_scale"),
-                null,
-                null
-        ));
-        RequiredArgumentBuilder<ServerCommandSource, Integer> thickness = argument(
-                "brush_thickness", IntegerArgumentType.integer(1, 4)
-        ).executes(context -> configureBrush(
-                context,
-                StringArgumentType.getString(context, "brush_pattern"),
-                IntegerArgumentType.getInteger(context, "brush_scale"),
-                IntegerArgumentType.getInteger(context, "brush_thickness"),
-                null
-        ));
-        RequiredArgumentBuilder<ServerCommandSource, Integer> roll = argument(
-                "brush_roll", IntegerArgumentType.integer(-180, 180)
-        ).executes(context -> configureBrush(
-                context,
-                StringArgumentType.getString(context, "brush_pattern"),
-                IntegerArgumentType.getInteger(context, "brush_scale"),
-                IntegerArgumentType.getInteger(context, "brush_thickness"),
-                IntegerArgumentType.getInteger(context, "brush_roll")
-        ));
-        thickness.then(roll);
-        scale.then(thickness);
-        pattern.then(scale);
-        figure.then(pattern);
-        return literal("brush")
-                .then(literal("set").then(figure))
-                .then(literal("stamp").executes(MoxiaCommands::stampBrush))
-                .then(literal("off").executes(MoxiaCommands::disableBrush))
-                .executes(MoxiaCommands::brushStatus);
-    }
-
     private static LiteralArgumentBuilder<ServerCommandSource> sculptCommand() {
         RequiredArgumentBuilder<ServerCommandSource, String> type = argument(
                 "sculpt_type", StringArgumentType.word()
@@ -1121,56 +1063,6 @@ public final class MoxiaCommands {
                 .then(literal("custom").then(customAxis));
     }
 
-    private static int configureBrush(
-            CommandContext<ServerCommandSource> context,
-            String pattern,
-            Integer scale,
-            Integer thickness,
-            Integer roll
-    ) throws CommandSyntaxException {
-        ServerPlayerEntity player = context.getSource().getPlayerOrThrow();
-        try {
-            PathShape shape = PathShape.byId(StringArgumentType.getString(context, "brush_figure"));
-            if (!shape.isFigure()) {
-                return fail(context.getSource(), "El brush usa rombos, cuadrados, círculos, triángulos o hexágonos");
-            }
-            ShapeParameters parameters = shape.defaults();
-            if (scale != null) {
-                parameters = parameters.withRadius(scale);
-            }
-            if (thickness != null) {
-                parameters = parameters.withThickness(thickness);
-            }
-            if (roll != null) {
-                parameters = parameters.withRollDegrees(roll);
-            }
-            String resolvedPattern = resolveBrushPattern(player, pattern);
-            WorldEditService.validatePattern(player, resolvedPattern);
-            SculptManager.deactivate(player);
-            BrushManager.activate(player, new BrushSettings(parameters, resolvedPattern));
-            ToolHandout.give(player, new ItemStack(Items.BRUSH), "el pincel del brush de figuras");
-            ShapeParameters active = parameters;
-            context.getSource().sendFeedback(
-                    () -> prefix().append(Text.literal(
-                            "Brush activo: " + active.shape().displayName()
-                                    + " · escala " + active.radius()
-                                    + " · grosor " + active.thickness()
-                                    + " · giro " + active.rollDegrees() + "°"
-                    ).formatted(Formatting.GREEN)),
-                    false
-            );
-            context.getSource().sendFeedback(
-                    () -> Text.literal("Usa el cepillo sobre una cara; cada clic coloca una figura completa. ")
-                            .formatted(Formatting.GRAY)
-                            .append(commandButton("[ESTAMPAR AHORA]", "/komaedit brush stamp", Formatting.AQUA)),
-                    false
-            );
-            return 1;
-        } catch (InputParseException | IllegalArgumentException exception) {
-            return fail(context.getSource(), message(exception));
-        }
-    }
-
     private static String resolveBrushPattern(ServerPlayerEntity player, String pattern) {
         if (!pattern.equalsIgnoreCase("hand")) {
             return pattern;
@@ -1191,52 +1083,6 @@ public final class MoxiaCommands {
             return sculpt.get().pattern();
         }
         throw new IllegalArgumentException("Para usar hand, sostén un bloque en la mano principal o secundaria");
-    }
-
-    private static int stampBrush(CommandContext<ServerCommandSource> context) throws CommandSyntaxException {
-        ServerPlayerEntity player = context.getSource().getPlayerOrThrow();
-        try {
-            int changed = BrushManager.stampTarget(player);
-            context.getSource().sendFeedback(
-                    () -> prefix().append(Text.literal(
-                            "Figura estampada: " + ProgressLine.group(changed) + " bloques · usa //undo"
-                    ).formatted(Formatting.GREEN)),
-                    false
-            );
-            return changed;
-        } catch (InputParseException | MaxChangedBlocksException | IllegalArgumentException exception) {
-            return fail(context.getSource(), message(exception));
-        }
-    }
-
-    private static int disableBrush(CommandContext<ServerCommandSource> context) throws CommandSyntaxException {
-        ServerPlayerEntity player = context.getSource().getPlayerOrThrow();
-        if (!BrushManager.deactivate(player.getUuid())) {
-            return fail(context.getSource(), "No había un brush de KomaEdit activo");
-        }
-        context.getSource().sendFeedback(
-                () -> prefix().append(Text.literal("Brush desactivado").formatted(Formatting.YELLOW)),
-                false
-        );
-        return 1;
-    }
-
-    private static int brushStatus(CommandContext<ServerCommandSource> context) throws CommandSyntaxException {
-        ServerPlayerEntity player = context.getSource().getPlayerOrThrow();
-        Optional<BrushSettings> settings = BrushManager.settings(player.getUuid());
-        if (settings.isEmpty()) {
-            return fail(context.getSource(), "Brush inactivo; usa /komaedit brush set diamonds hand 5 1 0");
-        }
-        BrushSettings active = settings.get();
-        context.getSource().sendFeedback(
-                () -> prefix().append(Text.literal(
-                        "Brush: " + active.parameters().shape().displayName()
-                                + " · escala " + active.parameters().radius()
-                                + " · patrón " + active.pattern()
-                ).formatted(Formatting.AQUA)),
-                false
-        );
-        return 1;
     }
 
     private static int configureSculpt(
