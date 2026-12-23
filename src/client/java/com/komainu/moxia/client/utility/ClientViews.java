@@ -39,7 +39,6 @@ public final class ClientViews {
     private static ViewBook book;
     private static boolean unreadable;
     private static ViewPayloads.ViewCatalogPayload catalog = ViewPayloads.ViewCatalogPayload.NONE;
-    private static ViewTeleport.Target pendingFrom;
     private static KeyBinding pinnedKey;
     private static KeyBinding backKey;
     private static KeyBinding listKey;
@@ -62,7 +61,6 @@ public final class ClientViews {
                 context.client().execute(() -> result(context.client(), payload)));
         ClientLeave.register("vistas", () -> {
             catalog = ViewPayloads.ViewCatalogPayload.NONE;
-            pendingFrom = null;
             TRAIL.clear();
         });
         ClientTickEvents.END_CLIENT_TICK.register(ClientViews::tick);
@@ -212,24 +210,29 @@ public final class ClientViews {
         if (player == null) {
             return;
         }
+        TRAIL.leaving(here(player));
+        request(client, target);
+    }
+
+    private static void request(MinecraftClient client, ViewTeleport.Target target) {
         if (!ClientPlayNetworking.canSend(ViewPayloads.ViewJumpPayload.ID)) {
             RulerClient.status(client, ClientWords.INSTANCE.tr("gui.komaedit.views.no_server"));
             return;
         }
-        pendingFrom = here(player);
         ClientPlayNetworking.send(new ViewPayloads.ViewJumpPayload(target));
     }
 
+    /** Al sitio de antes del último salto. Este salto no se apunta para «volver», o se volvería en círculo. */
     public static void back(MinecraftClient client) {
         Optional<ViewTeleport.Target> previous = TRAIL.back();
         if (previous.isEmpty()) {
             RulerClient.status(client, ClientWords.INSTANCE.tr("gui.komaedit.views.no_back"));
             return;
         }
-        jumpWithoutTrail(client, previous.get());
+        request(client, previous.get());
     }
 
-    /** La tecla de la vista fija: a la vista y, si sigues en ella, de vuelta. */
+    /** La tecla de la vista fija: a la vista y, si sigues en ella, de vuelta. Tampoco se apunta para «volver». */
     public static void pinned(MinecraftClient client) {
         ClientPlayerEntity player = client.player;
         if (player == null) {
@@ -241,13 +244,7 @@ public final class ClientViews {
             RulerClient.status(client, ClientWords.INSTANCE.tr("gui.komaedit.views.no_pinned"));
             return;
         }
-        jumpWithoutTrail(client, TRAIL.pinned(here, pinned.get()));
-    }
-
-    /** Un salto de ida y vuelta (volver, vista fija): no se apunta para «volver», o se volvería en círculo. */
-    private static void jumpWithoutTrail(MinecraftClient client, ViewTeleport.Target target) {
-        jump(client, target);
-        pendingFrom = null;
+        request(client, TRAIL.pinned(here, pinned.get()));
     }
 
     public static void share(MinecraftClient client, SavedView view) {
@@ -269,11 +266,8 @@ public final class ClientViews {
     }
 
     private static void result(MinecraftClient client, ViewPayloads.ViewResultPayload payload) {
-        if (payload.jump() && payload.ok() && pendingFrom != null) {
-            TRAIL.left(pendingFrom);
-        }
         if (payload.jump()) {
-            pendingFrom = null;
+            TRAIL.answered(payload.ok());
         }
         if (!payload.message().isEmpty() && client.inGameHud != null) {
             client.inGameHud.setOverlayMessage(ClientWords.prefix().append(Text.literal(payload.message())
