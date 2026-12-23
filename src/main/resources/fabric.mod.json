@@ -24,7 +24,10 @@
   },
   "mixins": [
     "komaedit.mixins.json",
-    "komaedit.client.mixins.json"
+    {
+      "config": "komaedit.client.mixins.json",
+      "environment": "client"
+    }
   ],
   "depends": {
     "fabricloader": ">=0.17.2",
