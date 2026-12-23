@@ -305,6 +305,8 @@ En negrita, la de serie.
 | Modo | Qué tono va en cada sitio | Antes |
 | --- | --- | --- |
 | **Pendiente** (de serie) | lo llano, el primer tono; lo empinado, el último | Pintar terreno |
+| **Orientación** | hacia dónde mira cada cara: hacia la dirección elegida (arriba, de serie), el primer tono; al revés, el último. Ve techos y voladizos | nuevo |
+| **Curvatura** | los rincones, el primer tono; lo llano, el del medio; las aristas, el último | nuevo |
 | **Altura** | de abajo arriba | Pintar terreno |
 | **Ruido** | manchas con la semilla | Pintar terreno |
 | **Huella** | del centro del toque (o de la selección) al borde | Pintar terreno |
@@ -315,6 +317,8 @@ En negrita, la de serie.
 - **Sobre la selección** pinta toda la selección de una vez con la fuerza del pincel, sin el radio ni el espaciado: un solo toque que la cubre (con Huella, la huella estirada hasta su esquina más lejana) y nada fuera de ella. Como cualquier orden, tiene la vista previa universal (`-v`) y se deshace con un `//undo`. Lee como mucho 4 millones de bloques (una selección de unos 180 × 180 × 40); para más, el pincel o por trozos.
 
 ![Pintar con el pincel: el modo primero, la paleta y la huella](renders/studio/1080p_gui3_pintar_es.png)
+
+![Orientación en Más ajustes: hacia dónde mira el primer tono, los ángulos y el tamaño de la forma](renders/studio/1080p_gui2_pintar_orientacion_es.png)
 
 ![La superficie natural de la selección, lo que era «Pintar superficie»](renders/studio/1080p_gui3_pintar_natural_es.png)
 
@@ -2581,7 +2585,7 @@ Los argumentos van por posición y las banderas en cualquier sitio. Un argumento
 
 - **Paleta**: cualquier paleta de [Paletas con nombre](#paletas-con-nombre) (`##Grayscale`, `-##Magma(1:8)`, `stone,andesite,cobblestone`…) o una [guardada](#paletas-guardadas) (`#nombre`), con al menos dos bloques; cada entrada es un bloque o un patrón de WorldEdit sin comas ni `#` (`oak_stairs[facing=east]`, `50%stone`); un `#nombre` siempre es una paleta guardada, así que `#clipboard` y los demás patrones de WorldEdit con `#` no van en la paleta. Cada modo da a cada bloque un valor de 0 a 1 y se coloca el bloque de esa posición de la paleta: 0 es el principio y 1 el final.
 - **Convención**: lo ocluido, cóncavo, poco iluminado o de cara a la luz va hacia el **principio** de la paleta. `##Grayscale` empieza en negro, así que las grietas salen oscuras con `ambient`; para que las caras iluminadas salgan claras con `pointlight` o `sunlight` usa `-##Grayscale`.
-- **Superficie**: `ambient`, `curvature`, `pointlight`, `sunlight`, `blocklight` y `flow` solo cambian los bloques con alguna cara al aire (el interior no se ve). `axisgradient`, `noise` y `cells` cambian todos los bloques de la máscara. Si la selección no tiene superficie (por ejemplo, solo el interior de un muro) avisa de que hay que ampliarla para que incluya aire; la lectura ya coge un margen alrededor.
+- **Superficie**: `ambient`, `curvature`, `normal`, `pointlight`, `sunlight`, `blocklight` y `flow` solo cambian los bloques con alguna cara al aire (el interior no se ve). `axisgradient`, `noise` y `cells` cambian todos los bloques de la máscara. Si la selección no tiene superficie (por ejemplo, solo el interior de un muro) avisa de que hay que ampliarla para que incluya aire; la lectura ya coge un margen alrededor.
 - **Máscara**: qué bloques se texturizan. Ver [Máscaras de las operaciones de región](#máscaras-de-las-operaciones-de-región).
 - **`-w`**: respeta las piezas con forma (escaleras, losas, muros, vallas, puertas de valla, botones, placas y trampillas). Cada una se cambia por la pieza del mismo tipo del material elegido, con su orientación y propiedades; si ese material no tiene la pieza, se usa el material más cercano de la paleta que sí la tenga, y si ninguno la tiene el bloque se queda como está. Sin `-w` la máscara manda: una escalera que pase la máscara se cambia por el bloque entero.
 - **`-d <0–1>`** (propio de KomaEdit): tramado entre dos bloques vecinos de la paleta. Con 0 (por defecto) cada bloque toma el más cercano; con más tramado los cambios se reparten con un umbral fijo por posición y no salen franjas. `blend` usa 0,5 por defecto.
@@ -2597,9 +2601,10 @@ Los argumentos van por posición y las banderas en cualquier sitio. Un argumento
 | `blend` | `<paleta> [radio=0,5] [-v] [-w]` | Mezcla los bloques de la paleta que ya hay: cada uno toma la media ponderada de sus vecinos (gaussiana de desviación `radio`). `-v` mezcla también el interior; sin `-w` las piezas con forma no se tocan. |
 | `blocklight` | `<máscara> <paleta> [-v] [-s] [-l] [-w]` | Luz de bloque que llega a las caras al aire (0–15). `-v`: solo la de encima. `-s`: cuenta también la luz del cielo. `-l`: no cambia los bloques que emiten luz. |
 | `cells` | `<máscara> <paleta> <cantidad> [brillo=0] [contraste=0] [-s semilla] [-r repulsión=5] [-w]` | Celdas de Voronoi con un valor al azar cada una. Cada centro se elige entre `repulsión` candidatos, el más alejado de los demás: más repulsión, celdas más regulares. |
-| `curvature` | `<máscara> <paleta> [radio=3] [brillo=0] [contraste=0] [-w]` | Proporción de material en la caja de `radio`: una pared lisa queda en el centro de la paleta, las aristas hacia el final y los rincones hacia el principio. |
+| `curvature` | `<máscara> <paleta> [radio=3] [brillo=0] [contraste=0] [-media] [-w]` | Proporción de material en la caja de `radio`: una pared lisa queda en el centro de la paleta, las aristas hacia el final y los rincones hacia el principio. Con `-media`, la [curvatura media](#normal-y-curvatura-media) de la superficie. |
 | `flow` | `<máscara> <paleta> [exposición=0,6] [iteraciones=32] [velocidad=0,5] [escalar=1] [ruido=Perlin(Freq:0.03)] [-m [peso=0,5]] [-g [dirección=down]] [-f] [-w]` | Líneas que nacen en caras al azar y avanzan pegadas a la superficie en la dirección que marca el ruido. Cada bloque recorrido toma el avance de la línea (0 al nacer, 1 al final) por el escalar. La exposición es la densidad de líneas. `-m`: inercia de la dirección. `-g`: tira de los puntos hacia una dirección. `-f`: lo que ninguna línea pisa toma el primer bloque; sin `-f` se queda como está. |
 | `noise` | `<máscara> <paleta> [ruido=Perlin(Freq:0.05)] [-z escala=1] [-s semilla] [-w]` | Un [ruido configurable](#ruido-configurable) en cada bloque. `-z` agranda el dibujo. |
+| `normal` | `<máscara> <paleta> [dirección=up] [radio=3] [intervalo=0,180] [-w]` | Hacia dónde mira cada cara (alias `orientacion`): la que mira hacia la dirección lleva el principio de la paleta y la que mira al revés, el final. Ver [Normal y curvatura media](#normal-y-curvatura-media). |
 | `pointlight` | `<máscara> <paleta> [alcance=0] [radio=1] [intervalo=0,90] [-l x,y,z] [-o oclusión=0] [-r radio=1] [-f] [-w]` | Ángulo entre la normal de cada cara (aproximada en `radio`) y la dirección a la luz: 0° es el principio del intervalo; por debajo o por encima, el primer o el último bloque. La luz está en los ojos del jugador o en `-l`. El alcance atenúa con la distancia (0 = la distancia al centro de la selección); `-f` la quita. `-o` proyecta sombras (0–1) y `-r` las suaviza. |
 | `shift` | `<paleta> [desplazamiento=1]` | Mueve cada bloque de la paleta tantas posiciones como se pida (negativo hacia atrás), sin pasar de los extremos. Conserva escaleras, losas y demás piezas si el material nuevo las tiene. |
 | `sunlight` | `<máscara> <paleta> [radio=1] [intervalo=0,180] [-l dirección=down] [-o oclusión=0] [-r radio=1] [-w]` | Como `pointlight` con una luz lejana que alumbra en la dirección `-l` (`down`, `east`, `-1;-1;0.3`…). Las sombras recorren la foto hasta salir de ella. |
@@ -2620,9 +2625,27 @@ Ejemplos:
 /komaedit texture shift ##GrayRough 2
 ```
 
+#### Normal y curvatura media
+
+Dos degradados que salen de la **forma** de la superficie (propios de KomaEdit). Los dos ven el terreno como una superficie suave y no como escalones: cada bloque se mide con los de alrededor, y el radio dice cuántos cuentan.
+
+- **`normal`**: el ángulo entre lo que mira cada cara y la dirección. `up`, `down`, `north`, `south`, `east`, `west` (o `arriba`, `norte`…) o un vector `x;y;z`. Con `0,180` (de serie) lo que mira de frente lleva el primer bloque, lo que está de lado (90°) el del medio y lo que mira al revés el último. En un terreno sin voladizos `0,90` aprovecha la paleta entera. Un muro o un suelo de un bloque de grueso cuenta por su cara que más mira hacia la dirección.
+- **`curvature … -media`**: lo que sobresale (cimas, lomas, aristas) va hacia el final de la paleta, lo que se hunde (valles, rincones) hacia el principio y lo **llano se queda en el centro con cualquier inclinación**. Una loma redonda del doble del radio ya llega al último bloque, y un hoyo igual, al primero; en terrenos suaves, sube el radio o el contraste.
+- **Diferencia con `curvature` a secas** (la de ezEdits, que sigue igual): cuenta bloques en un cubo, y en una cuesta tendida el resultado salta en cada escalón. En una cuesta lisa de uno por cada cuatro va de 0,38 a 0,62 de la paleta; con `-media`, de 0,49 a 0,51. En paredes y suelos rectos dan lo mismo.
+- **Radio**: de 1 a 16. Con 1 o 2 sigue el detalle y se nota algún escalón; con 3 (de serie) sale limpio; con 6 o más solo quedan las formas grandes.
+
+```text
+/komaedit texture normal #existing grass_block,coarse_dirt,stone up 3 0,90
+/komaedit texture normal #existing ##Grayscale north
+/komaedit texture curvature #existing -##Grayscale 4 0 0.5 -media
+/komaedit texture advanced #existing ##GrayRough WeightedAverage(T1:Normal(Direction:up,Interval:0;90),T2:Curvature(Radius:4,Mean:true))
+```
+
+![El mismo terreno visto desde arriba: la curvatura de siempre, la media con radio 3 y 6, y la normal hacia arriba y hacia el oeste](renders/texturas/terreno.png)
+
 **Texturas combinadas (`advanced`)**. Una textura se escribe `Tipo(Parámetro:valor,…)` como en ezEdits, sin distinguir mayúsculas; los parámetros que faltan toman su valor por defecto. `/komaedit texture ambient #existing ##Grayscale 2 0.2 0.3` es lo mismo que `/komaedit texture advanced #existing ##Grayscale Ambient(Radius:2,Brightness:0.2,Contrast:0.3)`.
 
-- **Modos**: `Ambient(Radius, Brightness, Contrast)`, `AxisGradient(Axis, Relative)`, `Blocklight(Vertical, Skylight, KeepLights)`, `Cells(Amount, Brightness, Contrast, Seed, Repulsion)`, `Curvature(Radius, Brightness, Contrast)`, `Flow(Exposure, Iterations, Velocity, PaletteScalar, Noise, Momentum, Gravity, Fill, Seed)`, `Noise(Noise, Scale, Seed)`, `Pointlight(FalloffRange, Radius, Interval, Light, Occlusion, OcclusionRadius, NoFalloff)` y `Sunlight` o `Sun(Radius, Interval, Light, Occlusion, OcclusionRadius)`. Las abreviaturas de una letra también valen (`R`, `B`, `C`, `O`…). Las direcciones y posiciones se escriben `x;y;z` y el intervalo `0;90`.
+- **Modos**: `Ambient(Radius, Brightness, Contrast)`, `AxisGradient(Axis, Relative)`, `Blocklight(Vertical, Skylight, KeepLights)`, `Cells(Amount, Brightness, Contrast, Seed, Repulsion)`, `Curvature(Radius, Brightness, Contrast, Mean)`, `Flow(Exposure, Iterations, Velocity, PaletteScalar, Noise, Momentum, Gravity, Fill, Seed)`, `Noise(Noise, Scale, Seed)`, `Normal(Direction, Radius, Interval)`, `Pointlight(FalloffRange, Radius, Interval, Light, Occlusion, OcclusionRadius, NoFalloff)` y `Sunlight` o `Sun(Radius, Interval, Light, Occlusion, OcclusionRadius)`. Las abreviaturas de una letra también valen (`R`, `B`, `C`, `O`…). Las direcciones y posiciones se escriben `x;y;z` y el intervalo `0;90`.
 - **Combinar dos** (`T1`/`Texture1` y `T2`/`Texture2`, obligatorias): `Add`, `Subtract`, `Multiply`, `Divide`, `WeightedAverage` (con `Weight`, 0,5 por defecto), `Darken` (mínimo), `Lighten` (máximo), `Difference` y `Screen`. Donde a una de las dos le falta valor (por ejemplo el interior en `ambient`), el bloque no cambia; dentro de una combinación `Flow` rellena sus huecos con 0.
 - **Retocar una** (`T`/`Texture`, obligatoria): `Adjust(T, Brightness, Contrast)`, `Invert(T)` y `Blend(T, Radius)`, que suaviza el campo.
 - **Ruidos con nombre**: donde va un ruido vale el nombre de uno de serie (`ridged`, `marble`…) o de uno guardado (`#nombre`), ver [Ruidos guardados](#ruidos-guardados). Como en ezEdits, `@@nombre(…)` (o `@nombre(…)`) toma ese ruido y le cambia los parámetros que se escriban: `@@ridged(Freq:0.12)`, `@@smoothcells(freq:0.5)`.
@@ -2638,8 +2661,8 @@ Límites: 1 024 caracteres, 8 niveles de anidado y 32 texturas por expresión.
 
 ### Rendimiento y limitaciones
 
-- Medido en un terreno de 192×192×48 (800 000 bloques, 68 000 caras al aire): preparar la foto 0,16 s; `ambient` radio 3 0,35 s y radio 6 0,9 s; `curvature` 0,04 s; `noise` 0,05 s; `cells` con 200 celdas 0,17 s; `flow` 0,1 s; `pointlight` y `sunlight` con sombras 0,13–0,16 s. La lectura del mundo, repartida entre ticks, suele tardar más que el cálculo.
-- La selección más su margen admite hasta 8 millones de bloques (las tablas auxiliares ocupan unos 8 bytes por bloque). El margen depende del modo: `2·radio+2` en `ambient`, `radio+1` en `curvature`, unos pocos bloques en los demás, hasta 32.
+- Medido en un terreno de 192×192×48 (800 000 bloques, 68 000 caras al aire): preparar la foto 0,16 s; `ambient` radio 3 0,35 s y radio 6 0,9 s; `curvature` 0,04 s y con `-media` 0,11 s (0,34 s con radio 16); `normal` 0,11 s; `noise` 0,05 s; `cells` con 200 celdas 0,17 s; `flow` 0,1 s; `pointlight` y `sunlight` con sombras 0,13–0,16 s. La lectura del mundo, repartida entre ticks, suele tardar más que el cálculo.
+- La selección más su margen admite hasta 8 millones de bloques (las tablas auxiliares ocupan unos 8 bytes por bloque). El margen depende del modo: `2·radio+2` en `ambient`, `radio+1` en `curvature`, unos `1,25·radio+4` en `normal` y en `curvature -media`, unos pocos bloques en los demás, hasta 32.
 - `blocklight` lee los niveles de luz del mundo, lo que hace la lectura algo más lenta. Las sombras de `pointlight` y `sunlight` solo ven lo que hay en la foto: lo que quede fuera de la selección y su margen no hace sombra.
 - `shift` y `blend` reconocen los bloques por su identificador (sin propiedades); con un material repetido en la paleta, `shift` parte de su última aparición al subir y de la primera al bajar, y `blend` de la central.
 - Los patrones aleatorios de la paleta se resuelven bloque a bloque; para reconocer el material de una entrada (`shift`, `blend`, `-w`) se usa lo que el patrón da en el origen.
@@ -3694,7 +3717,7 @@ Un trozo de terreno que te gusta se guarda como **sello propio** sin salir del j
 Recolorea la **superficie** con un degradado de la paleta **sin cambiar ninguna altura**, arrastrando como un pincel de dibujo: lo que hasta ahora solo se podía hacer sobre una selección (texturizado, `shade`, `terreno pintar`) ahora se pinta a mano. Pensado para empezar sin saber nada: `/komaedit pincel pintar` y mantener el clic derecho sobre una ladera pinta hierba en lo llano y piedra en lo empinado.
 
 ```text
-/komaedit pincel paint [paleta] [radio] [pendiente|altura|ruido|huella] [fuerza] [-h huella] [-s semilla] [-k] [-e espaciado] [-u dureza] [-j variación] [-d capas] [-t] [-c] [-x] [-b bloques] [-m máscara] [-y desde..hasta] [-a grados..grados] [-n ruido] [-z tamaño] [-p]
+/komaedit pincel paint [paleta] [radio] [pendiente|orientacion|curvatura|altura|ruido|huella] [fuerza] [-h huella] [-s semilla] [-k] [-e espaciado] [-u dureza] [-j variación] [-d capas] [-t] [-c] [-x] [-b bloques] [-m máscara] [-y desde..hasta] [-a grados..grados] [-n ruido] [-z tamaño] [-l dirección] [-r radio] [-p]
 ```
 
 - Alias: `pintar` (y `pt`). Los posicionales van en cualquier orden: el primer número es el radio (8 de serie, hasta 32), el segundo la fuerza en % (60), una palabra de degradado el modo (`pendiente` de serie) y lo demás, la paleta.
@@ -3717,6 +3740,9 @@ Recolorea la **superficie** con un degradado de la paleta **sin cambiar ninguna 
 - **Huella (`-h`):** la forma del pincel vista desde arriba, como máscara de intensidad: `circulo` (de serie), `cuadrado` o cualquier sello del [pincel de relieve](#pincel-de-relieve-sellos), de serie o propio, donde lo que se aparta del gris neutro pinta más (también lo hundido de una dolina). La **dureza** (`-u`, 30 % de serie) decide el borde: 0 lo difumina desde el centro y 100 lo corta.
 - **Degradado (cómo se reparte la paleta dentro de la pincelada):**
   - `pendiente` (de serie): lo llano, el primer tono; lo empinado, el último. De serie de 30° (hasta ahí aguanta la hierba; una cuesta de un bloque por bloque son 45°) a 65°; `-a 20..55` lo cambia. La pendiente se mide en la columna con la altura del suelo a dos bloques.
+  - `orientacion` (o `normal`): hacia dónde mira cada cara, como [`texture normal`](#normal-y-curvatura-media). Lo que mira hacia `-l` (`up` de serie; `down`, `north`… o `x;y;z`) lleva el primer tono y lo que mira al revés, el último. A diferencia de la pendiente, distingue el suelo de un techo y ve lo de debajo de un voladizo. `-a 0..90` cambia los ángulos del primer tono y del último (de serie, 0..180).
+  - `curvatura`: los rincones y valles, el primer tono; lo llano, el del medio; las aristas y cimas, el último. Es la curvatura media de [`texture curvature -media`](#normal-y-curvatura-media).
+  - En estos dos, `-r` (de 1 a 8, 3 de serie) es cuántos bloques alrededor cuentan. Con varias capas (`-d`) lo de dentro lleva el tono de la superficie que tiene al lado.
   - `altura`: lo bajo, el primer tono; lo alto, el último. Sin `-y`, al empezar cada trazo se mide el terreno de alrededor (el mapa de alturas en 64 bloques a la redonda, sin hojas) y la franja va del 5 % al 95 % de esas alturas, con 8 bloques como mínimo: pintar una colina reparte la paleta entre su pie y su cima aunque se empiece por el llano. `-y 60..120` la fija.
   - `ruido`: manchas con la semilla del pincel, de `-z` bloques (12 de serie); `-n` usa otro ruido (el [ruido configurable](#ruido-configurable) o uno guardado) tal cual.
   - `huella`: el centro del toque, el primer tono; el borde, el último. Al arrastrar sale un camino con el borde de otro color.
@@ -3731,15 +3757,17 @@ Recolorea la **superficie** con un degradado de la paleta **sin cambiar ninguna 
 ```text
 /komaedit pincel pintar
 /komaedit pincel pintar cumbres 14 altura -h montana
-/komaedit pincel pintar musgo ruido 80 -z 8
+/komaedit pincel pintar musgo 8 ruido 80 -z 8
+/komaedit pincel pintar musgo 10 orientacion -a 0..90
+/komaedit pincel pintar ##Grayscale 12 curvatura -r 4
 /komaedit pincel pintar ##Grayscale 6 huella -u 70
 /komaedit pincel pintar desierto 12 -h dunas -s 4242 -k
 /komaedit pincel pintar bosque -b grass_block,dirt,coarse_dirt -d 2
 ```
 
-- **En el Studio:** tarjeta **Pintar** del grupo Terreno, junto a Estampar relieve (ver [Pintar en el Studio](#pintar-en-el-studio)), con el interruptor en **Pincel**; con **Selección** pinta la selección entera con los mismos ajustes (`/komaedit pintar`). A la vista: la paleta con la **muestra de su degradado** (sus bloques en celdas, con la misma trama que pone el pincel; «Propia» deja escribir cualquier paleta), la **huella** con su miniatura (el círculo, el cuadrado y los sellos como mancha de luz), el degradado, el radio, la fuerza, la semilla con **Azar** (`R`). En **Más ajustes**: **Bloquear semilla**, espaciado, dureza, variación, las pendientes o alturas de cada extremo (según el modo; las dos alturas puestas o las dos en auto: con una sola, la tarjeta avisa de que no cuenta), el tamaño de las manchas, capas, solo la superficie, escaleras y losas, cualquier bloque, solo estos bloques, máscara y vista previa en cada clic. Presets: **Ladera** (lo de serie), **Cumbres**, **Manchas** y **Desierto**. **Al pincel** deja el pincel en la mano y [lo sigue](#el-pincel-sigue-al-studio); con el Studio abierto, se pinta ahí mismo manteniendo el clic en el mundo (ver [El ratón en el mundo](#el-ratón-en-el-mundo)).
+- **En el Studio:** tarjeta **Pintar** del grupo Terreno, junto a Estampar relieve (ver [Pintar en el Studio](#pintar-en-el-studio)), con el interruptor en **Pincel**; con **Selección** pinta la selección entera con los mismos ajustes (`/komaedit pintar`). A la vista: la paleta con la **muestra de su degradado** (sus bloques en celdas, con la misma trama que pone el pincel; «Propia» deja escribir cualquier paleta), la **huella** con su miniatura (el círculo, el cuadrado y los sellos como mancha de luz), el degradado, el radio, la fuerza, la semilla con **Azar** (`R`). En **Más ajustes**: **Bloquear semilla**, espaciado, dureza, variación, las pendientes, los ángulos o las alturas de cada extremo (según el modo; las dos alturas puestas o las dos en auto: con una sola, la tarjeta avisa de que no cuenta), el tamaño de las manchas, hacia dónde mira el primer tono (Orientación) y el tamaño de la forma (Orientación y Curvatura), capas, solo la superficie, escaleras y losas, cualquier bloque, solo estos bloques, máscara y vista previa en cada clic. Presets: **Ladera** (lo de serie), **Cumbres**, **Manchas** y **Desierto**. **Al pincel** deja el pincel en la mano y [lo sigue](#el-pincel-sigue-al-studio); con el Studio abierto, se pinta ahí mismo manteniendo el clic en el mundo (ver [El ratón en el mundo](#el-ratón-en-el-mundo)).
 - **Un trazo, un //undo:** todo lo que se pinta mientras se mantiene el clic es una sola edición del historial de WorldEdit (se cierra al soltar el botón). Lo que cambies a mano mientras tanto no se pisa: cada bloque se escribe solo si sigue como estaba en la foto.
-- **Rendimiento:** la paleta (con sus losas y escaleras y lo que pone sobre cada estado), la huella medida, las máscaras sencillas y los ruidos se preparan una vez al configurar el pincel (o al cambiarlo desde el Studio): ningún clic lee del disco. Minecraft repite el clic derecho cada 4 ticks; entre medias el servidor mira cada tick hacia dónde apuntas y lo confirma con la siguiente repetición, así el trazo es suave y acaba donde sueltas. Pulsar otra vez da un toque suelto, sin línea desde el anterior (si aún se estaba pintando, van en el mismo `//undo`). Al llegar al límite de bloques o a `//limit`, el trazo se para hasta que sueltas y vuelves a pulsar. Los toques se calculan en tandas (hasta 24, o lo que quepa en 1,5 millones de bloques leídos): foto repartida entre ticks (4 ms por tick), cálculo en un worker propio que no cancela ni espera a otros pinceles y escritura con 4 ms por tick; cada tanda empieza cuando la anterior está escrita, para que los toques nuevos vean lo pintado. En el worker, un toque cuesta unos 0,4 ms con radio 8 y unos 2 ms con radio 16 (`PaintStrokeBenchmarkTest`).
+- **Rendimiento:** la paleta (con sus losas y escaleras y lo que pone sobre cada estado), la huella medida, las máscaras sencillas y los ruidos se preparan una vez al configurar el pincel (o al cambiarlo desde el Studio): ningún clic lee del disco. Minecraft repite el clic derecho cada 4 ticks; entre medias el servidor mira cada tick hacia dónde apuntas y lo confirma con la siguiente repetición, así el trazo es suave y acaba donde sueltas. Pulsar otra vez da un toque suelto, sin línea desde el anterior (si aún se estaba pintando, van en el mismo `//undo`). Al llegar al límite de bloques o a `//limit`, el trazo se para hasta que sueltas y vuelves a pulsar. Los toques se calculan en tandas (hasta 24, o lo que quepa en 1,5 millones de bloques leídos): foto repartida entre ticks (4 ms por tick), cálculo en un worker propio que no cancela ni espera a otros pinceles y escritura con 4 ms por tick; cada tanda empieza cuando la anterior está escrita, para que los toques nuevos vean lo pintado. En el worker, un toque cuesta unos 0,4 ms con radio 8 y unos 2 ms con radio 16 (`PaintStrokeBenchmarkTest`); por orientación o curvatura, 1 ms y 4 ms.
 - **Limitaciones:** un trazo pinta como mucho el límite de operación del servidor (al llegar, el chat lo dice y lo pintado se queda); el límite de WorldEdit (`//limit`) también lo para. Con la semilla bloqueada y poca fuerza, repasar puede quedarse a medio camino del tono (la trama es la misma en cada pasada): sube la fuerza o libera la semilla. Los clientes sin KomaEdit también arrastran (el clic derecho se repite igual), pero sin la F.
 
 ![Una colina pintada con cada modo](renders/paint/colina_modos.png)
@@ -3899,7 +3927,7 @@ Erosiona la selección de WorldEdit (con su forma: cilindros, polígonos…) sob
 ### Pintar
 
 ```text
-/komaedit pintar [paleta] [pendiente|altura|ruido|huella|natural] [fuerza] [banderas del pincel]
+/komaedit pintar [paleta] [pendiente|orientacion|curvatura|altura|ruido|huella|natural] [fuerza] [banderas del pincel]
 /komaedit pintar <paleta> natural [-m máscara] [-e]
 ```
 
@@ -3909,6 +3937,7 @@ Con **`natural`** repinta la superficie de la selección (la de arriba y las cap
 
 ```text
 /komaedit pintar cumbres altura 80 -s 42
+/komaedit pintar musgo orientacion 100 -l north
 /komaedit pintar pradera natural -m grass_block
 ```
 

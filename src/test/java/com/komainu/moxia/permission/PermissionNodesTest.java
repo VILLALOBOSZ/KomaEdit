@@ -23,6 +23,10 @@ class PermissionNodesTest {
         assertTrue(PermissionNodes.allows("komaedit.build.deform.noise", builder));
         assertTrue(PermissionNodes.allows("komaedit.build.texture.ambient", builder));
         assertTrue(PermissionNodes.allows("komaedit.build.pillar", builder));
+        for (com.komainu.moxia.texture.TextureCommandParser.Mode mode
+                : com.komainu.moxia.texture.TextureCommandParser.Mode.values()) {
+            assertNotNull(PermissionNodes.find("komaedit.build.texture." + mode.id()), mode.id());
+        }
         assertFalse(PermissionNodes.allows("komaedit.select.save", builder));
         // Las paletas y los ruidos guardados siguen colgando de komaedit.use.
         assertTrue(PermissionNodes.allows("komaedit.palette.save", holding("komaedit.use")));

@@ -11,6 +11,10 @@ public enum PaintGradient {
     HEIGHT("altura", "por altura", "height", "alto"),
     /** Lo llano, el primer tono; lo empinado, el último. */
     SLOPE("pendiente", "por pendiente", "slope", "inclinacion", "cuesta"),
+    /** Lo que mira hacia la dirección, el primer tono; lo que mira al revés, el último. */
+    ORIENTATION("orientacion", "por orientación", "orientation", "normal", "cara", "facing"),
+    /** Los rincones, el primer tono; lo llano, el del medio; las aristas, el último. */
+    CURVATURE("curvatura", "por curvatura", "curvature", "media", "mean"),
     /** Manchas de ruido con la semilla del pincel. */
     NOISE("ruido", "por ruido", "noise", "manchas");
 
@@ -22,6 +26,11 @@ public enum PaintGradient {
         this.id = id;
         this.description = description;
         this.aliases = aliases;
+    }
+
+    /** Si el tono sale de la forma de la superficie en 3D ({@link com.komainu.moxia.texture.SurfaceShape}). */
+    public boolean usesShape() {
+        return this == ORIENTATION || this == CURVATURE;
     }
 
     public String id() {
@@ -57,7 +66,7 @@ public enum PaintGradient {
         PaintGradient gradient = find(input);
         if (gradient == null) {
             throw new IllegalArgumentException("Degradado desconocido: " + input
-                    + " (huella, altura, pendiente o ruido)");
+                    + " (huella, altura, pendiente, orientacion, curvatura o ruido)");
         }
         return gradient;
     }

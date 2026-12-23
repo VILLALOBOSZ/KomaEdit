@@ -15,10 +15,10 @@ import java.util.function.Predicate;
  * la selección ({@code /komaedit pintar}), con los mismos ajustes. Reúne lo que eran «Pintar terreno» (el pincel de
  * pintura) y «Pintar superficie» ({@code terreno pintar}), que ahora es el modo Natural.
  *
- * <p>Cómo se reparte la paleta: por la pendiente, la altura, un ruido, la huella (del centro al borde) o Natural (las
- * reglas de una paleta de superficie: hierba en lo llano, piedra en las paredes, nieve arriba, arena en la orilla y
- * tierra debajo). A la vista, lo de empezar; el resto, en «Más ajustes». De serie pinta hierba en lo llano y piedra
- * en lo empinado.</p>
+ * <p>Cómo se reparte la paleta: por la pendiente, hacia dónde mira cada cara, la curvatura, la altura, un ruido, la
+ * huella (del centro al borde) o Natural (las reglas de una paleta de superficie: hierba en lo llano, piedra en las
+ * paredes, nieve arriba, arena en la orilla y tierra debajo). A la vista, lo de empezar; el resto, en «Más ajustes».
+ * De serie pinta hierba en lo llano y piedra en lo empinado.</p>
  */
 public final class PaintCard extends ToolCard {
     public static final String NODE = KomaPermissions.BUILD + ".brush.paint";
@@ -35,7 +35,8 @@ public final class PaintCard extends ToolCard {
                         "terrain", "superficie", "surface", "natural", "hierba", "piedra", "paleta", "axiom"),
                 List.of(
                         use(ToolUse.BRUSH, ToolUse.SELECTION),
-                        new ToolParam.Choice("gradient", List.of("pendiente", "altura", "ruido", "huella", NATURAL),
+                        new ToolParam.Choice("gradient", List.of("pendiente", "orientacion", "curvatura", "altura",
+                                "ruido", "huella", NATURAL),
                                 PaintConfig.DEFAULT_GRADIENT.id(), ToolParam.Choice.Style.BUTTONS, "", null),
                         when(PaintCard::byPalette, new ToolParam.Choice("paint_palette", palettes(),
                                 PaintPalettes.DEFAULT, ToolParam.Choice.Style.GALLERY, "", null)),
@@ -60,6 +61,14 @@ public final class PaintCard extends ToolCard {
                                 .unit(ValueUnit.DEGREES)),
                         when(mode("pendiente"), number("slope_high", 1, 90, 1, 5, PaintConfig.DEFAULT_SLOPE_HIGH)
                                 .unit(ValueUnit.DEGREES)),
+                        when(mode("orientacion"), new ToolParam.Choice("facing", List.of("up", "down", "north", "south",
+                                "east", "west"), PaintConfig.DEFAULT_DIRECTION, ToolParam.Choice.Style.CYCLE, "",
+                                null)),
+                        when(mode("orientacion"), number("angle_low", 0, 179, 5, 15, 0).unit(ValueUnit.DEGREES)),
+                        when(mode("orientacion"), number("angle_high", 1, 180, 5, 15, 180).unit(ValueUnit.DEGREES)),
+                        when(mode("orientacion").or(mode("curvatura")), number("shape_radius", 1,
+                                PaintConfig.MAX_SHAPE_RADIUS, 1, 2, PaintConfig.DEFAULT_SHAPE_RADIUS)
+                                .unit(ValueUnit.BLOCKS)),
                         when(mode("altura"), auto("height_low", -64, 320, 1, 8, 0, 60).unit(ValueUnit.Y)),
                         when(mode("altura"), auto("height_high", -64, 320, 1, 8, 0, 120).unit(ValueUnit.Y)),
                         when(mode("ruido"), number("noise_size", 2, 128, 1, 8, PaintConfig.DEFAULT_NOISE_SIZE)
@@ -174,6 +183,17 @@ public final class PaintCard extends ToolCard {
                 && !(values.isDefault("slope_low") && values.isDefault("slope_high"))) {
             line.flag("-a", range(values.number("slope_low", PaintConfig.DEFAULT_SLOPE_LOW),
                     values.number("slope_high", PaintConfig.DEFAULT_SLOPE_HIGH)));
+        }
+        if (values.param("facing").visible(values)) {
+            if (!values.isDefault("facing")) {
+                line.flag("-l", values.choice("facing"));
+            }
+            if (!(values.isDefault("angle_low") && values.isDefault("angle_high"))) {
+                line.flag("-a", range(values.number("angle_low"), values.number("angle_high")));
+            }
+        }
+        if (values.param("shape_radius").visible(values)) {
+            line.changed(values, "shape_radius", "-r");
         }
         Integer low = values.number("height_low");
         Integer high = values.number("height_high");

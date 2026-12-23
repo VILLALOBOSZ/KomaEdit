@@ -95,6 +95,45 @@ class TextureParsingTest {
     }
 
     @Test
+    void shapeModesReadDirectionRadiusAndInterval() {
+        TextureFields.Normal defaults = assertInstanceOf(TextureFields.Normal.class,
+                TextureCommandParser.parse("normal", "#existing grass_block,dirt,stone", 1L).field());
+        assertArrayEquals(new double[]{0, 1, 0}, defaults.direction());
+        assertEquals(3, defaults.radius());
+        assertEquals(0, defaults.from());
+        assertEquals(180, defaults.to());
+
+        TextureFields.Normal full = assertInstanceOf(TextureFields.Normal.class,
+                TextureCommandParser.parse("orientacion", "#existing -##Grayscale -1;0;0 5 20,90 -w", 1L).field());
+        assertArrayEquals(new double[]{-1, 0, 0}, full.direction(), "una dirección negativa no es una bandera");
+        assertEquals(5, full.radius());
+        assertEquals(20, full.from());
+        assertEquals(90, full.to());
+
+        TextureFields.Normal nested = assertInstanceOf(TextureFields.Normal.class, TextureCommandParser.parse(
+                "advanced", "#existing ##Grayscale Normal(Direction:north,Radius:2,Interval:0;90)", 1L).field());
+        assertArrayEquals(new double[]{0, 0, -1}, nested.direction());
+        assertEquals(2, nested.radius());
+        assertEquals(90, nested.to());
+    }
+
+    @Test
+    void meanCurvatureIsAnOptionOfCurvature() {
+        assertEquals(new TextureFields.Curvature(2, 0.1, 0.2),
+                TextureCommandParser.parse("curvature", "#existing ##Grayscale 2 0.1 0.2", 1L).field());
+        assertEquals(new TextureFields.MeanCurvature(2, 0.1, 0.2),
+                TextureCommandParser.parse("curvature", "#existing ##Grayscale 2 0.1 0.2 -media", 1L).field());
+        assertEquals(new TextureFields.MeanCurvature(3, 0.0, 0.0),
+                TextureCommandParser.parse("curvatura", "-media #existing ##Grayscale", 1L).field());
+        assertEquals(new TextureFields.MeanCurvature(4, 0.0, 0.5),
+                TextureSpec.parse("Curvature(Radius:4,Contrast:0.5,Mean:true)", 1L));
+        assertEquals(new TextureFields.Curvature(4, 0.0, 0.5),
+                TextureSpec.parse("Curvature(Radius:4,Contrast:0.5)", 1L));
+        assertThrows(IllegalArgumentException.class,
+                () -> TextureCommandParser.parse("ambient", "#existing ##Grayscale -media", 1L));
+    }
+
+    @Test
     void parserReportsMistakes() {
         assertThrows(IllegalArgumentException.class, () -> TextureCommandParser.parse("glow", "* stone", 1L));
         assertThrows(IllegalArgumentException.class, () -> TextureCommandParser.parse("ambient", "#existing", 1L));

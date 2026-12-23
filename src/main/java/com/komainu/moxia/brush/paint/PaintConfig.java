@@ -3,6 +3,8 @@ package com.komainu.moxia.brush.paint;
 import com.komainu.moxia.brush.ez.BrushNoise;
 import com.komainu.moxia.brush.ez.BrushOptions;
 import com.komainu.moxia.noise.NoiseSpec;
+import com.komainu.moxia.texture.SurfaceShape;
+import com.komainu.moxia.texture.Vectors;
 
 import java.util.Locale;
 
@@ -10,8 +12,9 @@ import java.util.Set;
 
 /**
  * Ajustes del pincel de pintura ({@code /komaedit pincel paint}, alias {@code pintar}), leídos sin Minecraft:
- * {@code [paleta] [radio] [huella|altura|pendiente|ruido] [fuerza] [-h huella] [-s semilla] [-k] …}. Todo tiene un
- * valor de serie bueno, así que {@code /komaedit pincel pintar} ya pinta hierba en lo llano y piedra en lo empinado.
+ * {@code [paleta] [radio] [huella|altura|pendiente|orientacion|curvatura|ruido] [fuerza] [-h huella] [-s semilla]
+ * [-k] …}. Todo tiene un valor de serie bueno, así que {@code /komaedit pincel pintar} ya pinta hierba en lo llano y
+ * piedra en lo empinado.
  *
  * <p>Los posicionales van en cualquier orden: el primer número es el radio y el segundo la fuerza (en %), una
  * palabra de degradado es el modo y lo demás, la paleta.</p>
@@ -31,15 +34,17 @@ import java.util.Set;
  * @param mask       máscara de WorldEdit ({@code -m}), o {@code null}
  * @param everything cualquier bloque ({@code -x}); sin ella ni máscaras, solo el terreno natural y la paleta
  * @param heightLow  Y del primer tono por altura ({@code NaN}: se mide al empezar el trazo)
- * @param slopeLow   grados de pendiente del primer tono
+ * @param slopeLow   grados del primer tono: de pendiente o, por orientación, respecto a la dirección
  * @param noise      ruido de {@code -n}, o {@code null} para el de serie
  * @param noiseSize  tamaño de las manchas del ruido de serie, en bloques
+ * @param direction  hacia dónde mira el primer tono por orientación ({@link Vectors#direction})
+ * @param shapeRadius cuántos bloques alrededor cuentan para la orientación y la curvatura
  */
 public record PaintConfig(String palette, int radius, PaintGradient gradient, double strength, String footprint,
                           Long seed, boolean seedLocked, double spacing, double hardness, double jitter, int layers,
                           boolean surfaceOnly, boolean shaped, String blocks, String mask, boolean everything,
                           double heightLow, double heightHigh, double slopeLow, double slopeHigh, String noise,
-                          int noiseSize, boolean preview) {
+                          int noiseSize, boolean preview, String direction, int shapeRadius) {
     public static final int DEFAULT_RADIUS = 8;
     public static final int MAX_RADIUS = 32;
     public static final int DEFAULT_STRENGTH = 60;
@@ -51,10 +56,15 @@ public record PaintConfig(String palette, int radius, PaintGradient gradient, do
     public static final int DEFAULT_SLOPE_LOW = 30;
     public static final int DEFAULT_SLOPE_HIGH = 65;
     public static final int DEFAULT_NOISE_SIZE = 12;
+    public static final String DEFAULT_DIRECTION = "up";
+    public static final int DEFAULT_SHAPE_RADIUS = 3;
+    /** Con más, cada toque tendría que leer demasiado mundo alrededor. */
+    public static final int MAX_SHAPE_RADIUS = 8;
     /** Banderas sin valor: bloquear semilla, todo el volumen, solo cubos, cualquier bloque y vista previa. */
     public static final Set<Character> SWITCHES = Set.of('k', 't', 'c', 'x', 'p');
     /** Banderas con valor. */
-    public static final Set<Character> VALUED = Set.of('h', 's', 'e', 'u', 'j', 'd', 'b', 'm', 'y', 'a', 'n', 'z');
+    public static final Set<Character> VALUED = Set.of('h', 's', 'e', 'u', 'j', 'd', 'b', 'm', 'y', 'a', 'n', 'z',
+            'l', 'r');
 
     /** Las palabras del modo Natural: la superficie por reglas de una paleta de superficie, no un degradado. */
     public static final Set<String> NATURAL_WORDS = Set.of("natural", "superficie", "surface");
@@ -149,13 +159,23 @@ public record PaintConfig(String palette, int radius, PaintGradient gradient, do
         int layers = (int) options.flagDecimal('d', 1, 1, 8, "Las capas (-d)");
         double[] heights = options.has('y') ? range(options.flag('y'), -2_048, 4_096, "Las alturas (-y)")
                 : new double[]{Double.NaN, Double.NaN};
-        double[] slopes = options.has('a') ? range(options.flag('a'), 0, 90, "Las pendientes (-a, grados)")
-                : new double[]{DEFAULT_SLOPE_LOW, DEFAULT_SLOPE_HIGH};
+        boolean facing = gradient == PaintGradient.ORIENTATION;
+        double[] slopes;
+        if (options.has('a')) {
+            slopes = range(options.flag('a'), 0, facing ? 180 : 90, facing ? "Los ángulos (-a, grados)"
+                    : "Las pendientes (-a, grados)");
+        } else {
+            slopes = facing ? new double[]{0, 180} : new double[]{DEFAULT_SLOPE_LOW, DEFAULT_SLOPE_HIGH};
+        }
+        String direction = options.has('l') ? options.flag('l').strip() : DEFAULT_DIRECTION;
+        Vectors.direction(direction);
+        int shapeRadius = (int) options.flagDecimal('r', DEFAULT_SHAPE_RADIUS, 1, MAX_SHAPE_RADIUS,
+                "El radio de la forma (-r)");
         int noiseSize = (int) options.flagDecimal('z', DEFAULT_NOISE_SIZE, 2, 256, "El tamaño del ruido (-z)");
         return new PaintConfig(palette == null ? PaintPalettes.DEFAULT : palette, radius, gradient, strength / 100.0,
                 footprint, seed, options.has('k'), spacing, hardness, jitter, layers, !options.has('t'),
                 !options.has('c'), text(options, 'b'), text(options, 'm'), options.has('x'), heights[0], heights[1],
-                slopes[0], slopes[1], text(options, 'n'), noiseSize, options.has('p'));
+                slopes[0], slopes[1], text(options, 'n'), noiseSize, options.has('p'), direction, shapeRadius);
     }
 
     private static String text(BrushOptions options, char flag) {
@@ -209,6 +229,11 @@ public record PaintConfig(String palette, int radius, PaintGradient gradient, do
     public static NoiseSpec jitterNoise(int radius) {
         double size = Math.clamp(radius * 0.6, 3.0, 10.0);
         return NoiseSpec.parse(String.format(Locale.ROOT, "Pe(fT:F,fO:3,F:%.5f)", 1.0 / size));
+    }
+
+    /** Bloques de más que hay que leer alrededor de lo que se pinta para medir la forma (0 si no hace falta). */
+    public int shapeMargin() {
+        return gradient.usesShape() ? SurfaceShape.margin(shapeRadius) : 0;
     }
 
     /** Si la altura del degradado se mide al empezar cada trazo. */

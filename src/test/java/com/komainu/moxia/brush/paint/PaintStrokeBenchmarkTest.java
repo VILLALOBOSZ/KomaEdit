@@ -109,6 +109,7 @@ class PaintStrokeBenchmarkTest {
         return new PaintPainter.Settings(PaintPainterTest.PALETTE.size(), gradient, PaintFootprint.circle(),
                 PaintConfig.DEFAULT_STRENGTH / 100.0, PaintConfig.DEFAULT_HARDNESS / 100.0,
                 PaintConfig.DEFAULT_JITTER / 100.0, 1, true, true, Math.clamp(radius + 4, 8, 28), Double.NaN,
-                Double.NaN, PaintConfig.DEFAULT_SLOPE_LOW, PaintConfig.DEFAULT_SLOPE_HIGH, noise, jitter, false);
+                Double.NaN, PaintConfig.DEFAULT_SLOPE_LOW, PaintConfig.DEFAULT_SLOPE_HIGH, noise, jitter, false,
+                new double[]{0, 1, 0}, PaintConfig.DEFAULT_SHAPE_RADIUS);
     }
 }
