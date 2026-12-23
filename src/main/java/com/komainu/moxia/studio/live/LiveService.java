@@ -2,6 +2,7 @@ package com.komainu.moxia.studio.live;
 
 import com.komainu.moxia.KomaEditMod;
 import com.komainu.moxia.permission.KomaPermissions;
+import com.komainu.moxia.preview.EditRequest;
 import com.komainu.moxia.preview.PlanPreviews;
 import com.komainu.moxia.progress.ProgressBars;
 import com.komainu.moxia.progress.ProgressLine;
@@ -122,7 +123,7 @@ public final class LiveService {
         if (request.figure()) {
             try {
                 KomaPermissions.requireBuild(player, request.recipe().shape().id());
-                RecipeBuildService.submit(player, request.recipe(), !request.first());
+                RecipeBuildService.submit(player, request.recipe(), !request.first(), EditRequest.PREVIEW);
                 return null;
             } catch (Exception exception) {
                 return readable(exception);

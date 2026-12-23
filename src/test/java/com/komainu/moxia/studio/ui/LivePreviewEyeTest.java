@@ -1,5 +1,10 @@
 package com.komainu.moxia.studio.ui;
 
+import com.komainu.moxia.gizmo.GhostScope;
+import com.komainu.moxia.gizmo.GizmoSettings;
+import com.komainu.moxia.preview.EditRequest;
+import com.komainu.moxia.preview.PreviewPolicy;
+import com.komainu.moxia.recipe.RecipeActionPayload;
 import com.komainu.moxia.studio.StudioPreferences;
 import com.komainu.moxia.studio.tools.ToolCatalog;
 import com.komainu.moxia.studio.tools.ToolContext;
@@ -72,6 +77,39 @@ class LivePreviewEyeTest {
         studio.host.context = new ToolContext(true, ToolCatalog.permissionNodes(), true, 720L, 0, false);
         studio.view.selectStage(StudioStage.TOOLS, studio.host);
         studio.view.tools().select(ToolCatalog.byId("tree"), studio.host);
+        studio.render();
+        return studio;
+    }
+
+    /**
+     * El ojo no viajaba con la figura: con «Colocar con gizmo» en «Con -v» o en «Nunca» se construía al pulsar, también
+     * con la vista previa encendida.
+     */
+    @Test
+    void theEyeCountsForFigures() {
+        for (StudioPreferences.PreviewMode mode : StudioPreferences.PreviewMode.values()) {
+            StudioDriver studio = figure();
+            studio.host.preferences.setPreviewMode(mode);
+            studio.click("Construir");
+            RecipeActionPayload sent = studio.host.lastRecipeAction;
+            assertEquals(RecipeActionPayload.BUILD, sent.action(), mode.id());
+            boolean preview = mode != StudioPreferences.PreviewMode.OFF;
+            assertEquals(preview ? EditRequest.PREVIEW : EditRequest.DEFAULT, sent.request(), mode.id());
+            assertEquals(preview, GhostScope.applies(GizmoSettings.Mode.PREVIEW, sent.request()),
+                    "«Con -v»: fantasma si hay vista previa · " + mode.id());
+            assertTrue(GhostScope.applies(GizmoSettings.Mode.ALWAYS, sent.request()), "«Siempre»: siempre");
+            assertFalse(GhostScope.applies(GizmoSettings.Mode.OFF, sent.request()), "«Nunca»: sin fantasma");
+            assertEquals(preview, PreviewPolicy.shouldPreview(sent.request(), 900, 0),
+                    "«Nunca»: la vista previa de bloques · " + mode.id());
+        }
+    }
+
+    private static StudioDriver figure() {
+        StudioDriver studio = new StudioDriver("es_es", 960, 900);
+        studio.host.context = new ToolContext(true, ToolCatalog.permissionNodes(), true, 720L, 2, false);
+        studio.host.points = new ArrayList<>(List.of(new int[]{0, 64, 0}, new int[]{10, 64, 0}));
+        studio.host.previewBlocks = 900;
+        studio.view.selectStage(StudioStage.FIGURE, studio.host);
         studio.render();
         return studio;
     }

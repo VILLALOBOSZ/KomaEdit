@@ -32,7 +32,7 @@ public final class RecipeActionService {
             requireAction(player, payload);
             switch (payload.action()) {
                 case RecipeActionPayload.BUILD -> {
-                    RecipeBuildService.submit(player, payload.recipe());
+                    RecipeBuildService.submit(player, payload.recipe(), false, payload.request());
                     player.sendMessage(message("Trayectoria conservada · usa Limpiar cuando termines"), false);
                 }
                 case RecipeActionPayload.SAVE -> {

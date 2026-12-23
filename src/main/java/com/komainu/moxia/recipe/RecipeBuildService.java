@@ -22,6 +22,8 @@ import com.komainu.moxia.worldedit.WorldEditService;
 import com.sk89q.worldedit.IncompleteRegionException;
 import com.sk89q.worldedit.extension.input.InputParseException;
 import com.sk89q.worldedit.math.BlockVector3;
+import com.sk89q.worldedit.world.block.BaseBlock;
+import com.sk89q.worldedit.world.block.BlockState;
 import com.sk89q.worldedit.world.block.BlockTypes;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -39,24 +41,23 @@ public final class RecipeBuildService {
     private RecipeBuildService() {
     }
 
-    public static void submit(ServerPlayerEntity player, ProceduralRecipe recipe)
-            throws IncompleteRegionException, InputParseException {
-        submit(player, recipe, "", false, false);
-    }
-
     /**
-     * Construir desde la vista previa en vivo del Studio; con {@code quiet} (al rehacerla) no se anuncia en el chat:
-     * el Studio ya lo enseña y saldría una línea por cada ajuste tocado.
+     * Construir desde el Studio.
+     *
+     * @param quiet   al rehacer la vista previa en vivo no se anuncia en el chat: el Studio ya lo enseña y saldría una
+     *                línea por cada ajuste tocado
+     * @param request si se enseña antes de colocarla ({@link EditRequest#PREVIEW}): como fantasma, si el jugador lo
+     *                usa, o como vista previa de bloques
      */
-    public static void submit(ServerPlayerEntity player, ProceduralRecipe recipe, boolean quiet)
+    public static void submit(ServerPlayerEntity player, ProceduralRecipe recipe, boolean quiet, EditRequest request)
             throws IncompleteRegionException, InputParseException {
-        submit(player, recipe, "", false, quiet);
+        submit(player, recipe, "", false, quiet, request);
     }
 
     public static void update(ServerPlayerEntity player, ProceduralRecipe recipe, String instanceId)
             throws InputParseException {
         try {
-            submit(player, recipe, instanceId, true, false);
+            submit(player, recipe, instanceId, true, false, EditRequest.DEFAULT);
         } catch (IncompleteRegionException exception) {
             throw new IllegalStateException("La trayectoria guardada de la instancia está incompleta", exception);
         }
@@ -67,7 +68,8 @@ public final class RecipeBuildService {
             ProceduralRecipe recipe,
             String requestedInstanceId,
             boolean update,
-            boolean quiet
+            boolean quiet,
+            EditRequest request
     ) throws IncompleteRegionException, InputParseException {
         validateMaterials(player, recipe);
         UUID playerId = player.getUuid();
@@ -100,7 +102,8 @@ public final class RecipeBuildService {
                         storedPath,
                         buildPath,
                         bundle,
-                        update
+                        update,
+                        request
                 )),
                 throwable -> server.execute(() -> {
                     ServerPlayerEntity current = server.getPlayerManager().getPlayer(playerId);
@@ -277,13 +280,16 @@ public final class RecipeBuildService {
             PathSnapshot storedPath,
             PathSnapshot buildPath,
             PlanBundle bundle,
-            boolean update
+            boolean update,
+            EditRequest request
     ) {
         if (player == null || !player.getUuid().equals(playerId)) {
             return;
         }
-        // Con el fantasma activado, la figura nueva se mueve antes de colocarse (una actualización no se mueve).
-        if (!update && offerGhost(playerId, player, instanceId, recipe, storedPath, buildPath, bundle)) {
+        // Con el fantasma activado, la figura nueva se mueve antes de colocarse (una actualización no se mueve). Sin
+        // él, si se pidió con vista previa, se enseña donde va a quedar.
+        if (!update && (offerGhost(playerId, player, instanceId, recipe, storedPath, buildPath, bundle, request)
+                || offerPreview(playerId, player, instanceId, recipe, storedPath, buildPath, bundle, request))) {
             return;
         }
         // Los Build muy grandes esperan a /komaedit confirm; la geometría ya está calculada.
@@ -306,30 +312,14 @@ public final class RecipeBuildService {
             ProceduralRecipe recipe,
             PathSnapshot storedPath,
             PathSnapshot buildPath,
-            PlanBundle bundle
+            PlanBundle bundle,
+            EditRequest request
     ) {
-        PlanPreviews.PlanBlocks blocks;
-        if (recipe.usesGradient()) {
-            blocks = BatchEditService.blocks(bundle.placementPlan(), null, GradientService.compile(
-                    player,
-                    recipe.gradientAxis(),
-                    recipe.palette().patterns(),
-                    recipe.dither(),
-                    recipe.reverse(),
-                    bundle.instancePlan().bounds(),
-                    recipe.extensions().materialMetric(),
-                    bundle.instancePlan(),
-                    recipe,
-                    buildPath
-            ));
-        } else {
-            blocks = BatchEditService.blocks(bundle.placementPlan(),
-                    WorldEditService.parsePatternUnchecked(WorldEditService.context(player), recipe.pattern()), null);
-        }
+        PlanPreviews.PlanBlocks blocks = blocks(player, recipe, buildPath, bundle);
         String[] nextId = {instanceId};
         String shapeId = recipe.shape().id();
         return GhostService.offer(player, bundle.placementPlan(), blocks, "Construir " + recipe.name(),
-                (current, placement) -> {
+                request, (current, placement) -> {
                     String id = nextId[0];
                     nextId[0] = UUID.randomUUID().toString();
                     GhostModel model = placement.model();
@@ -353,6 +343,81 @@ public final class RecipeBuildService {
                             listener(playerId, current, id, recipe, movedPath, movedBundle, false)));
                 },
                 current -> KomaPermissions.canBuild(current, shapeId));
+    }
+
+    /**
+     * La figura como vista previa de bloques, donde va a quedar. Al confirmarla se coloca lo que se vio (también con un
+     * patrón al azar) y se guarda su instancia, como al construirla.
+     */
+    private static boolean offerPreview(
+            UUID playerId,
+            ServerPlayerEntity player,
+            String instanceId,
+            ProceduralRecipe recipe,
+            PathSnapshot storedPath,
+            PathSnapshot buildPath,
+            PlanBundle bundle,
+            EditRequest request
+    ) {
+        if (!request.preview()) {
+            return false;
+        }
+        PlanPreviews.PlanBlocks blocks = blocks(player, recipe, buildPath, bundle);
+        PackedBlockPlan plan = bundle.placementPlan();
+        BlockState[] shown = new BlockState[plan.size()];
+        boolean[] data = {false};
+        PlanPreviews.PlanBlocks remembered = (index, position) -> {
+            BaseBlock block = blocks.block(index, position);
+            shown[index] = block == null ? null : block.toImmutableState();
+            data[0] |= block != null && block.getNbtReference() != null;
+            return block;
+        };
+        String description = "Construir " + recipe.name();
+        return EditRequests.within(request, () -> PlanPreviews.intercept(player, plan, remembered, description, () -> {
+            if (data[0]) {
+                // Un plan no lleva los datos de un bloque (NBT): el patrón se vuelve a evaluar, y la vista previa lo dice.
+                enqueue(playerId, player, instanceId, recipe, storedPath, buildPath, bundle, false);
+            } else {
+                BatchEditService.submitCapturing(player, shownPlacement(plan, shown), "air", description,
+                        listener(playerId, player, instanceId, recipe, storedPath, bundle, false));
+            }
+        }, true));
+    }
+
+    /** El plan con el bloque ya elegido en cada sitio; donde no hay ninguno (una pieza que no sale) no se toca. */
+    static PackedBlockPlan shownPlacement(PackedBlockPlan plan, BlockState[] shown) {
+        PackedBlockPlan.Builder builder = PackedBlockPlan.builder(plan.size());
+        for (int index = 0; index < shown.length; index++) {
+            if (shown[index] != null) {
+                builder.addCapturedOverride(plan.position(index), shown[index], plan.captureIndex(index));
+            }
+        }
+        return builder.build();
+    }
+
+    /** Lo que colocaría cada entrada de la figura. */
+    private static PlanPreviews.PlanBlocks blocks(
+            ServerPlayerEntity player,
+            ProceduralRecipe recipe,
+            PathSnapshot buildPath,
+            PlanBundle bundle
+    ) {
+        if (!recipe.usesGradient()) {
+            return BatchEditService.blocks(bundle.placementPlan(),
+                    WorldEditService.parsePatternUnchecked(WorldEditService.context(player), recipe.pattern()), null);
+        }
+        return BatchEditService.blocks(bundle.placementPlan(), null, GradientService.compile(
+                player,
+                recipe.gradientAxis(),
+                recipe.palette().patterns(),
+                recipe.dither(),
+                recipe.reverse(),
+                bundle.instancePlan().bounds(),
+                recipe.extensions().materialMetric(),
+                bundle.instancePlan(),
+                recipe,
+                buildPath
+        ));
     }
 
     private static BatchEditService.CapturedJobListener listener(
