@@ -4,7 +4,10 @@ import com.komainu.moxia.path.PathGenerators;
 import com.komainu.moxia.permission.KomaPermissions;
 import com.komainu.moxia.persistence.NamedDefinitions;
 import com.komainu.moxia.progress.ProgressLine;
+import com.komainu.moxia.region.RegionMasks;
+import com.komainu.moxia.region.SnapshotJobs;
 import com.komainu.moxia.selection.BrushShape;
+import com.komainu.moxia.selection.MaskBounds;
 import com.komainu.moxia.selection.SelectionMorphology;
 import com.komainu.moxia.selection.SelectionToolService;
 import com.komainu.moxia.worldedit.WorldEditService;
@@ -27,6 +30,7 @@ import com.sk89q.worldedit.regions.CuboidRegion;
 import com.sk89q.worldedit.regions.Region;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
@@ -35,6 +39,7 @@ import net.minecraft.util.math.BlockPos;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 
@@ -439,26 +444,35 @@ public final class SelectionCommands {
             parser.setExtent(worldEdit.world());
             parser.setRestricted(!worldEdit.actor().hasPermission("worldedit.anyblock"));
             Mask mask = WorldEdit.getInstance().getMaskFactory().parseFromInput(maskInput, parser);
-            BlockVector3 minimum = null;
-            BlockVector3 maximum = null;
             int minY = worldEdit.world().getMinY();
             int maxY = worldEdit.world().getMaxY();
-            for (BlockVector3 position : region) {
-                if (position.y() < minY || position.y() > maxY || !mask.test(position)) {
-                    continue;
-                }
-                minimum = minimum == null ? position : minimum.getMinimum(position);
-                maximum = maximum == null ? position : maximum.getMaximum(position);
+            ServerWorld world = player.getServerWorld();
+            Optional<MaskBounds.Result> found = MaskBounds.scan(region, minY, maxY, RegionMasks.padding(maskInput),
+                    (chunkX, chunkZ) -> world.getChunkManager().isChunkLoaded(chunkX, chunkZ), mask::test);
+            if (found.isPresent()) {
+                adjust(player, found.get(), maskInput);
+                return 1;
             }
-            if (minimum == null) {
-                throw new IllegalArgumentException("Ningún bloque de la zona cumple la máscara " + maskInput);
-            }
-            SelectionBridge.apply(player, SelectionShape.cuboid(minimum, maximum, worldEdit.world().getName()));
-            BlockVector3 size = maximum.subtract(minimum).add(1, 1, 1);
-            EzCommandSupport.ok(player, "Selección ajustada: " + size.x() + "×" + size.y() + "×" + size.z()
-                    + " desde " + format(minimum));
+            // Parte de la zona no está cargada: se lee por tramos, como cualquier operación, en vez de cargarla de golpe.
+            RegionMasks.Bound bound = RegionMasks.parse(player, maskInput);
+            SnapshotJobs.run(player, region, bound.padding(), "Ajustar la selección", snapshot -> {
+                bound.bind(snapshot);
+                return MaskBounds.scan(region, snapshot.minimumY(), snapshot.maximumY(), 0, (chunkX, chunkZ) -> true,
+                        position -> bound.test(position.x(), position.y(), position.z())).orElseThrow();
+            }, (current, bounds) -> adjust(current, bounds, maskInput));
             return 1;
         });
+    }
+
+    private static void adjust(ServerPlayerEntity player, MaskBounds.Result bounds, String maskInput) {
+        if (bounds.isEmpty()) {
+            throw new IllegalArgumentException("Ningún bloque de la zona cumple la máscara " + maskInput);
+        }
+        SelectionBridge.apply(player, SelectionShape.cuboid(bounds.minimum(), bounds.maximum(),
+                WorldEditService.context(player).world().getName()));
+        BlockVector3 size = bounds.maximum().subtract(bounds.minimum()).add(1, 1, 1);
+        EzCommandSupport.ok(player, "Selección ajustada: " + size.x() + "×" + size.y() + "×" + size.z()
+                + " desde " + format(bounds.minimum()));
     }
 
     private static BlockVector3 feet(ServerPlayerEntity player) {
