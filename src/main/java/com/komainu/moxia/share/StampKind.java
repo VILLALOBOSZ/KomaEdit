@@ -184,6 +184,12 @@ public final class StampKind implements ShareKind {
         return stamps.get().find(name) != null;
     }
 
+    /** Unas décimas de segundo por sello: el PNG se descodifica, se vuelve a escribir y se repasa la carpeta. */
+    @Override
+    public boolean savesApart() {
+        return true;
+    }
+
     @Override
     public String save(ShareTarget target, SharePack.Item item, String name, boolean replace) {
         HeightStamp stamp = sanitized(name, item.blob());

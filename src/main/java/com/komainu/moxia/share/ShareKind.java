@@ -55,6 +55,14 @@ public interface ShareKind {
      */
     String save(ShareTarget target, SharePack.Item item, String name, boolean replace);
 
+    /**
+     * Si guardarlo tarda y va en el hilo de los paquetes en vez de en el del servidor (un sello vuelve a leer y a
+     * escribir su PNG). Entonces {@link #save} no puede tocar el mundo ni al jugador.
+     */
+    default boolean savesApart() {
+        return false;
+    }
+
     /** Otros elementos que necesita este para funcionar en otro servidor (una paleta que usa un preset). */
     default List<ShareRef> requires(ShareTarget target, String name) {
         return List.of();

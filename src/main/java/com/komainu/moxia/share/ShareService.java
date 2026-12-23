@@ -8,6 +8,7 @@ import com.komainu.moxia.config.KomaEditConfig;
 import com.komainu.moxia.feedback.Feedback;
 import com.komainu.moxia.performance.PlayerLeave;
 import com.komainu.moxia.permission.KomaPermissions;
+import com.komainu.moxia.terrain.StampService;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -38,6 +39,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -410,7 +412,29 @@ public final class ShareService {
         if (pending == null || pending.expires() < System.currentTimeMillis()) {
             throw new IllegalArgumentException("No tienes ninguna importación pendiente: /ke share import <código>");
         }
-        List<ShareImport.Outcome> outcomes = pending.plan().apply(target(player), policy);
+        ShareImport plan = pending.plan();
+        ShareTarget target = target(player);
+        List<ShareImport.Outcome> here = plan.apply(target, policy, false);
+        if (!plan.hasApart()) {
+            imported(player, plan.inOrder(here, plan.apply(target, policy, true)));
+            return;
+        }
+        MinecraftServer current = player.getServer();
+        IO.execute(() -> {
+            List<ShareImport.Outcome> outcomes = plan.inOrder(here, plan.apply(target, policy, true));
+            current.execute(() -> {
+                ServerPlayerEntity online = current.getPlayerManager().getPlayer(target.id());
+                if (online != null) {
+                    imported(online, outcomes);
+                }
+                StampService.sendCatalogToAll(current);
+            });
+        });
+        Feedback.status(player, "Guardando los sellos del paquete…");
+    }
+
+    /** Lo que se guardó y lo que no, elemento a elemento. */
+    private static void imported(ServerPlayerEntity player, List<ShareImport.Outcome> outcomes) {
         long saved = outcomes.stream().filter(ShareImport.Outcome::saved).count();
         Feedback.ok(player, "Importado: " + saved + " de " + outcomes.size());
         boolean blueprints = false;
@@ -432,6 +456,24 @@ public final class ShareService {
     /** {@code /komaedit share cancel}. */
     public static boolean cancel(ServerPlayerEntity player) {
         return PENDING.remove(player.getUuid()) != null;
+    }
+
+    /**
+     * Lo que tiene el jugador de cada tipo, por orden, leído en el hilo de los paquetes: listar los sellos lee todos sus
+     * PNG. Un tipo que no se puede leer (sin proyecto abierto) sale sin nada.
+     */
+    public static CompletableFuture<Map<ShareKind, List<String>>> names(ShareTarget target, List<ShareKind> kinds) {
+        return CompletableFuture.supplyAsync(() -> {
+            Map<ShareKind, List<String>> names = new LinkedHashMap<>();
+            for (ShareKind kind : kinds) {
+                try {
+                    names.put(kind, kind.names(target));
+                } catch (RuntimeException exception) {
+                    names.put(kind, List.of());
+                }
+            }
+            return names;
+        }, IO);
     }
 
     // ------------------------------------------------------------------ Bloques del servidor

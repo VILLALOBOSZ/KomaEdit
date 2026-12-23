@@ -2,10 +2,17 @@ package com.komainu.moxia.share;
 
 import com.google.gson.JsonObject;
 import com.komainu.moxia.persistence.NamedDefinitions;
+import com.komainu.moxia.terrain.OwnStamps;
+import com.komainu.moxia.terrain.StampCatalog;
+import com.komainu.moxia.terrain.StampImages;
+import com.komainu.moxia.terrain.StampLibrary;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -76,6 +83,36 @@ class ShareImportTest {
         assertFalse(outcomes.get(0).saved());
         assertTrue(outcomes.get(1).saved());
         assertEquals("dirt", palettes.get("rocas").orElseThrow());
+    }
+
+    /**
+     * Guardar un sello lo descodifica, lo vuelve a escribir y repasa la carpeta: unas décimas de segundo por sello, y
+     * aceptar un paquete los guardaba todos seguidos en el hilo del servidor. Van aparte, y el aviso sale entero.
+     */
+    @Test
+    void stampsAreSavedApartFromTheRest() throws IOException {
+        Path folder = root.resolve("heightmaps");
+        kinds.register(new StampKind(() -> new OwnStamps(new StampCatalog(folder))));
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        StampImages.write(StampLibrary.render("colina", 32), png);
+        SharePack.Item stamp = new SharePack.Item("stamp", "mi_loma", 1, new JsonObject(), png.toByteArray());
+        ShareImport plan = prepare(palette("arena", "gravel"), stamp, new SharePack.Item("hotbar", "otra", 1,
+                new JsonObject()), palette("rocas", "stone"), stamp);
+        assertTrue(plan.hasApart());
+        assertFalse(prepare(palette("arena", "gravel")).hasApart());
+
+        List<ShareImport.Outcome> server = plan.apply(BRUNO, ShareImport.Policy.RENAME, false);
+        assertEquals("gravel", palettes.get("arena").orElseThrow());
+        assertEquals("stone", palettes.get("rocas_2").orElseThrow());
+        assertFalse(Files.exists(folder), "guardó los sellos en el hilo del servidor");
+
+        List<ShareImport.Outcome> apart = plan.apply(BRUNO, ShareImport.Policy.RENAME, true);
+        assertTrue(Files.isRegularFile(folder.resolve("mi_loma.png")));
+        assertTrue(Files.isRegularFile(folder.resolve("mi_loma_2.json")));
+        assertTrue(palettes.get("rocas_3").isEmpty(), "lo demás no se guarda dos veces");
+
+        assertEquals(List.of("arena", "mi_loma", "", "rocas_2", "mi_loma_2"), plan.inOrder(server, apart).stream()
+                .map(ShareImport.Outcome::savedAs).toList(), "el aviso, en el orden del paquete");
     }
 
     @Test
