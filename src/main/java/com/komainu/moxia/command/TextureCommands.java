@@ -244,7 +244,8 @@ public final class TextureCommands {
     private static int textureHelp(CommandContext<ServerCommandSource> context) {
         String[] lines = {
                 "/komaedit texture <modo> …  (alias textura; como //eztexture de ezEdits)",
-                "ambient|curvature <máscara> <paleta> [radio] [brillo] [contraste] [-w]",
+                "ambient|curvature <máscara> <paleta> [radio] [brillo] [contraste] [-w] (curvature -media: la media)",
+                "normal <máscara> <paleta> [dirección=up] [radio] [intervalo=0,180] [-w]: hacia dónde mira cada cara",
                 "axisgradient <máscara> <paleta> [x|y|z] [-r] [-w] · noise <máscara> <paleta> [ruido] [-z escala] [-s semilla]",
                 "cells <máscara> <paleta> <cantidad> [brillo] [contraste] [-s semilla] [-r repulsión]",
                 "flow <máscara> <paleta> [exposición] [iteraciones] [velocidad] [escalar] [ruido] [-m [peso]] [-g [dir]] [-f]",

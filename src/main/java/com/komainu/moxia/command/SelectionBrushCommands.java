@@ -75,8 +75,9 @@ public final class SelectionBrushCommands {
     private static List<String> paintExamples() {
         List<String> examples = new ArrayList<>(PaintPalettes.descriptions().keySet());
         examples.addAll(SurfacePalette.presets().keySet());
-        examples.addAll(List.of("pendiente", "altura", "ruido", "huella", "natural", "60", "-h", "-s", "-u", "-j",
-                "-d", "-t", "-c", "-x", "-b", "-m", "-y", "-a", "-n", "-z", "-e"));
+        examples.addAll(List.of("pendiente", "orientacion", "curvatura", "altura", "ruido", "huella", "natural", "60",
+                "-h", "-s", "-u", "-j", "-d", "-t", "-c", "-x", "-b", "-m", "-y", "-a", "-n", "-z", "-l", "-r",
+                "-e"));
         return examples;
     }
 

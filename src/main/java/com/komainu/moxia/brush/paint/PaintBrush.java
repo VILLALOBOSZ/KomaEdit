@@ -9,6 +9,7 @@ import com.komainu.moxia.noise.NoiseSpec;
 import com.komainu.moxia.noise.SavedNoises;
 import com.komainu.moxia.sculpt.WorldSnapshot;
 import com.komainu.moxia.terrain.TerrainService;
+import com.komainu.moxia.texture.Vectors;
 import com.sk89q.worldedit.world.block.BlockState;
 import net.minecraft.server.network.ServerPlayerEntity;
 
@@ -181,7 +182,7 @@ public final class PaintBrush {
         return new PaintPainter.Settings(palette.size(), config.gradient(), footprint, config.strength(),
                 hardness, config.jitter(), config.layers(), config.surfaceOnly(), config.shaped(),
                 vertical, heightLow, heightHigh, config.slopeLow(), config.slopeHigh(), noiseField, jitterField,
-                invert);
+                invert, Vectors.direction(config.direction()), config.shapeRadius());
     }
 
     /** La {@code -m} de este trazo: la ya leída o, si es de WorldEdit, leída ahora (en el hilo del servidor). */

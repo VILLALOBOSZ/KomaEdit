@@ -340,8 +340,9 @@ public final class PaintStrokes {
 
         /** La caja {@code [minX, minY, minZ, maxX, maxY, maxZ]} con un toque más (y lo que necesita alrededor). */
         private int[] include(int[] box, PaintPainter.Dab dab) {
-            int reach = PaintPainter.reach(dab, brush.footprint()) + 3 + brush.config().layers();
-            int vertical = brush.vertical() + brush.config().layers() + 2;
+            int around = brush.config().layers() + brush.config().shapeMargin();
+            int reach = PaintPainter.reach(dab, brush.footprint()) + 3 + around;
+            int vertical = brush.vertical() + around + 2;
             int x = (int) Math.floor(dab.x());
             int y = (int) Math.floor(dab.y());
             int z = (int) Math.floor(dab.z());

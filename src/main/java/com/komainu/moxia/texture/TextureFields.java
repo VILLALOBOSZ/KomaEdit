@@ -12,8 +12,8 @@ import java.util.SplittableRandom;
  *
  * <p>Convención de valores: 0 es el principio de la paleta y 1 el final. Lo oscuro, ocluido, cóncavo, de cara a
  * la luz o poco iluminado según el modo va hacia el principio (con {@code ##Grayscale}, que empieza en negro, las
- * grietas salen oscuras). Los modos de superficie (ambient, curvature, luces, flow, blocklight) solo dan valor a
- * los bloques con alguna cara al aire; los de volumen (axisgradient, noise, cells) a todos.</p>
+ * grietas salen oscuras). Los modos de superficie (ambient, curvature, normal, luces, flow, blocklight) solo dan
+ * valor a los bloques con alguna cara al aire; los de volumen (axisgradient, noise, cells) a todos.</p>
  */
 public final class TextureFields {
     private static final double[][] SPHERE = Vectors.sphere(64);
@@ -113,6 +113,48 @@ public final class TextureFields {
                 values[index] = Math.clamp(0.5 + (flat - solid) * 2.0, 0.0, 1.0);
             }
             return TextureField.adjust(values, brightness, contrast);
+        }
+    }
+
+    /**
+     * Curvatura media de la superficie ({@link SurfaceShape}): como {@link Curvature}, con lo llano en el centro de la
+     * paleta con cualquier inclinación y no solo en paredes y suelos rectos.
+     */
+    public record MeanCurvature(int radius, double brightness, double contrast) implements TextureField {
+        public MeanCurvature {
+            radius = Math.clamp(radius, 1, SurfaceShape.MAX_RADIUS);
+        }
+
+        @Override
+        public int padding() {
+            return SurfaceShape.margin(radius);
+        }
+
+        @Override
+        public double[] evaluate(TextureContext context) {
+            return TextureField.adjust(SurfaceShape.evaluate(context, radius, SurfaceShape::curvatureTone),
+                    brightness, contrast);
+        }
+    }
+
+    /**
+     * Hacia dónde mira cada cara: el ángulo entre su normal y {@code direction} (unitaria), de {@code from} grados (el
+     * principio de la paleta) a {@code to} (el final).
+     */
+    public record Normal(double[] direction, int radius, double from, double to) implements TextureField {
+        public Normal {
+            radius = Math.clamp(radius, 1, SurfaceShape.MAX_RADIUS);
+        }
+
+        @Override
+        public int padding() {
+            return SurfaceShape.margin(radius);
+        }
+
+        @Override
+        public double[] evaluate(TextureContext context) {
+            return SurfaceShape.evaluate(context, radius,
+                    (shape, x, y, z) -> shape.facingTone(x, y, z, direction, from, to));
         }
     }
 

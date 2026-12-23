@@ -79,7 +79,7 @@ class PaintBrushSyncTest {
             assertEquals(option, parse(card.command(card.defaults().with("stamp", option), false)).footprint());
             assertNotNull(ChoiceThumbnails.get("paint", "stamp", option), "miniatura de " + option);
         }
-        for (String gradient : List.of("pendiente", "altura", "ruido", "huella")) {
+        for (String gradient : List.of("pendiente", "orientacion", "curvatura", "altura", "ruido", "huella")) {
             assertEquals(PaintGradient.byId(gradient),
                     parse(card.command(card.defaults().with("gradient", gradient), false)).gradient());
         }
@@ -101,7 +101,7 @@ class PaintBrushSyncTest {
         int start = sent;
         String previous = created;
         // Primero la paleta propia (para que su texto cuente) y los modos que enseñan sus ajustes.
-        for (String gradient : List.of("pendiente", "altura", "ruido")) {
+        for (String gradient : List.of("pendiente", "orientacion", "curvatura", "altura", "ruido")) {
             panel.setValues(card, panel.values(card).with("gradient", gradient).with("paint_palette",
                     PaintCard.CUSTOM));
             studio.advance(10);
@@ -183,8 +183,17 @@ class PaintBrushSyncTest {
         assertEquals(values.number("hardness") / 100.0, config.hardness(), 1.0E-9, label);
         assertEquals(values.number("variation") / 100.0, config.jitter(), 1.0E-9, label);
         boolean slope = values.choice("gradient").equals("pendiente");
+        boolean facing = values.choice("gradient").equals("orientacion");
+        boolean shape = facing || values.choice("gradient").equals("curvatura");
         assertEquals(slope ? Math.min(values.number("slope_low"), values.number("slope_high"))
+                : facing ? Math.min(values.number("angle_low"), values.number("angle_high"))
                 : PaintConfig.DEFAULT_SLOPE_LOW, config.slopeLow(), 1.0E-9, label);
+        assertEquals(facing ? Math.max(values.number("angle_low"), values.number("angle_high"))
+                : slope ? Math.max(values.number("slope_low"), values.number("slope_high"))
+                : PaintConfig.DEFAULT_SLOPE_HIGH, config.slopeHigh(), 1.0E-9, label);
+        assertEquals(facing ? values.choice("facing") : PaintConfig.DEFAULT_DIRECTION, config.direction(), label);
+        assertEquals(shape ? (int) values.number("shape_radius") : PaintConfig.DEFAULT_SHAPE_RADIUS,
+                config.shapeRadius(), label);
         boolean heights = values.choice("gradient").equals("altura") && values.number("height_low") != null
                 && values.number("height_high") != null;
         assertEquals(heights ? Math.min(values.number("height_low"), values.number("height_high")) : Double.NaN,

@@ -47,7 +47,7 @@ public record PaintOperation(PaintBrush brush, PaintPainter.Dab dab, BrushMask m
 
     @Override
     public Capture capture() {
-        int layers = brush.config().layers();
+        int layers = brush.config().layers() + brush.config().shapeMargin();
         return new Capture(BlockVector3.at((int) Math.floor(dab.x()), (int) Math.floor(dab.y()),
                 (int) Math.floor(dab.z())),
                 PaintPainter.reach(dab, brush.footprint()) + 3 + layers, brush.vertical() + layers + 2);

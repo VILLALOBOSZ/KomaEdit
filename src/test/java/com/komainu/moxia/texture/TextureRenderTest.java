@@ -40,6 +40,10 @@ class TextureRenderTest {
         modes.put("ambient", new TextureFields.Ambient(3, 0.0, 0.0));
         modes.put("ambient_contraste", new TextureFields.Ambient(3, 0.0, 1.0));
         modes.put("curvature", new TextureFields.Curvature(2, 0.0, 0.0));
+        modes.put("curvature_media", new TextureFields.MeanCurvature(2, 0.0, 0.0));
+        modes.put("curvature_media_contraste", new TextureFields.MeanCurvature(2, 0.0, 1.0));
+        modes.put("normal_arriba", new TextureFields.Normal(new double[]{0, 1, 0}, 2, 0, 180));
+        modes.put("normal_oeste", new TextureFields.Normal(new double[]{-1, 0, 0}, 2, 0, 180));
         modes.put("axisgradient", new TextureFields.AxisGradient(1, false));
         modes.put("noise", new TextureFields.Noise(NoiseSpec.parse("Perlin(f:0.12)"), 1.0, 5L));
         modes.put("cells", new TextureFields.Cells(14, 0.0, 0.0, 5L, 5));
@@ -60,9 +64,57 @@ class TextureRenderTest {
             ImageIO.write(image, "png", folder.resolve("textura_" + mode.getKey() + ".png").toFile());
         }
         ImageIO.write(sheet(tiles, 4), "png", folder.resolve("texturas.png").toFile());
+        ImageIO.write(terrain(), "png", folder.resolve("terreno.png").toFile());
         Files.writeString(folder.resolve("tiempos.txt"), timings());
         ImageIO.write(moss(), "png", folder.resolve("musgo.png").toFile());
         ImageIO.write(glass(), "png", folder.resolve("vidriera.png").toFile());
+    }
+
+    /** Un terreno visto desde arriba con las medidas de la forma: se ve si dejan franjas en los escalones. */
+    private static BufferedImage terrain() {
+        int size = 144;
+        int border = 10;
+        int scale = 3;
+        NoiseSpec.NoiseField hills = NoiseSpec.parse("Perlin(f:0.018,fT:F,fO:3)").build(11L);
+        int[][] tops = new int[size][size];
+        RegionSnapshot.Builder builder = TextureScenes.empty(0, 0, 0, size, 64, size);
+        for (int x = 0; x < size; x++) {
+            for (int z = 0; z < size; z++) {
+                tops[x][z] = (int) Math.clamp(8 + (hills.sample(x, 0, z) - 0.3) * 95, 3, 58);
+                for (int y = 0; y < 64; y++) {
+                    builder.set(x, y, z, y <= tops[x][z] ? TextureScenes.STONE : TextureScenes.AIR, x >= border
+                            && z >= border && x < size - border && z < size - border && y > 0);
+                }
+            }
+        }
+        RegionSnapshot snapshot = builder.build();
+        double[] up = {0, 1, 0};
+        Map<String, TextureField> modes = new LinkedHashMap<>();
+        modes.put("curvature 3", new TextureFields.Curvature(3, 0.0, 0.0));
+        modes.put("curvature 3 -media", new TextureFields.MeanCurvature(3, 0.0, 0.0));
+        modes.put("curvature 6 -media", new TextureFields.MeanCurvature(6, 0.0, 0.0));
+        modes.put("normal up 1 0,90", new TextureFields.Normal(up, 1, 0, 90));
+        modes.put("normal up 3 0,90", new TextureFields.Normal(up, 3, 0, 90));
+        modes.put("normal west 3", new TextureFields.Normal(new double[]{-1, 0, 0}, 3, 0, 180));
+        List<BufferedImage> tiles = new ArrayList<>();
+        for (Map.Entry<String, TextureField> mode : modes.entrySet()) {
+            TextureContext context = new TextureContext(snapshot, TextureContext.Filter.ALL,
+                    TextureContext.Settings.at(0, 0, 0, 1L), () -> false);
+            double[] values = mode.getValue().evaluate(context);
+            int side = (size - 2 * border) * scale;
+            BufferedImage image = new BufferedImage(side, side, BufferedImage.TYPE_INT_RGB);
+            for (int px = 0; px < side; px++) {
+                for (int pz = 0; pz < side; pz++) {
+                    int x = border + px / scale;
+                    int z = border + pz / scale;
+                    double value = values[context.index(x, tops[x][z], z)];
+                    int gray = 24 + (int) Math.round(value * (PALETTE - 1)) * 216 / (PALETTE - 1);
+                    image.setRGB(px, pz, gray << 16 | gray << 8 | gray);
+                }
+            }
+            tiles.add(label(image, mode.getKey()));
+        }
+        return sheet(tiles, 3);
     }
 
     /** Tiempos de cada modo sobre un terreno de 192×192 con colinas (unas 40 000 caras al aire). */
@@ -86,6 +138,9 @@ class TextureRenderTest {
         modes.put("ambient r3", new TextureFields.Ambient(3, 0.0, 0.0));
         modes.put("ambient r6", new TextureFields.Ambient(6, 0.0, 0.0));
         modes.put("curvature r3", new TextureFields.Curvature(3, 0.0, 0.0));
+        modes.put("curvature media r3", new TextureFields.MeanCurvature(3, 0.0, 0.0));
+        modes.put("curvature media r16", new TextureFields.MeanCurvature(16, 0.0, 0.0));
+        modes.put("normal r3", new TextureFields.Normal(new double[]{0, 1, 0}, 3, 0, 180));
         modes.put("noise", new TextureFields.Noise(NoiseSpec.parse("Perlin(f:0.05)"), 1.0, 1L));
         modes.put("cells 200", new TextureFields.Cells(200, 0.0, 0.0, 1L, 5));
         modes.put("flow", new TextureFields.Flow(0.6, 32, 0.5, 1.0, NoiseSpec.parse("Perlin(f:0.03)"), 0.0, null,

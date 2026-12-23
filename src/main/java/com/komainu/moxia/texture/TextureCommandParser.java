@@ -88,10 +88,13 @@ public final class TextureCommandParser {
                         seed,
                         (int) Math.round(tokens.number("-r", 5)));
             }
-            case CURVATURE -> new TextureFields.Curvature(
-                    (int) Math.round(tokens.optionalNumber(3, "el radio")),
-                    tokens.optionalNumber(0.0, "el brillo"),
-                    tokens.optionalNumber(0.0, "el contraste"));
+            case CURVATURE -> {
+                int radius = (int) Math.round(tokens.optionalNumber(3, "el radio"));
+                double brightness = tokens.optionalNumber(0.0, "el brillo");
+                double contrast = tokens.optionalNumber(0.0, "el contraste");
+                yield tokens.flag("-media") ? new TextureFields.MeanCurvature(radius, brightness, contrast)
+                        : new TextureFields.Curvature(radius, brightness, contrast);
+            }
             case FLOW -> {
                 double exposure = tokens.optionalNumber(0.6, "la exposición");
                 int iterations = (int) Math.round(tokens.optionalNumber(32, "las iteraciones"));
@@ -107,6 +110,12 @@ public final class TextureCommandParser {
                     TextureSpec.noise(tokens.optional("Perlin(Freq:0.05)"), savedNoises),
                     Math.clamp(tokens.number("-z", 1.0), 0.01, 1_000.0),
                     seed);
+            case NORMAL -> {
+                double[] direction = Vectors.direction(tokens.optional("up"));
+                int radius = (int) Math.round(tokens.optionalNumber(3, "el radio"));
+                double[] interval = TextureSpec.interval(tokens.optional("0,180"));
+                yield new TextureFields.Normal(direction, radius, interval[0], interval[1]);
+            }
             case POINT_LIGHT -> {
                 double falloff = tokens.optionalNumber(0.0, "el alcance");
                 int radius = (int) Math.round(tokens.optionalNumber(1, "el radio"));
@@ -153,9 +162,10 @@ public final class TextureCommandParser {
         BLEND("blend", "Mezcla de paleta", Set.of("-v"), Set.of(), "mezclar"),
         BLOCK_LIGHT("blocklight", "Textura por luz de bloque", Set.of("-v", "-s", "-l"), Set.of(), "luzbloque"),
         CELLS("cells", "Textura de celdas", Set.of(), Set.of("-s", "-r"), "celdas"),
-        CURVATURE("curvature", "Textura por curvatura", Set.of(), Set.of(), "curvatura"),
+        CURVATURE("curvature", "Textura por curvatura", Set.of("-media"), Set.of(), "curvatura"),
         FLOW("flow", "Textura de flujo", Set.of("-f"), Set.of("-s"), "flujo"),
         NOISE("noise", "Textura de ruido", Set.of(), Set.of("-z", "-s"), "ruido"),
+        NORMAL("normal", "Textura por orientación", Set.of(), Set.of(), "orientacion"),
         POINT_LIGHT("pointlight", "Luz puntual", Set.of("-f"), Set.of("-l", "-o", "-r"), "luzpuntual"),
         SHIFT("shift", "Desplazar paleta", Set.of(), Set.of(), "desplazar"),
         SUNLIGHT("sunlight", "Luz del sol", Set.of(), Set.of("-l", "-o", "-r"), "sol"),

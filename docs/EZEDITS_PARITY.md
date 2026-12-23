@@ -304,7 +304,7 @@ KomaEdit tiene un nodo fino por orden o modo y cuatro paquetes (`komaedit.permpa
 
 | ezEdits | KomaEdit | Estado |
 | --- | --- | --- |
-| `ambient`, `axisgradient`, `blend`, `blocklight`, `cells`, `curvature`, `flow`, `noise`, `pointlight`, `shift`, `sunlight` con sus valores por defecto | `/komaedit texture …` (`texture/TextureFields`, `TextureOperation`) | Completo |
+| `ambient`, `axisgradient`, `blend`, `blocklight`, `cells`, `curvature`, `flow`, `noise`, `pointlight`, `shift`, `sunlight` con sus valores por defecto | `/komaedit texture …` (`texture/TextureFields`, `TextureOperation`); además, propios, `normal` y `curvature -media` (`texture/SurfaceShape`) | Completo |
 | `advanced` con `Add`, `Subtract`, `Multiply`, `Divide`, `WeightedAverage`, `Darken`, `Lighten`, `Difference`, `Screen`, `Adjust`, `Invert`, `Blend` y `@@ruido(…)` | `texture/TextureSpec` | Completo |
 
 ## Symmetry (solo en la página de permisos)

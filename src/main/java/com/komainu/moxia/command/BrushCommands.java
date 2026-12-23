@@ -128,10 +128,11 @@ public final class BrushCommands {
     private static String[] paintExamples(String remaining) {
         java.util.List<String> examples = new java.util.ArrayList<>(
                 com.komainu.moxia.brush.paint.PaintPalettes.descriptions().keySet());
-        examples.addAll(java.util.List.of("##Grayscale", "pendiente", "altura", "ruido", "huella", "8", "12", "60"));
+        examples.addAll(java.util.List.of("##Grayscale", "pendiente", "orientacion", "curvatura", "altura", "ruido",
+                "huella", "8", "12", "60"));
         if (remaining.contains(" ")) {
             examples.addAll(java.util.List.of("-h", "-s", "-k", "-e", "-u", "-j", "-d", "-t", "-c", "-x", "-b", "-m",
-                    "-y", "60..120", "-a", "30..65", "-n", "clouds", "-z", "-p"));
+                    "-y", "60..120", "-a", "30..65", "-n", "clouds", "-z", "-l", "up", "north", "-r", "-p"));
             examples.addAll(com.komainu.moxia.brush.paint.PaintBrush.footprints().names());
         }
         return examples.toArray(String[]::new);

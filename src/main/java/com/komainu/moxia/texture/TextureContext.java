@@ -131,6 +131,13 @@ public final class TextureContext {
         }
     }
 
+    /** Como {@link #checkCancelled}, mirándolo siempre: para tramos de trabajo ya grandes. */
+    public void checkCancelledNow() {
+        if (cancelled.getAsBoolean()) {
+            throw new java.util.concurrent.CancellationException();
+        }
+    }
+
     /** Valores sin calcular: {@code NaN} significa «no tocar». */
     public double[] empty() {
         double[] values = new double[size()];

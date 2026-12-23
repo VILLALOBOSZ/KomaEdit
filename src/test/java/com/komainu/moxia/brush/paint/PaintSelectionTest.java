@@ -57,7 +57,7 @@ class PaintSelectionTest {
                                                   PaintFootprint footprint) {
         // Por altura con la franja por debajo del terreno: a cada bloque le toca el último tono, así se ve si pintó.
         return new PaintPainter.Settings(PALETTE.size(), gradient, footprint, 1.0, cover.hardness(), 0.0, 1, true,
-                true, cover.vertical(), 0.0, 5.0, 30.0, 65.0, null, null, false);
+                true, cover.vertical(), 0.0, 5.0, 30.0, 65.0, null, null, false, new double[]{0, 1, 0}, 3);
     }
 
     @Test
@@ -109,7 +109,7 @@ class PaintSelectionTest {
         assertEquals(0.3, cover.hardness(), 1e-9, "con Huella, la dureza del pincel");
         PaintPainterTest.paint(world, List.of(cover.dab()), new PaintPainter.Settings(PALETTE.size(),
                 PaintGradient.INTENSITY, PaintFootprint.circle(), 1.0, cover.hardness(), 0.0, 1, true, true,
-                cover.vertical(), Double.NaN, Double.NaN, 30.0, 65.0, null, null, false));
+                cover.vertical(), Double.NaN, Double.NaN, 30.0, 65.0, null, null, false, new double[]{0, 1, 0}, 3));
         int centre = world.paletteIndex(-2, world.top(-2, 4), 4);
         int corner = world.paletteIndex(LOW_X, world.top(LOW_X, LOW_Z), LOW_Z);
         assertTrue(centre < corner, "el centro va al principio de la paleta y el borde al final: " + centre + " "

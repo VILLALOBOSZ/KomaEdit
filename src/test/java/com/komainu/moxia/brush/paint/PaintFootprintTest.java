@@ -128,6 +128,21 @@ class PaintFootprintTest {
         assertEquals("clouds", config.noise());
         assertEquals(20, config.noiseSize());
         assertEquals("-##Grayscale", parse("-##Grayscale").palette(), "una paleta invertida no es una bandera");
+        assertEquals("up", defaults.direction());
+        assertEquals(3, defaults.shapeRadius());
+
+        PaintConfig facing = parse("##Grayscale orientación 10 -l -1;0;0 -r 5");
+        assertEquals(PaintGradient.ORIENTATION, facing.gradient());
+        assertEquals(PaintGradient.ORIENTATION, parse("normal").gradient());
+        assertEquals("-1;0;0", facing.direction());
+        assertEquals(5, facing.shapeRadius());
+        assertEquals(0.0, facing.slopeLow(), "de serie, toda la vuelta");
+        assertEquals(180.0, facing.slopeHigh());
+        assertEquals(120.0, parse("orientacion -a 0..120").slopeHigh(), "la orientación pasa de 90°");
+        assertThrows(IllegalArgumentException.class, () -> parse("pendiente -a 0..120"));
+        assertThrows(IllegalArgumentException.class, () -> parse("orientacion -l arribota"));
+        assertThrows(IllegalArgumentException.class, () -> parse("curvatura -r 9"));
+        assertEquals(PaintGradient.CURVATURE, parse("curvature").gradient());
         assertEquals(PaintGradient.INTENSITY, parse("huella").gradient());
         assertEquals("nevado", parse("altura nevado").palette());
     }

@@ -206,10 +206,21 @@ public final class TextureSpec {
                         arguments.number(0.0, "contrast", "c"),
                         arguments.seed(seed),
                         arguments.integer(5, "repulsion", "r"));
-                case "curvature", "curvatura" -> new TextureFields.Curvature(
-                        arguments.integer(3, "radius", "r"),
-                        arguments.number(0.0, "brightness", "b"),
-                        arguments.number(0.0, "contrast", "c"));
+                case "curvature", "curvatura" -> {
+                    int radius = arguments.integer(3, "radius", "r");
+                    double brightness = arguments.number(0.0, "brightness", "b");
+                    double contrast = arguments.number(0.0, "contrast", "c");
+                    yield arguments.bool(false, "mean", "media", "m")
+                            ? new TextureFields.MeanCurvature(radius, brightness, contrast)
+                            : new TextureFields.Curvature(radius, brightness, contrast);
+                }
+                case "normal", "orientacion" -> {
+                    double[] interval = interval(arguments.text("0,180", "interval", "i"));
+                    yield new TextureFields.Normal(
+                            arguments.direction(new double[]{0, 1, 0}, "direction", "d"),
+                            arguments.integer(3, "radius", "r"),
+                            interval[0], interval[1]);
+                }
                 case "flow", "flujo" -> new TextureFields.Flow(
                         arguments.number(0.6, "exposure", "e"),
                         arguments.integer(32, "iterations", "iterationsperline", "i"),
@@ -271,7 +282,7 @@ public final class TextureSpec {
                 case "difference", "diferencia" -> TextureFields.Operation.DIFFERENCE;
                 case "screen", "trama" -> TextureFields.Operation.SCREEN;
                 default -> throw new IllegalArgumentException("Textura desconocida: «" + name + "». Hay: Ambient, "
-                        + "AxisGradient, Blocklight, Cells, Curvature, Flow, Noise, Pointlight, Sunlight, Add, "
+                        + "AxisGradient, Blocklight, Cells, Curvature, Flow, Noise, Normal, Pointlight, Sunlight, Add, "
                         + "Subtract, Multiply, Divide, WeightedAverage, Darken, Lighten, Difference, Screen, Adjust, "
                         + "Invert y Blend");
             };
