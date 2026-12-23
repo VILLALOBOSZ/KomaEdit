@@ -135,6 +135,12 @@ public final class HotbarWheelView {
      */
     public static void draw(StudioCanvas canvas, Layout layout, HotbarDeck deck, int hovered, Button hoveredButton,
                             String name, String status, HotbarPainter painter, HotbarTexts texts) {
+        // El catálogo puede encoger con el menú abierto (expulsado, el servidor se para, otra ventana borra una) y
+        // dibujarse antes de que la pantalla vuelva a repartir los recuadros: sobran los de las que ya no están.
+        int rows = deck.size();
+        if (hovered >= rows) {
+            hovered = -1;
+        }
         canvas.fill(new Rect(0, 0, layout.width(), layout.height()), 0x8C000000);
         String title = texts.tr("gui.komaedit.hotbar.menu.title")
                 + (layout.pages() > 1 ? "  ‹ " + (layout.page() + 1) + "/" + layout.pages() + " ›" : "");
@@ -143,7 +149,7 @@ public final class HotbarWheelView {
         canvas.text(help, layout.centerX() - canvas.width(help) / 2, 20, 0xFF9A9A9A);
         drawRing(canvas, layout);
 
-        for (int index = 0; index < layout.tiles().size(); index++) {
+        for (int index = 0; index < layout.tiles().size() && layout.first() + index < rows; index++) {
             int deckIndex = layout.first() + index;
             Rect tile = layout.tiles().get(index);
             HotbarDeck.Row row = deck.row(deckIndex);

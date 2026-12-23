@@ -99,4 +99,49 @@ class HotbarCodecTest {
         deflater.end();
         return HotbarCodec.PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(output.toByteArray());
     }
+
+    /**
+     * Miles de niveles comprimidos caben en una orden de chat de 150 letras, y recorrerlos con recursión agotaba la
+     * pila del hilo del servidor: se paraba entero.
+     */
+    @Test
+    void aDeeplyNestedCodeIsRefusedInsteadOfRunningOutOfStack() {
+        int levels = 5_000;
+        String objects = "{\"a\":".repeat(levels) + "1" + "}".repeat(levels);
+        String lists = "[".repeat(levels) + "\"x\"" + "]".repeat(levels);
+        for (String json : List.of(
+                "{\"hotbars\":[{\"name\":\"a\",\"slots\":[{\"id\":\"stone\",\"components\":" + objects + "}]}]}",
+                "{\"hotbars\":[{\"name\":" + lists + ",\"slots\":[]}]}",
+                "{\"hotbars\":[{\"name\":\"a\",\"slots\":[{\"id\":\"stone\",\"count\":" + lists + "}]}]}")) {
+            String code = code(json);
+            assertTrue(code.length() < HotbarCodec.CHAT_LIMIT, "cabe en el chat: " + code.length());
+            assertMessage("anidad", () -> HotbarCodec.decode(code));
+        }
+    }
+
+    /** Una bolsa dentro de otra, y otra, hasta donde deja Minecraft, es una barra normal. */
+    @Test
+    void bundlesInsideBundlesStillTravel() {
+        String inner = "{\"id\":\"minecraft:stone\",\"count\":1}";
+        for (int bundle = 0; bundle < 16; bundle++) {
+            inner = "{\"id\":\"minecraft:bundle\",\"count\":1,\"components\":{\"minecraft:bundle_contents\":["
+                    + inner + "]}}";
+        }
+        List<SavedHotbar> decoded = HotbarCodec.decode(code("{\"hotbars\":[{\"name\":\"a\",\"slots\":[" + inner
+                + "]}]}"));
+        assertEquals("minecraft:bundle", decoded.getFirst().slots().getFirst().id());
+    }
+
+    private static String code(String json) {
+        Deflater deflater = new Deflater(Deflater.BEST_COMPRESSION, true);
+        deflater.setInput(json.getBytes(StandardCharsets.UTF_8));
+        deflater.finish();
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        byte[] buffer = new byte[1024];
+        while (!deflater.finished()) {
+            output.write(buffer, 0, deflater.deflate(buffer));
+        }
+        deflater.end();
+        return HotbarCodec.PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(output.toByteArray());
+    }
 }

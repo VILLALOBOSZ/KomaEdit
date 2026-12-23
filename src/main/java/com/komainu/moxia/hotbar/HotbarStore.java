@@ -2,7 +2,6 @@ package com.komainu.moxia.hotbar;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonParser;
 import com.komainu.moxia.persistence.AtomicStorage;
 import com.komainu.moxia.persistence.ProjectStorage;
 
@@ -49,7 +48,7 @@ public final class HotbarStore {
         }
         try {
             String json = Files.readString(file, StandardCharsets.UTF_8);
-            return new Loaded(HotbarJson.book(JsonParser.parseString(json).getAsJsonObject()), null);
+            return new Loaded(HotbarJson.book(HotbarJson.parse(json).getAsJsonObject()), null);
         } catch (IOException exception) {
             throw new IllegalStateException("No se pudieron leer las barras guardadas: " + exception.getMessage(),
                     exception);

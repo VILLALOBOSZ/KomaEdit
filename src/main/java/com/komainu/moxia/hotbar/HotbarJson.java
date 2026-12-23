@@ -33,9 +33,36 @@ import java.util.TreeMap;
  */
 public final class HotbarJson {
     public static final int FORMAT = 1;
+    /**
+     * Niveles que puede tener una barra: de sobra para bolsas dentro de bolsas (16) con sus objetos. Gson lee sin
+     * recursión, pero ordenar, escribir y leer los objetos sí la usan: con miles de niveles se acaba la pila.
+     */
+    static final int MAX_LEVELS = 128;
     private static final Gson COMPACT = new GsonBuilder().disableHtmlEscaping().create();
 
     private HotbarJson() {
+    }
+
+    /** Lee unas barras en JSON (un código, el archivo): si están demasiado anidadas, lanza en vez de agotar la pila. */
+    static JsonElement parse(String json) {
+        JsonElement root = JsonParser.parseString(json);
+        List<JsonElement> level = List.of(root);
+        for (int depth = 0; !level.isEmpty(); depth++) {
+            if (depth > MAX_LEVELS) {
+                throw new IllegalArgumentException("los datos están demasiado anidados (más de " + MAX_LEVELS
+                        + " niveles)");
+            }
+            List<JsonElement> next = new ArrayList<>();
+            for (JsonElement element : level) {
+                if (element.isJsonObject()) {
+                    element.getAsJsonObject().entrySet().forEach(entry -> next.add(entry.getValue()));
+                } else if (element.isJsonArray()) {
+                    element.getAsJsonArray().forEach(next::add);
+                }
+            }
+            level = next;
+        }
+        return root;
     }
 
     // ---- Huecos -----------------------------------------------------------------------------------------------

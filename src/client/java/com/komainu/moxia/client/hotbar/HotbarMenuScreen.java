@@ -60,6 +60,11 @@ public final class HotbarMenuScreen extends Screen {
             close();
             return;
         }
+        relayoutIfChanged();
+    }
+
+    /** Los recuadros van con el catálogo de ahora: puede cambiar entre dos ticks, justo antes de dibujar o de un clic. */
+    private void relayoutIfChanged() {
         if (seenVersion != ClientHotbars.version()) {
             relayout();
         }
@@ -72,6 +77,7 @@ public final class HotbarMenuScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        relayoutIfChanged();
         HotbarDeck deck = ClientHotbars.deck(client);
         hovered = HotbarWheelView.tileAt(layout, mouseX, mouseY);
         hoveredButton = HotbarWheelView.buttonAt(layout, mouseX, mouseY);
@@ -86,8 +92,9 @@ public final class HotbarMenuScreen extends Screen {
         if (super.mouseClicked(mouseX, mouseY, button)) {
             return true;
         }
+        relayoutIfChanged();
         int tile = HotbarWheelView.tileAt(layout, mouseX, mouseY);
-        if (tile >= 0) {
+        if (tile >= 0 && tile < ClientHotbars.entries().size()) {
             String name = ClientHotbars.entries().get(tile).name();
             if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
                 HotbarControls.export(name, notice -> status = notice);

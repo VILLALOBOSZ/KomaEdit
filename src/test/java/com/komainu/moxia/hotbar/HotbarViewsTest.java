@@ -283,4 +283,20 @@ class HotbarViewsTest {
     private static boolean written(ImageCanvas canvas, String text) {
         return canvas.texts().stream().anyMatch(drawn -> drawn.text().contains(text));
     }
+
+    /** Expulsado (o con el servidor parado) con el menú abierto, el mazo se vacía un fotograma antes que los recuadros. */
+    @Test
+    void aCatalogThatShrinksWithTheMenuOpenDrawsWhatIsLeft() {
+        HotbarWheelView.Layout nine = HotbarWheelView.layout(640, 360, 9, 0);
+        ImageCanvas canvas = new ImageCanvas();
+        HotbarWheelView.draw(canvas, nine, HotbarDeck.EMPTY, 8, HotbarWheelView.Button.NONE, "", null,
+                HotbarPainter.ICONS, texts("es_es"));
+        canvas = new ImageCanvas();
+        HotbarWheelView.draw(canvas, nine, deck(2, 0, HotbarRules.Mode.SET), 8, HotbarWheelView.Button.NONE, "", null,
+                HotbarPainter.ICONS, texts("es_es"));
+        assertTrue(written(canvas, "barra1"));
+        HotbarWheelView.Layout secondPage = HotbarWheelView.layout(640, 360, 20, 1);
+        HotbarWheelView.draw(new ImageCanvas(), secondPage, deck(3, 0, HotbarRules.Mode.SET), 13,
+                HotbarWheelView.Button.NONE, "", null, HotbarPainter.ICONS, texts("es_es"));
+    }
 }

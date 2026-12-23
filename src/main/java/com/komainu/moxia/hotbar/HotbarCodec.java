@@ -3,7 +3,6 @@ package com.komainu.moxia.hotbar;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -79,7 +78,7 @@ public final class HotbarCodec {
         String json = inflate(compressed);
         List<SavedHotbar> hotbars = new ArrayList<>();
         try {
-            JsonElement root = JsonParser.parseString(json);
+            JsonElement root = HotbarJson.parse(json);
             JsonArray array = root.getAsJsonObject().getAsJsonArray("hotbars");
             if (array == null) {
                 throw new IllegalArgumentException("El código no lleva barras");
