@@ -211,6 +211,13 @@ public final class SurfacePalette {
         return new SurfacePalette(text, builder);
     }
 
+    /** Si el texto es una paleta de superficie (empieza por un preajuste o una clave) y no una lista de bloques. */
+    public static boolean names(String input) {
+        String first = input.strip().split(",", 2)[0].strip();
+        return PRESETS.containsKey(normalizeName(first))
+                || first.indexOf(':') > 0 && isKey(first.substring(0, first.indexOf(':')));
+    }
+
     private static String normalizeName(String text) {
         return text.toLowerCase(Locale.ROOT).replace("á", "a").replace("é", "e").replace("í", "i")
                 .replace("ó", "o").replace("ú", "u");

@@ -239,7 +239,8 @@ public final class HelpTopics {
                             "Ejemplo: vela suave entre tres curvas, de 2 de grosor y con piezas")
             )),
             new Topic("terrain", "Terraformado", List.of("terreno", "terraformar", "rampa", "rio", "canon",
-                    "relieve", "relief", "paint", "sellos", "heightmap", "cordillera", "costa", "valle"), List.of(
+                    "relieve", "relief", "paint", "sellos", "heightmap", "vdm", "voladizo", "cordillera", "costa",
+                    "valle"), List.of(
                     new Entry("/komaedit pincel heightmap <sello> [radio] [altura] [sumar|restar|maximo|aplanar|"
                             + "suavizar] [paleta|auto] [-i intensidad] [-r mirada|azar|grados] [-x variación] "
                             + "[-s semilla] [-k] [-m máscara] [-c neutro] [-p]",
@@ -248,6 +249,14 @@ public final class HelpTopics {
                             "Ejemplo: montañas a su altura natural, con hierba, roca y nieve arriba"),
                     new Entry("/komaedit pincel heightmap cordillera 30 maximo",
                             "Ejemplo: una cordillera larga a varios clics sin que se apilen"),
+                    new Entry("/komaedit pincel vdm <nombre> [radio] [fuerza] [paleta|bloques|auto] [-f fundir] "
+                            + "[-r mirada|azar|grados] [-x variación] [-s semilla] [-k] [-m máscara] [-p]",
+                            "Relieve con voladizos en suelos, paredes y techos: 8 formas y los EXR de"
+                                    + " config/komaedit/vdm (F: gira 90°)"),
+                    new Entry("/komaedit pincel vdm cornisa 16",
+                            "Ejemplo: una cornisa; mira a la pared de un acantilado y pulsa"),
+                    new Entry("/komaedit pincel vdm arco 20 100 alpino -f 80",
+                            "Ejemplo: un arco de roca con hierba arriba y el pie muy fundido"),
                     new Entry("/komaedit pincel pintar [paleta] [radio] [huella|altura|pendiente|ruido] [fuerza] "
                             + "[-h huella] [-s semilla] [-k] [-e espaciado] [-u dureza] [-j variación] [-d capas] "
                             + "[-t] [-c] [-x] [-b bloques] [-m máscara] [-y desde..hasta] [-a grados..grados] "
@@ -349,7 +358,7 @@ public final class HelpTopics {
                     new Entry("/komaedit pincel <tipo> [opciones]",
                             "Liga un pincel al objeto de la mano (alias ezbrush): paletteshift, gradient, "
                                     + "gradientstroke, petalpainter, place, scatter, array, tree, rock, biome, "
-                                    + "heightmap, stamp, sculpt, paint, zone y retocar"),
+                                    + "heightmap, vdm, stamp, sculpt, paint, zone y retocar"),
                     new Entry("/komaedit pincel gradient ##Magma 8 tapered 0.5 -p",
                             "Ejemplo: degradado con holograma; -p deja verlo antes de aplicarlo"),
                     new Entry("/komaedit pincel aplicar|cancelar", "Aplica o descarta el holograma del pincel"),

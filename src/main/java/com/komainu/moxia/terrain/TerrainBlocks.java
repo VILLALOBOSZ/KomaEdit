@@ -57,7 +57,7 @@ public final class TerrainBlocks {
      * Estado de un id. Los que no venían en la paleta (los que copia {@code conservar}) se buscan en el registro de
      * WorldEdit, que solo se lee.
      */
-    BlockState state(String id) {
+    public BlockState state(String id) {
         BlockState state = states.get(id);
         if (state != null) {
             return state;
