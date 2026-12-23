@@ -21,6 +21,7 @@ import com.sk89q.worldedit.regions.selector.ConvexPolyhedralRegionSelector;
 import com.sk89q.worldedit.regions.selector.Polygonal2DRegionSelector;
 import com.sk89q.worldedit.regions.selector.SphereRegionSelector;
 import com.sk89q.worldedit.regions.selector.limit.SelectorLimits;
+import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
@@ -28,6 +29,7 @@ import net.minecraft.util.Formatting;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -179,7 +181,7 @@ public final class SuperwandManager {
         }
         double distance = Math.max(1.0, distance(player, reference));
         BlockVector3 held = SuperwandPoints.heldAt(eye.x, eye.y, eye.z, look.x, look.y, look.z, distance);
-        state.grab = new Grab(index, distance, held);
+        state.grab = new Grab(index, distance, held, player.getServerWorld().getRegistryKey());
         if (index >= 0) {
             state.points.set(index, held);
         } else {
@@ -203,6 +205,11 @@ public final class SuperwandManager {
             if (player == null) {
                 continue;
             }
+            if (!state.grab.world.equals(player.getServerWorld().getRegistryKey())) {
+                // Lo agarrado se quedó en la otra dimensión: aquí sus coordenadas no valen.
+                state.grab = null;
+                continue;
+            }
             Vec3d eye = player.getEyePos();
             Vec3d look = player.getRotationVector();
             BlockVector3 held = SuperwandPoints.heldAt(eye.x, eye.y, eye.z, look.x, look.y, look.z,
@@ -216,7 +223,7 @@ public final class SuperwandManager {
                 BlockVector3 delta = held.subtract(state.grab.held);
                 state.points.translate(delta.x(), delta.y(), delta.z());
             }
-            state.grab = new Grab(state.grab.index, state.grab.distance, held);
+            state.grab = new Grab(state.grab.index, state.grab.distance, held, state.grab.world);
             try {
                 sync(player, state, null);
             } catch (RuntimeException exception) {
@@ -375,6 +382,6 @@ public final class SuperwandManager {
         private String signature;
     }
 
-    private record Grab(int index, double distance, BlockVector3 held) {
+    private record Grab(int index, double distance, BlockVector3 held, RegistryKey<World> world) {
     }
 }

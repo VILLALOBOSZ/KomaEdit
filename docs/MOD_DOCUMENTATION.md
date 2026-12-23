@@ -3904,6 +3904,7 @@ Los pinceles de ezEdits (`//ezbrush`) dentro del sistema de brochas de KomaEdit:
 - **Ruido:** `-n` acepta el [ruido configurable](#ruido-configurable) y los [ruidos guardados](#ruidos-guardados), y `-z` multiplica las coordenadas antes de muestrearlo. Sin `-n` el ruido es blanco por bloque: cada bloque tira su propio dado.
 - **Piezas (`-w`):** con `-w` los pinceles de paleta también pintan losas y escaleras, cambiándolas por la losa o escalera del material de la paleta (la misma que usa el modo [losas y escaleras](#losas-y-escaleras-en-la-superficie): por nombre o del color más parecido) y conservando su forma, orientación y anegado. Sin `-w` las piezas no se tocan.
 - Lo que no es un cubo entero (flores, vallas, antorchas, carteles…) nunca se pinta.
+- **Puntos por dimensión:** los puntos que marca un pincel (la dirección del degradado, el trazo de `gradientstroke` y `array`, el primer clic de `ViewDiff`) son de la dimensión donde se marcaron: en otra se empieza de cero y al volver siguen ahí.
 - Con KomaEdit solo en el servidor (cliente vanilla) el pincel responde al clic derecho y al izquierdo sobre bloques al alcance; la F y el clic izquierdo a distancia necesitan el mod en el cliente.
 
 ### Rendimiento y limitaciones
