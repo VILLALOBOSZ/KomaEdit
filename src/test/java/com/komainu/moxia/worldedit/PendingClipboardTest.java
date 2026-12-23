@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * herramientas leían el portapapeles crudo de la sesión y se saltaban el giro pendiente, que sí aplican
  * {@code paste}, escalar, los planos y la reconstrucción.
  */
-class PendingClipboardTest {
+public class PendingClipboardTest {
     /** Lugares que pueden leer el portapapeles sin el giro pendiente, con el porqué. */
     private static final Map<String, String> RAW_ALLOWED = Map.of(
             "worldedit/ez/EzMaskParser.java", "#clipblocks solo mira qué bloques contiene el portapapeles");
@@ -96,7 +96,7 @@ class PendingClipboardTest {
                 .contains("PendingClipboard.of(context(player).session().getClipboard())"));
     }
 
-    private static Clipboard boxed(List<Transform> applied, BlockVector3 minimum, BlockVector3 maximum) {
+    static Clipboard boxed(List<Transform> applied, BlockVector3 minimum, BlockVector3 maximum) {
         CuboidRegion region = new CuboidRegion(minimum, maximum);
         return (Clipboard) Proxy.newProxyInstance(Clipboard.class.getClassLoader(), new Class<?>[]{Clipboard.class},
                 (proxy, method, arguments) -> switch (method.getName()) {
@@ -111,6 +111,14 @@ class PendingClipboardTest {
                     case "toString" -> "portapapeles de prueba";
                     default -> throw new UnsupportedOperationException(method.getName());
                 });
+    }
+
+    /** Un {@code //copy} de esas medidas con un {@code //rotate 90} pendiente; {@code applied} apunta si se gira. */
+    public static ClipboardHolder rotated(List<Transform> applied, int sizeX, int sizeY, int sizeZ) {
+        ClipboardHolder holder = new ClipboardHolder(boxed(applied, BlockVector3.at(0, 0, 0),
+                BlockVector3.at(sizeX - 1, sizeY - 1, sizeZ - 1)));
+        holder.setTransform(new AffineTransform().rotateY(90));
+        return holder;
     }
 
     private static Clipboard fake(List<Transform> applied, Clipboard result) {

@@ -8,6 +8,7 @@ import com.komainu.moxia.persistence.QuietMode;
 import com.komainu.moxia.placement.PlacementService;
 import com.komainu.moxia.preview.PlanPreviews;
 import com.komainu.moxia.progress.ProgressLine;
+import com.komainu.moxia.worldedit.PendingClipboard;
 import com.komainu.moxia.worldedit.WorldEditService;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -15,7 +16,6 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.sk89q.worldedit.EmptyClipboardException;
-import com.sk89q.worldedit.WorldEditException;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.regions.Region;
@@ -87,11 +87,7 @@ public final class PasteCommands {
             Flags flags = Flags.parse(input);
             Clipboard clipboard = clipboard(player);
             Region region = clipboard.getRegion();
-            BlockVector3 size = region.getMaximumPoint().subtract(region.getMinimumPoint()).add(1, 1, 1);
-            if ((long) size.x() * size.y() * size.z() > PlacementService.MAX_STRUCTURE_VOLUME) {
-                throw new IllegalArgumentException("El portapapeles supera " + ProgressLine.group(
-                        PlacementService.MAX_STRUCTURE_VOLUME) + " bloques de caja");
-            }
+            BlockVector3 size = size(region);
             BlockVector3 target = flags.atOrigin() ? clipboard.getOrigin()
                     : BlockVector3.at(player.getBlockX(), player.getBlockY(), player.getBlockZ());
             BlockVector3 offset = target.subtract(clipboard.getOrigin());
@@ -134,15 +130,20 @@ public final class PasteCommands {
         } catch (EmptyClipboardException exception) {
             throw new IllegalArgumentException("El portapapeles está vacío: copia algo con //copy", exception);
         }
-        Clipboard clipboard = holder.getClipboard();
-        if (!holder.getTransform().isIdentity()) {
-            try {
-                clipboard = clipboard.transform(holder.getTransform());
-            } catch (WorldEditException exception) {
-                throw new IllegalArgumentException("No se pudo girar el portapapeles: " + exception.getMessage(),
-                        exception);
-            }
+        return clipboard(holder);
+    }
+
+    /** Si no cabe se dice antes de girarlo: girar copia el portapapeles entero en el hilo del servidor. */
+    static Clipboard clipboard(ClipboardHolder holder) {
+        BlockVector3 size = size(PendingClipboard.region(holder));
+        if ((long) size.x() * size.y() * size.z() > PlacementService.MAX_STRUCTURE_VOLUME) {
+            throw new IllegalArgumentException("El portapapeles supera " + ProgressLine.group(
+                    PlacementService.MAX_STRUCTURE_VOLUME) + " bloques de caja");
         }
-        return clipboard;
+        return PendingClipboard.of(holder);
+    }
+
+    private static BlockVector3 size(Region region) {
+        return region.getMaximumPoint().subtract(region.getMinimumPoint()).add(1, 1, 1);
     }
 }
