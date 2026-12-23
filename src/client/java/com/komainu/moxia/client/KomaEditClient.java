@@ -19,7 +19,6 @@ import com.komainu.moxia.recipe.InstanceCatalogPayload;
 import com.komainu.moxia.ui.QuickBuildPayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -37,6 +36,7 @@ public final class KomaEditClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        ClientLeave.install();
         ClientPlayNetworking.registerGlobalReceiver(
                 PathHologramPayload.ID,
                 (payload, context) -> {
@@ -68,19 +68,32 @@ public final class KomaEditClient implements ClientModInitializer {
                 BlueprintPayloads.Thumbnail.ID,
                 (payload, context) -> context.client().execute(() -> ClientBlueprintCatalog.receive(payload.chunk()))
         );
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+        ClientPlayNetworking.registerGlobalReceiver(
+                com.komainu.moxia.terrain.StampPayloads.StampsCatalog.ID,
+                (payload, context) -> context.client().execute(
+                        () -> com.komainu.moxia.client.terrain.ClientStampCatalog.update(payload))
+        );
+        ClientPlayNetworking.registerGlobalReceiver(
+                com.komainu.moxia.terrain.StampPayloads.StampsPreview.ID,
+                (payload, context) -> context.client().execute(
+                        () -> com.komainu.moxia.client.terrain.ClientStampCatalog.receive(payload.preview()))
+        );
+        com.komainu.moxia.client.blueprint.ClientSchematicFiles.register();
+        ClientLeave.register("pantalla del Studio", () -> {
+            MinecraftClient client = MinecraftClient.getInstance();
             if (client.currentScreen instanceof ProceduralStudioScreen) {
                 client.setScreen(null);
             }
-            ProceduralStudioScreen.resetSession();
-            PathHologramRenderer.clear();
-            EditorOverlayRenderer.clear();
-            ProceduralPreviewRenderer.clear();
-            PathCaptureHud.clear();
-            ClientRecipeCatalog.clear();
-            ClientInstanceCatalog.clear();
-            client.execute(ClientBlueprintCatalog::clear);
         });
+        ClientLeave.register("Studio", ProceduralStudioScreen::resetSession);
+        ClientLeave.register("trayectoria", PathHologramRenderer::clear);
+        ClientLeave.register("editor", EditorOverlayRenderer::clear);
+        ClientLeave.register("holograma", ProceduralPreviewRenderer::clear);
+        ClientLeave.register("captura de trayectoria", PathCaptureHud::clear);
+        ClientLeave.register("recetas", ClientRecipeCatalog::clear);
+        ClientLeave.register("instancias", ClientInstanceCatalog::clear);
+        ClientLeave.register("planos", ClientBlueprintCatalog::clear);
+        ClientLeave.register("sellos", com.komainu.moxia.client.terrain.ClientStampCatalog::clear);
         WorldRenderEvents.AFTER_ENTITIES.register(PathHologramRenderer::render);
         WorldRenderEvents.AFTER_ENTITIES.register(EditorOverlayRenderer::render);
         WorldRenderEvents.AFTER_TRANSLUCENT.register(ProceduralPreviewRenderer::render);
@@ -104,12 +117,14 @@ public final class KomaEditClient implements ClientModInitializer {
         com.komainu.moxia.client.hotbar.HotbarControls.register();
         com.komainu.moxia.client.gui.studio.ToolClientState.register();
         com.komainu.moxia.client.gui.studio.LiveClient.register();
+        ButtonCommandClient.register();
         com.komainu.moxia.client.share.ClientShare.register();
         WorldFeedbackClient.register();
         com.komainu.moxia.client.gizmo.GhostClient.register();
         com.komainu.moxia.client.display.DisplayEditorClient.register();
         com.komainu.moxia.client.utility.UtilitiesClient.register();
         com.komainu.moxia.client.reference.ReferenceClient.register();
+        LeftClick.register();
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openEditor.wasPressed()) {
                 openEditor(client);
@@ -152,9 +167,7 @@ public final class KomaEditClient implements ClientModInitializer {
     }
 
     private static void togglePathCapture(MinecraftClient client) {
-        if (client.player != null && client.player.networkHandler != null) {
-            client.player.networkHandler.sendChatCommand("komaedit path mode toggle");
-        }
+        ButtonCommandClient.send(client, "komaedit path mode toggle");
     }
 
     /** Los ajustes de lo que se ve en el mundo; después del comando, para que el chat no la cierre. */

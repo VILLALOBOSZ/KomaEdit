@@ -131,6 +131,16 @@ class BlockSetRegionTest {
     }
 
     @Test
+    void aHugeExpandStopsAtTheLimit() {
+        BlockSetRegion region = new BlockSetRegion(null, BlockSet.box(0, 64, 0, 0, 64, 0), 1_000);
+        // Antes se añadían los sesenta millones y se miraba el máximo después: el servidor se quedaba sin memoria.
+        RegionOperationException failure = assertThrows(RegionOperationException.class,
+                () -> region.expand(BlockVector3.at(60_000_000, 0, 0)));
+        assertTrue(String.valueOf(failure.getMessage()).contains("1000"), String.valueOf(failure.getMessage()));
+        assertEquals(1, region.blocks().size());
+    }
+
+    @Test
     void theSelectorTurnsIntoABoxWithTheWand() throws Exception {
         BlockSetSelector selector = new BlockSetSelector(null, lShape(), 1_000);
         assertTrue(selector.isDefined());

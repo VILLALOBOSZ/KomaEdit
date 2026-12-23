@@ -28,6 +28,8 @@ final class TubeVoxelizer {
      */
     private static final double BALANCED_CLEARANCE = 0.6;
     private static final double HIGH_CLEARANCE = 1.15;
+    private static final String TOO_BIG = "La figura es demasiado voluminosa para el espacio de tubo; "
+            + "reduce el radio o la longitud del recorrido";
 
     private TubeVoxelizer() {
     }
@@ -40,10 +42,6 @@ final class TubeVoxelizer {
     ) {
         Evaluator evaluator = new Evaluator(line, settings, shape);
         LongArrayList bricks = markBricks(line, settings, shape);
-        if ((long) bricks.size() * BRICK_SIZE * BRICK_SIZE * BRICK_SIZE > MAX_CANDIDATES) {
-            throw new IllegalArgumentException("La figura es demasiado voluminosa para el espacio de tubo; "
-                    + "reduce el radio o la longitud del recorrido");
-        }
         LongOpenHashSet blocks = new LongOpenHashSet();
         int checked = 0;
         for (int index = 0; index < bricks.size(); index++) {
@@ -91,10 +89,11 @@ final class TubeVoxelizer {
         int stride = Math.max(1, (int) Math.floor(spacing / TubeCenterline.STEP));
         for (int index = 0; index < line.count; index += stride) {
             markSphere(seen, ordered, line.px[index], line.py[index], line.pz[index],
-                    line.radius[index] * reach + 1.0 + stride * TubeCenterline.STEP);
+                    line.radius[index] * reach + 1.0 + stride * TubeCenterline.STEP, TOO_BIG);
         }
         int last = line.count - 1;
-        markSphere(seen, ordered, line.px[last], line.py[last], line.pz[last], line.radius[last] * reach + 1.0);
+        markSphere(seen, ordered, line.px[last], line.py[last], line.pz[last], line.radius[last] * reach + 1.0,
+                TOO_BIG);
         double extension = line.closed ? 0.0 : settings.endMode() == TubeSettings.EndMode.FLAT
                 ? shape.overhang()
                 : settings.endMode().extension();
@@ -121,17 +120,24 @@ final class TubeVoxelizer {
                     line.px[index] + line.tx[index] * along * direction,
                     line.py[index] + line.ty[index] * along * direction,
                     line.pz[index] + line.tz[index] * along * direction,
-                    radius * reach + 1.5);
+                    radius * reach + 1.5, TOO_BIG);
         }
     }
 
+    /**
+     * Marca los ladrillos que toca una esfera. El tope y la cancelación se miran aquí: con radios de cientos de bloques
+     * marcar es lo que más tarda, y mirarlos al acabar dejaba un worker ocupado más de un minuto.
+     *
+     * @param tooBig lo que se dice al pasar de {@link #MAX_CANDIDATES} bloques
+     */
     static void markSphere(
             LongOpenHashSet seen,
             LongArrayList ordered,
             double x,
             double y,
             double z,
-            double radius
+            double radius,
+            String tooBig
     ) {
         int minimumX = (int) Math.floor(x - radius) >> BRICK_SHIFT;
         int maximumX = (int) Math.floor(x + radius) >> BRICK_SHIFT;
@@ -143,6 +149,9 @@ final class TubeVoxelizer {
         for (int brickX = minimumX; brickX <= maximumX; brickX++) {
             double dx = axisGap(x, brickX);
             for (int brickY = minimumY; brickY <= maximumY; brickY++) {
+                if (Thread.currentThread().isInterrupted()) {
+                    throw new CancellationException();
+                }
                 double dy = axisGap(y, brickY);
                 if (dx * dx + dy * dy > squared) {
                     continue;
@@ -155,6 +164,9 @@ final class TubeVoxelizer {
                     long key = PackedBlockPlan.pack(brickX, brickY, brickZ);
                     if (seen.add(key)) {
                         ordered.add(key);
+                        if ((long) ordered.size() * BRICK_SIZE * BRICK_SIZE * BRICK_SIZE > MAX_CANDIDATES) {
+                            throw new IllegalArgumentException(tooBig);
+                        }
                     }
                 }
             }

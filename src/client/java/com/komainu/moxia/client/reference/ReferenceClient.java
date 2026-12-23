@@ -1,6 +1,7 @@
 package com.komainu.moxia.client.reference;
 
 import com.komainu.moxia.KomaEditMod;
+import com.komainu.moxia.client.ClientLeave;
 import com.komainu.moxia.client.gizmo.GhostClient;
 import com.komainu.moxia.client.mixin.GameRendererAccessor;
 import com.komainu.moxia.client.world.GizmoRenderer;
@@ -27,7 +28,6 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.Screen;
@@ -43,7 +43,6 @@ import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
@@ -74,6 +73,7 @@ public final class ReferenceClient {
 
     private static ReferenceSet set = ReferenceSet.EMPTY;
     private static String worldKey;
+    private static boolean readable = true;
     private static boolean dirty;
     private static long dirtyAt;
     private static String editing;
@@ -92,10 +92,9 @@ public final class ReferenceClient {
         openKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.komaedit.reference_open",
                 InputUtil.Type.KEYSYM, InputUtil.UNKNOWN_KEY.getCode(), "category.komaedit"));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> client.execute(() -> join(client)));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(ReferenceClient::leave));
+        ClientLeave.register("referencias", ReferenceClient::leave);
         WorldRenderEvents.LAST.register(ReferenceClient::renderWorld);
         ClientTickEvents.END_CLIENT_TICK.register(ReferenceClient::tick);
-        ClientPreAttackCallback.EVENT.register((client, player, clickCount) -> onAttack(client, clickCount));
         ReferenceWindows.register();
         // Bajo /kegui, como el resto de lo que atiende el propio cliente (también si lo manda el Studio).
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> dispatcher.register(
@@ -174,8 +173,17 @@ public final class ReferenceClient {
     private static void join(MinecraftClient client) {
         save();
         worldKey = key(client);
-        set = load(worldKey);
         dirty = false;
+        readable = true;
+        try {
+            set = ReferenceSet.load(file(worldKey));
+        } catch (IOException exception) {
+            // No se pudo leer (ni apartar): hasta volver a entrar no se guarda nada encima.
+            KomaEditMod.LOGGER.warn("Could not read the reference images of {}; they will not be saved", worldKey,
+                    exception);
+            set = ReferenceSet.EMPTY;
+            readable = false;
+        }
     }
 
     private static void leave() {
@@ -205,22 +213,9 @@ public final class ReferenceClient {
         return folder().resolve(ReferenceFiles.WORLDS).resolve(key + ".json");
     }
 
-    private static ReferenceSet load(String key) {
-        Path file = file(key);
-        if (!Files.isRegularFile(file)) {
-            return ReferenceSet.EMPTY;
-        }
-        try {
-            return ReferenceSet.parse(Files.readString(file, StandardCharsets.UTF_8));
-        } catch (IOException | RuntimeException exception) {
-            KomaEditMod.LOGGER.warn("Could not read the reference images of {}", key, exception);
-            return ReferenceSet.EMPTY;
-        }
-    }
-
     /** Guarda lo abierto en este mundo si cambió. */
     public static void save() {
-        if (!dirty || worldKey == null) {
+        if (!dirty || !readable || worldKey == null) {
             return;
         }
         dirty = false;
@@ -396,8 +391,11 @@ public final class ReferenceClient {
         return new GizmoMath.Ray(new Vec3(position.x, position.y, position.z), new Vec3(look.x, look.y, look.z));
     }
 
-    /** Clic izquierdo: agarra la pieza bajo el punto de mira; mientras se arrastra no se rompe nada. */
-    private static boolean onAttack(MinecraftClient client, int clickCount) {
+    /**
+     * Clic izquierdo ({@link com.komainu.moxia.client.LeftClick}): agarra la pieza bajo el punto de mira; mientras se
+     * arrastra no se rompe nada.
+     */
+    public static boolean onAttack(MinecraftClient client, int clickCount) {
         if (!interactive(client)) {
             return false;
         }

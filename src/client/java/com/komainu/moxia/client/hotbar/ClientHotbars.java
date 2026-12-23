@@ -58,6 +58,9 @@ public final class ClientHotbars {
         ENTRIES.clear();
         order = List.of();
         active = "";
+        autosave = true;
+        permitted = false;
+        give = false;
         known = false;
         version++;
     }

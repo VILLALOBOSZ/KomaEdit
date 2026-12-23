@@ -238,6 +238,47 @@ class RoofGeneratorTest {
         }
     }
 
+    /**
+     * {@code -h} es la altura de la cúspide sobre lo alto de los muros, como en la cúpula y la pagoda. En el cono y la
+     * aguja la pendiente se calculaba con el radio que incluye el alero, y la cúspide salía unos 3 bloques más baja
+     * ({@code roof spire -lados 8 -h 12} de la documentación, sobre una torre de 8×8, llegaba a 9).
+     */
+    @Test
+    void roundRoofsReachTheRequestedHeight() {
+        for (int side : new int[]{8, 9, 12}) {
+            Footprint tower = Footprint.rectangle(0, 0, side - 1, side - 1, BASE);
+            for (String type : List.of("dome", "cone", "spire", "spire -lados 4", "spire -lados 6")) {
+                for (int overhang = 0; overhang <= 2; overhang++) {
+                    for (int height : new int[]{6, 12, 20}) {
+                        String flags = type + " -h " + height + " -a " + overhang;
+                        RoofResult result = roof(tower, flags);
+                        int reached = result.roofMaxY() - BASE;
+                        assertTrue(Math.abs(reached - height) <= 1, flags + " en " + side + "×" + side
+                                + ": la cúspide queda a " + reached);
+                    }
+                }
+            }
+        }
+    }
+
+    /** En una planta alargada la pirámide no llega a los extremos: cuelga por debajo del muro y lo dejaba abierto. */
+    @Test
+    void fourSidedSpiresCoverLongPlans() {
+        for (int[] plan : new int[][]{{9, 9}, {15, 9}, {9, 20}, {24, 7}}) {
+            Footprint tower = Footprint.rectangle(0, 0, plan[0] - 1, plan[1] - 1, BASE);
+            for (String flags : List.of("spire -lados 4", "spire -lados 4 -a 0", "spire -lados 4 -p 1:1 -a 3",
+                    "spire -lados 4 -h 12", "spire", "cone")) {
+                RoofResult result = roof(tower, flags);
+                for (int x = 0; x < plan[0]; x++) {
+                    for (int z = 0; z < plan[1]; z++) {
+                        assertTrue(topLevel(result, x, z) >= BASE, flags + " en " + plan[0] + "×" + plan[1]
+                                + ": el muro queda abierto en " + x + "," + z);
+                    }
+                }
+            }
+        }
+    }
+
     @Test
     void dormersKeepTheAtticSealed() {
         Footprint house = Footprint.rectangle(0, 0, 16, 10, BASE);

@@ -113,4 +113,17 @@ class DisplayCardTest {
         assertEquals(ToolCategory.BUILDINGS, ToolCatalog.categoryOf(card));
         assertEquals("komaedit display edit on", card.selectCommand(), "elegirla abre el editor");
     }
+
+    /** Lo que empieza por «-» lo leía el servidor como una bandera: «Bandera desconocida: -». */
+    @Test
+    void aTextThatStartsWithADashIsNotAFlag() {
+        DisplayCard card = card();
+        for (String written : new String[]{"- Tienda -", "-s", "-c rojo", "-5 grados"}) {
+            String command = card.command(card.defaults().with("kind", "text").with("display_text", written), false);
+            DisplayText text = DisplayText.parse(command.substring("komaedit display text ".length()));
+            assertEquals(written, text.plain(), command);
+            assertFalse(text.shadow(), command);
+            assertEquals(1, text.spans().size(), command);
+        }
+    }
 }

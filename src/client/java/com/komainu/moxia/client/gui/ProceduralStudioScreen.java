@@ -2,6 +2,7 @@ package com.komainu.moxia.client.gui;
 
 import com.komainu.moxia.brush.BrushInput;
 import com.komainu.moxia.brush.BrushToolPayload;
+import com.komainu.moxia.client.ButtonCommandClient;
 import com.komainu.moxia.client.display.DisplayEditorClient;
 import com.komainu.moxia.client.gizmo.GhostClient;
 import com.komainu.moxia.client.gui.studio.ClientStudioAim;
@@ -21,6 +22,7 @@ import com.komainu.moxia.selection.LassoCamera;
 import com.komainu.moxia.selection.LassoPolygon;
 import com.komainu.moxia.selection.SelectionCombine;
 import com.komainu.moxia.selection.SelectionPayloads;
+import com.komainu.moxia.studio.HeldKey;
 import com.komainu.moxia.studio.tools.SelectionCard;
 import com.komainu.moxia.studio.ui.FigureStages;
 import com.komainu.moxia.studio.ui.StudioKey;
@@ -35,10 +37,13 @@ import com.komainu.moxia.studio.world.PathDrag;
 import com.komainu.moxia.studio.world.SelectionStroke;
 import net.minecraft.block.BlockState;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.render.Camera;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
 import net.minecraft.util.hit.BlockHitResult;
@@ -70,6 +75,12 @@ public final class ProceduralStudioScreen extends Screen {
     private StudioUi ui;
     private DrawContextCanvas canvas;
     private ClientStudioHost host;
+    /**
+     * Si ya se hizo lo de abrir el Studio: {@link #init()} vuelve a correr al cambiar el tamaño de la ventana (sin
+     * {@link #removed()}), pero al volver de una pantalla hija (Referencias) sobre esta misma instancia, tras
+     * {@code removed()}, hay que abrirlo otra vez.
+     */
+    private boolean opened;
     private boolean cameraDragging;
     private boolean draggingPoint;
     private int draggedPoint = -1;
@@ -90,6 +101,8 @@ public final class ProceduralStudioScreen extends Screen {
     private static final long BOX_SEND_MILLIS = 60L;
     private long lastBoxSend;
     private boolean boxPending;
+    private final HeldKey sneak = held(MinecraftClient.getInstance().options.sneakKey);
+    private final HeldKey sprint = held(MinecraftClient.getInstance().options.sprintKey);
 
     public ProceduralStudioScreen() {
         super(Text.translatable("gui.komaedit.title"));
@@ -118,8 +131,19 @@ public final class ProceduralStudioScreen extends Screen {
         canvas = new DrawContextCanvas(textRenderer);
         ui = new StudioUi(canvas);
         host = new ClientStudioHost(client, view, this::close);
+        // Minecraft rehace la pantalla (init) con cada cambio de tamaño de la ventana: arrastrar su borde la rehacía
+        // decenas de veces por segundo y cada vez mandaba la captura de trayectoria y la receta, hasta agotar el freno
+        // de los botones del servidor. Lo de abrir, una vez.
+        if (!opened) {
+            opened = true;
+            open();
+        }
+    }
+
+    /** Lo que se hace al abrir el Studio: la captura de trayectoria, la receta en curso y el catálogo si hace falta. */
+    private void open() {
         ClientStudioHost.clearNames();
-        sendCommand("komaedit path mode on");
+        ButtonCommandClient.send(client, "komaedit path mode on");
         ClientPlayNetworking.send(new RecipeActionPayload(RecipeActionPayload.SYNC, view.figure().draft()));
         if (view.stage() == StudioStage.BLUEPRINTS) {
             view.blueprints().opened(host);
@@ -150,6 +174,8 @@ public final class ProceduralStudioScreen extends Screen {
 
     @Override
     public void removed() {
+        // Lo de cerrar (path mode off) ya va abajo: si vuelve a mostrarse (de Referencias), init() lo abre de nuevo.
+        opened = false;
         releaseMovementKeys();
         EditorOverlayRenderer.clear();
         view.closed(host);
@@ -161,7 +187,7 @@ public final class ProceduralStudioScreen extends Screen {
             ClientPlayNetworking.send(new SelectionPayloads.Brush(SelectionPayloads.Brush.END, 0, BlockPos.ORIGIN, 0, 0,
                     false));
         }
-        sendCommand("komaedit path mode off");
+        ButtonCommandClient.send(client, "komaedit path mode off");
         // Fuera del Studio todo vuelve a ir donde se mira.
         ClientStudioAim.clear();
         DisplayEditorClient.studioClosed();
@@ -478,13 +504,14 @@ public final class ProceduralStudioScreen extends Screen {
             return;
         }
         if (stroke.press(array(hit.getBlockPos()), System.currentTimeMillis())) {
-            paint(hit);
+            paint(hit, true);
         }
     }
 
-    private void paint(BlockHitResult hit) {
+    private void paint(BlockHitResult hit, boolean pressed) {
         ClientStudioAim.send(hit);
-        ClientPlayNetworking.send(new BrushToolPayload(BrushInput.of(BrushInput.Base.RIGHT, hasShiftDown())));
+        ClientPlayNetworking.send(new BrushToolPayload(BrushInput.of(BrushInput.Base.RIGHT, hasShiftDown()),
+                pressed));
         view.brushUsed();
     }
 
@@ -569,7 +596,7 @@ public final class ProceduralStudioScreen extends Screen {
         } else if (stroke.active()) {
             BlockHitResult hit = cursorHit(mouseX, mouseY);
             if (hit != null && stroke.drag(array(hit.getBlockPos()), System.currentTimeMillis())) {
-                paint(hit);
+                paint(hit, false);
             }
         } else if (lasso.active()) {
             lasso.add(mouseX, mouseY);
@@ -899,25 +926,33 @@ public final class ProceduralStudioScreen extends Screen {
         ClientPlayNetworking.send(new EditorActionPayload(action, index, position, draft.radius(), draft.pattern()));
     }
 
-    private void sendCommand(String command) {
-        if (client != null && client.player != null && client.player.networkHandler != null) {
-            client.player.networkHandler.sendChatCommand(command);
-        }
-    }
-
-    /** WASD, espacio, Mayús y Ctrl mueven al jugador; con {@code modifiersTaken}, Mayús y Ctrl no (son del lazo). */
+    /**
+     * Las teclas de moverse, saltar, agacharse y correr de Controles (WASD, espacio, Mayús y Ctrl de serie) mueven al
+     * jugador; con {@code modifiersTaken}, agacharse y correr no (Mayús y Ctrl son del lazo).
+     */
     private void updateMovementKeys(boolean modifiersTaken) {
         if (client == null) {
             return;
         }
         long window = client.getWindow().getHandle();
-        client.options.forwardKey.setPressed(down(window, GLFW.GLFW_KEY_W));
-        client.options.backKey.setPressed(down(window, GLFW.GLFW_KEY_S));
-        client.options.leftKey.setPressed(down(window, GLFW.GLFW_KEY_A));
-        client.options.rightKey.setPressed(down(window, GLFW.GLFW_KEY_D));
-        client.options.jumpKey.setPressed(down(window, GLFW.GLFW_KEY_SPACE));
-        client.options.sneakKey.setPressed(!modifiersTaken && down(window, GLFW.GLFW_KEY_LEFT_SHIFT));
-        client.options.sprintKey.setPressed(!modifiersTaken && down(window, GLFW.GLFW_KEY_LEFT_CONTROL));
+        client.options.forwardKey.setPressed(pressed(window, client.options.forwardKey));
+        client.options.backKey.setPressed(pressed(window, client.options.backKey));
+        client.options.leftKey.setPressed(pressed(window, client.options.leftKey));
+        client.options.rightKey.setPressed(pressed(window, client.options.rightKey));
+        client.options.jumpKey.setPressed(pressed(window, client.options.jumpKey));
+        sneak.hold(!modifiersTaken && pressed(window, client.options.sneakKey));
+        sprint.hold(!modifiersTaken && pressed(window, client.options.sprintKey));
+    }
+
+    private static HeldKey held(KeyBinding binding) {
+        return new HeldKey(binding::isPressed, binding::setPressed);
+    }
+
+    /** Si está pulsada la tecla del teclado que tiene asignada en Controles (las del ratón son del Studio). */
+    private static boolean pressed(long window, KeyBinding binding) {
+        InputUtil.Key key = KeyBindingHelper.getBoundKeyOf(binding);
+        return key.getCategory() == InputUtil.Type.KEYSYM && key.getCode() != InputUtil.UNKNOWN_KEY.getCode()
+                && down(window, key.getCode());
     }
 
     private void releaseMovementKeys() {
@@ -927,8 +962,8 @@ public final class ProceduralStudioScreen extends Screen {
         current.options.leftKey.setPressed(false);
         current.options.rightKey.setPressed(false);
         current.options.jumpKey.setPressed(false);
-        current.options.sneakKey.setPressed(false);
-        current.options.sprintKey.setPressed(false);
+        sneak.hold(false);
+        sprint.hold(false);
     }
 
     private static boolean down(long window, int key) {

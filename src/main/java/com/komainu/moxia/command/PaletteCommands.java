@@ -1,6 +1,8 @@
 package com.komainu.moxia.command;
 
-import com.komainu.moxia.worldedit.EditHistory;
+import com.komainu.moxia.edit.BatchEditService;
+import com.komainu.moxia.edit.PackedBlockPlan;
+import com.komainu.moxia.feedback.Feedback;
 import com.komainu.moxia.gradient.BlockSpec;
 import com.komainu.moxia.gradient.GradientPalette;
 import com.komainu.moxia.gradient.PaletteCodec;
@@ -10,6 +12,8 @@ import com.komainu.moxia.gradient.SavedPalettes;
 import com.komainu.moxia.gradient.ServerPalettes;
 import com.komainu.moxia.permission.KomaPermissions;
 import com.komainu.moxia.persistence.NamedDefinitions;
+import com.komainu.moxia.persistence.QuietMode;
+import com.komainu.moxia.preview.PlanPreviews;
 import com.komainu.moxia.progress.ProgressLine;
 import com.komainu.moxia.region.PaletteSwapOperation;
 import com.komainu.moxia.region.RegionOperationService;
@@ -23,16 +27,17 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.LiteralCommandNode;
-import com.sk89q.worldedit.EditSession;
 import com.sk89q.worldedit.function.pattern.Pattern;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.registry.state.Property;
 import com.sk89q.worldedit.world.block.BlockState;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
@@ -341,18 +346,24 @@ public final class PaletteCommands {
                     .toList();
             BlockPos feet = player.getBlockPos();
             BlockVector3 position = BlockVector3.at(feet.getX(), feet.getY(), feet.getZ()).add(step);
-            EditSession editSession = worldEdit.session().createEditSession(worldEdit.actor());
-            try {
-                for (Pattern pattern : patterns) {
-                    editSession.setBlock(position, pattern);
-                    position = position.add(step);
+            ServerWorld world = player.getServerWorld();
+            PackedBlockPlan.Builder builder = PackedBlockPlan.builder(patterns.size());
+            Long2ObjectOpenHashMap<Pattern> row = new Long2ObjectOpenHashMap<>();
+            for (Pattern pattern : patterns) {
+                // Hacia arriba o hacia abajo, lo que se sale del mundo no se coloca.
+                if (position.y() >= world.getBottomY() && position.y() < world.getTopY()) {
+                    builder.addPattern(position);
+                    row.put(PackedBlockPlan.pack(position.x(), position.y(), position.z()), pattern);
                 }
-            } finally {
-                editSession.close();
-                EditHistory.label(editSession, "Paleta");
-                worldEdit.session().remember(editSession);
+                position = position.add(step);
             }
-            EzCommandSupport.ok(player, "Paleta colocada: " + ProgressLine.group(patterns.size()) + " bloques · //undo para deshacer");
+            PackedBlockPlan plan = builder.build();
+            int queued = BatchEditService.submitStyled(player, plan,
+                    at -> row.get(PackedBlockPlan.pack(at.x(), at.y(), at.z())), "Paleta");
+            if (!PlanPreviews.holds(player.getUuid(), plan)) {
+                QuietMode.status(player, Feedback.line(Feedback.Level.OK, Feedback.format(
+                        "Colocando la paleta: %s bloques · //undo para deshacer", queued)));
+            }
             return 1;
         });
     }

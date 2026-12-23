@@ -32,7 +32,9 @@ import com.komainu.moxia.studio.ui.NumberView;
 import com.komainu.moxia.studio.ui.StudioIcons;
 import com.komainu.moxia.studio.ui.StudioImage;
 import com.komainu.moxia.studio.ui.StudioUi;
+import com.komainu.moxia.terrain.OwnStampSummary;
 import com.komainu.moxia.terrain.StampLibrary;
+import com.komainu.moxia.terrain.StampService;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -49,8 +51,8 @@ import static com.komainu.moxia.studio.ui.StudioTheme.*;
  * Etapa «Herramientas» del Studio. Sin herramienta elegida (o al pulsar su cabecera) se ve la cuadrícula de
  * herramientas con icono, por grupos y con buscador; al elegir una, la cuadrícula se pliega en una cabecera y
  * quedan a la vista sus ajustes: primero lo que se elige viendo (miniaturas), luego los esenciales y, plegado, el
- * resto. Construir (en el pie) manda la orden por el chat, igual que si se escribiera; el servidor la comprueba
- * con sus permisos.
+ * resto. Construir (en el pie) manda la orden que se escribiría (por el paquete de los botones, sin pasar por el
+ * chat); el servidor la comprueba con sus permisos, igual que si se escribiera.
  *
  * <p>No depende de Minecraft: dibuja con {@link StudioUi} y pide lo demás a su {@link Host}, así que la misma clase
  * la pinta el juego, la prueban los tests y la dibujan las maquetas.</p>
@@ -60,7 +62,7 @@ public final class ToolsPanel {
     public interface Host {
         String tr(String key, Object... arguments);
 
-        /** Manda una orden por el chat, sin barra. */
+        /** Manda una orden, sin barra, como si se escribiera (en el juego, por el paquete de los botones). */
         void send(String command);
 
         /** Abre la biblioteca de bloques (con {@code title} arriba) y entrega el elegido. */
@@ -104,6 +106,11 @@ public final class ToolsPanel {
 
         /** Donde el jugador hizo clic en el mundo con el Studio abierto ({x, y, z} del bloque), o {@code null}. */
         default int[] clickedSpot() {
+            return null;
+        }
+
+        /** Los sellos propios del servidor (la pestaña «Míos»), o {@code null} si el servidor no los manda. */
+        default OwnStampShelf ownStamps() {
             return null;
         }
 
@@ -186,6 +193,10 @@ public final class ToolsPanel {
     private String stampSearch = "";
     private String stampTab;
     private ToolAction namingAction;
+    /** Escribiendo el nombre del sello que se va a capturar (en «Míos»). */
+    private boolean capturingStamp;
+    /** El sello que se mandó capturar: al llegar al catálogo se elige. */
+    private String pendingCapture;
     private long lastRequest = Long.MIN_VALUE / 2;
     private long pendingSince;
     private long dirtySince = -1;
@@ -247,6 +258,7 @@ public final class ToolsPanel {
         if (remembered != null && selected == null) {
             selected = remembered;
             browsing = false;
+            openMode(remembered, host);
         }
     }
 
@@ -256,19 +268,27 @@ public final class ToolsPanel {
             stopEditing();
             selected = card;
             namingAction = null;
+            capturingStamp = false;
             biomeSearch = "";
             stampSearch = "";
-            // Las tarjetas que trabajan en un modo (el editor de displays) lo abren al elegirlas.
-            String command = card.selectCommand();
-            if (command != null && card.missingPermission(card.defaults(), host.context()) == null) {
-                send(host, command);
-            }
+            openMode(card, host);
         }
         browsing = false;
         search = "";
         host.preferences().pushToolRecent(card.id());
         host.preferences().setTool(card.id());
         host.savePreferences();
+    }
+
+    /**
+     * Las tarjetas que trabajan en un modo (el editor de displays) lo abren al elegirlas, y también al recuperarlas
+     * como la última elegida.
+     */
+    private void openMode(ToolCard card, Host host) {
+        String command = card.selectCommand();
+        if (command != null && card.missingPermission(card.defaults(), host.context()) == null) {
+            send(host, command);
+        }
     }
 
     /** Abre o cierra la cuadrícula de herramientas. */
@@ -835,7 +855,8 @@ public final class ToolsPanel {
      */
     private void drawProblem(StudioUi ui, Column column, Host host, ToolProblem problem) {
         String text = problemText(host, problem);
-        boolean path = problem.id().equals("no_path_or_selection") || problem.id().equals("loft_points");
+        boolean path = problem.id().equals("no_path_or_selection") || problem.id().equals("no_path_landform")
+                || problem.id().equals("loft_points");
         String action = path ? host.tr("gui.komaedit.tools.problem.go_path") : "";
         int actionWidth = action.isEmpty() ? 0 : ui.width(action) + 12;
         List<String> lines = ui.wrap(text, column.width() - 16 - actionWidth);
@@ -976,7 +997,9 @@ public final class ToolsPanel {
             }
             case ToolParam.Toggle toggle -> {
                 boolean on = current().toggle(toggle.id());
-                ui.toggle(column.next(row), label(host, toggle), on, !current().isDefault(toggle.id()))
+                String name = label(host, toggle);
+                ui.toggle(column.next(ui.toggleHeight(row, column.width(), name)), name, on,
+                                !current().isDefault(toggle.id()))
                         .tooltip(help(host, card, toggle))
                         .hint(host.tr("gui.komaedit.hint.toggle"))
                         .group("tools:" + toggle.id())
@@ -1016,11 +1039,11 @@ public final class ToolsPanel {
     }
 
     private void drawNumber(StudioUi ui, Column column, Host host, ToolCard card, ToolParam.Number number) {
-        Rect row = column.next(this.row);
+        NumberView view = numberView(host, card, number);
+        Rect row = column.next(ui.stepperHeight(this.row, column.width(), label(host, number), view.shortValue()));
         if (!ui.visible(row)) {
             return;
         }
-        NumberView view = numberView(host, card, number);
         String defaultText = number.auto() ? host.tr("gui.komaedit.tools.auto")
                 : number.unit().format(number.defaultValue(), number.decimals(), host::tr);
         String key = "tools:number:" + number.id();
@@ -1058,13 +1081,19 @@ public final class ToolsPanel {
 
     private void drawCycle(StudioUi ui, Column column, Host host, ToolCard card, ToolParam.Choice choice,
                            ToolsInfo info) {
-        Rect row = column.next(this.row);
+        List<String> options = options(choice, info);
+        String value = current().choice(choice.id());
+        // La opción más larga fija el sitio del valor: las flechas no se mueven al recorrerlas.
+        int widest = ui.width(optionLabel(choice, value, host));
+        for (String option : options) {
+            widest = Math.max(widest, ui.width(optionLabel(choice, option, host)));
+        }
+        String name = label(host, choice);
+        Rect row = column.next(ui.cycleHeight(this.row, column.width(), name, widest));
         if (!ui.visible(row)) {
             return;
         }
-        List<String> options = options(choice, info);
-        String value = current().choice(choice.id());
-        ui.cycle(row, label(host, choice), optionLabel(choice, value, host), !current().isDefault(choice.id()),
+        ui.cycle(row, name, optionLabel(choice, value, host), widest, !current().isDefault(choice.id()),
                         direction -> {
                             int index = Math.max(0, options.indexOf(current().choice(choice.id())));
                             set(current().with(choice.id(),
@@ -1189,21 +1218,33 @@ public final class ToolsPanel {
     }
 
     /**
-     * La galería de sellos de relieve: un buscador, la pestaña de categoría (o las favoritas) y sus miniaturas en
-     * color, con una estrella para marcar favoritos. Escribiendo se buscan en todas las categorías a la vez. En
-     * compacto no hay sitio para el buscador ni para la fila de la categoría: el título dice la categoría y sus ‹ ›
-     * pasan de página y, al acabar una categoría, a la siguiente.
+     * La galería de sellos de relieve: un buscador, la pestaña (las favoritas, «Míos» o una categoría) y sus
+     * miniaturas en color, con una estrella para marcar favoritos. Escribiendo se buscan en todas a la vez. «Míos» son
+     * los sellos propios del servidor; arriba lleva «Guardar la selección como sello». En compacto no hay sitio para
+     * el buscador ni para la fila de la categoría: el título dice la pestaña y sus ‹ › pasan de página y, al acabar
+     * una, a la siguiente.
      */
     private void drawStampGallery(StudioUi ui, Column column, Host host, ToolCard card, ToolParam.Choice choice,
                                   boolean compact) {
         String value = current().choice(choice.id());
-        boolean custom = !current().text("custom").isBlank();
+        String customText = current().text("custom").strip();
+        boolean custom = !customText.isEmpty();
         StudioPreferences preferences = host.preferences();
+        OwnStampShelf shelf = host.ownStamps();
+        if (shelf != null) {
+            shelf.refresh(false);
+        }
+        List<OwnStampSummary> own = shelf == null ? List.of() : shelf.list();
+        adoptCaptured(own);
+        customText = current().text("custom").strip();
+        custom = !customText.isEmpty();
+        boolean ownChosen = custom && StampGallery.isOwn(customText, own);
         List<String> favorites = preferences.stampFavorites();
-        List<String> tabs = StampGallery.tabs(favorites);
+        List<String> tabs = StampGallery.tabs(favorites, own);
         java.util.function.Function<String, String> text = name -> host.tr(choice.optionKey(name)) + " "
                 + host.tr(choice.optionKey(name) + ".help");
-        String tab = stampTab != null && tabs.contains(stampTab) ? stampTab : StampGallery.tabOf(value);
+        String tab = stampTab != null && tabs.contains(stampTab) ? stampTab
+                : StampGallery.tabOf(value, customText, own);
         boolean searching = !compact && !stampSearch.isEmpty();
         List<String> shown;
         GalleryLayout layout;
@@ -1211,20 +1252,25 @@ public final class ToolsPanel {
         int pageCount;
         String pageKey;
         if (compact) {
-            // Una sola fila: cada página es de una categoría y las páginas van seguidas de una a otra.
+            // Una sola fila: cada página es de una pestaña y las páginas van seguidas de una a otra.
             List<String> every = new ArrayList<>();
-            tabs.forEach(each -> every.addAll(StampGallery.visible("", each, favorites, text)));
-            layout = galleryLayout(ui, every.stream().map(name -> host.tr(choice.optionKey(name))).toList(),
+            tabs.forEach(each -> every.addAll(StampGallery.visible("", each, favorites, text, own)));
+            layout = galleryLayout(ui, every.stream().map(name -> stampLabel(host, choice, name, own)).toList(),
                     column.width());
             perPage = layout.perRow();
             List<List<String>> chunks = new ArrayList<>();
             List<String> chunkTabs = new ArrayList<>();
             int home = 0;
+            String chosenTab = StampGallery.tabOf(value, customText, own);
+            String chosen = ownChosen ? customText : value;
             for (String each : tabs) {
-                List<String> names = StampGallery.visible("", each, favorites, text);
+                List<String> names = StampGallery.visible("", each, favorites, text, own);
+                if (names.isEmpty()) {
+                    continue;
+                }
                 for (int from = 0; from < names.size(); from += perPage) {
                     List<String> chunk = names.subList(from, Math.min(names.size(), from + perPage));
-                    if (each.equals(StampGallery.tabOf(value)) && chunk.contains(value)) {
+                    if (each.equals(chosenTab) && chunk.contains(chosen)) {
                         home = chunks.size();
                     }
                     chunks.add(chunk);
@@ -1238,8 +1284,8 @@ public final class ToolsPanel {
             shown = chunks.get(at);
             tab = chunkTabs.get(at);
         } else {
-            shown = StampGallery.visible(stampSearch, tab, favorites, text);
-            List<String> labels = shown.stream().map(name -> host.tr(choice.optionKey(name))).toList();
+            shown = StampGallery.visible(stampSearch, tab, favorites, text, own);
+            List<String> labels = shown.stream().map(name -> stampLabel(host, choice, name, own)).toList();
             layout = galleryLayout(ui, labels.isEmpty() ? List.of("") : labels, column.width());
             perPage = layout.perRow() * Math.clamp(card.galleryRows(choice.id()), 1, galleryRows);
             pageCount = Math.max(1, (shown.size() + perPage - 1) / perPage);
@@ -1249,32 +1295,34 @@ public final class ToolsPanel {
         int tile = layout.tile();
         int tileHeight = (compact ? COMPACT_TILE_PICTURE : TILE_PICTURE) + layout.lines() * StudioUi.TILE_LINE + 6;
         List<String> page = shown;
-        int pageIndex = Math.clamp(pages.computeIfAbsent(pageKey, ignored -> Math.max(0, page.indexOf(value))
+        String chosenName = ownChosen ? customText : value;
+        int pageIndex = Math.clamp(pages.computeIfAbsent(pageKey, ignored -> Math.max(0, page.indexOf(chosenName))
                 / perPage), 0, pageCount - 1);
-        String tabLabel = tab.equals(StampGallery.FAVORITES) ? host.tr("gui.komaedit.tools.stamp.favorites")
-                : host.tr("gui.komaedit.tools.stamp.category." + tab);
+        String tabLabel = stampTabLabel(host, tab);
 
         if (!compact) {
             column.section();
         }
         Rect title = column.next(10);
-        if (!current().isDefault(choice.id())) {
+        if (!current().isDefault(choice.id()) || custom) {
             ui.fill(new Rect(title.x() - 5, title.y() + 4, 2, 2), ACCENT);
         }
         String caption = (compact ? tabLabel : label(host, choice)).toUpperCase(Locale.ROOT);
         int arrows = pageCount > 1 ? 36 : 0;
-        int starWidth = custom ? 0 : 14;
+        boolean starred = !custom || ownChosen;
+        int starWidth = starred ? 14 : 0;
         ui.label(caption, title.x(), title.y() + 1, title.width() - arrows - starWidth, MUTED);
         int nameX = title.x() + ui.width(caption) + 6;
-        String chosenName = custom ? current().text("custom").strip() : host.tr(choice.optionKey(value));
-        ui.label(chosenName, nameX, title.y() + 1, title.right() - arrows - starWidth - nameX, TEXT);
-        if (!custom) {
-            boolean favorite = preferences.isStampFavorite(value);
+        String titleName = custom ? stampLabel(host, choice, customText, own) : host.tr(choice.optionKey(value));
+        ui.label(titleName, nameX, title.y() + 1, title.right() - arrows - starWidth - nameX, TEXT);
+        if (starred) {
+            String starOf = ownChosen ? customText : value;
+            boolean favorite = preferences.isStampFavorite(starOf);
             Rect star = new Rect(title.right() - arrows - 14, title.y() - 2, 13, 13);
             ui.icon(favorite ? StudioIcons.Icon.STAR : StudioIcons.Icon.STAR_EMPTY, star.x(), star.y(),
                     favorite || ui.hovered(star) ? FAVORITE : MUTED);
             ui.register(star).tooltip(host.tr("gui.komaedit.tools.stamp.favorite"))
-                    .onClick(() -> toggleStampFavorite(value, host, choice));
+                    .onClick(() -> toggleStampFavorite(starOf, host, choice, own));
         }
         if (pageCount > 1) {
             Rect previous = new Rect(title.right() - 34, title.y() - 2, 16, 13);
@@ -1301,18 +1349,30 @@ public final class ToolsPanel {
                     .onClick(() -> field = Field.STAMP);
             if (!searching) {
                 String current = tab;
-                ui.cycle(column.next(this.row), host.tr("gui.komaedit.tools.stamp.category"), tabLabel,
+                String category = host.tr("gui.komaedit.tools.stamp.category");
+                int widest = ui.width(tabLabel);
+                for (String each : tabs) {
+                    widest = Math.max(widest, ui.width(stampTabLabel(host, each)));
+                }
+                ui.cycle(column.next(ui.cycleHeight(this.row, column.width(), category, widest)), category, tabLabel,
+                                widest, false,
                                 direction -> stampTab = tabs.get(Math.floorMod(tabs.indexOf(current) + direction,
                                         tabs.size())))
                         .tooltip(host.tr("gui.komaedit.tools.stamp.category.help"))
                         .hint(host.tr("gui.komaedit.hint.cycle"))
                         .group("tools:stamp:category");
             }
+            if (!searching && tab.equals(StampGallery.MINE)) {
+                drawCaptureRow(ui, column, host, shelf, own);
+            }
         }
         if (shown.isEmpty()) {
             Rect empty = column.next(tileHeight);
-            ui.label(host.tr(searching ? "gui.komaedit.tools.stamp.no_results"
-                    : "gui.komaedit.tools.stamp.no_favorites"), empty.x() + 2, empty.y() + 4, empty.width() - 4, MUTED);
+            String message = searching ? "gui.komaedit.tools.stamp.no_results"
+                    : tab.equals(StampGallery.MINE) ? (shelf != null && !shelf.received()
+                    ? "gui.komaedit.tools.stamp.mine.loading" : "gui.komaedit.tools.stamp.mine.empty")
+                    : "gui.komaedit.tools.stamp.no_favorites";
+            ui.paragraph(new Column(empty.x() + 2, empty.y() + 4, empty.width() - 4), host.tr(message), MUTED, 3);
             return;
         }
         int start = compact ? 0 : pageIndex * perPage;
@@ -1326,40 +1386,138 @@ public final class ToolsPanel {
                 if (!ui.visible(cell)) {
                     continue;
                 }
-                boolean chosen = option.equals(value) && !custom;
+                OwnStampSummary mine = StampGallery.isOwn(option, own) ? findOwn(own, option) : null;
+                boolean chosen = mine != null ? ownChosen && customText.equals(option)
+                        : option.equals(value) && !custom;
                 boolean favorite = preferences.isStampFavorite(option);
-                StudioImage image = ChoiceThumbnails.get(card.id(), choice.id(), option);
-                String label = host.tr(choice.optionKey(option));
+                StudioImage image = mine != null ? shelf.thumbnail(mine)
+                        : ChoiceThumbnails.get(card.id(), choice.id(), option);
+                String label = stampLabel(host, choice, option, own);
                 List<String> lines = ui.nameLines(label, tile - 4, layout.lines());
                 // Nombre y una frase, debajo de la miniatura: qué hacen los clics lo dice el pie.
-                String help = label + "\n" + host.tr(choice.optionKey(option) + ".help");
+                String help = mine != null ? ownHelp(host, mine) : label + "\n"
+                        + host.tr(choice.optionKey(option) + ".help");
                 ui.tile(cell, image, icon(card), lines != null ? lines : List.of(ui.fit(label, tile - 4)), chosen)
                         .tooltip(help)
-                        .tooltipBelow(cell)
+                        .tooltipBelow(cell, row)
                         .hint(host.tr("gui.komaedit.tools.stamp.tile.help"))
                         .group("tools:" + choice.id())
-                        .onReset(() -> toggleStampFavorite(option, host, choice))
-                        .onClick(() -> set(current().with(choice.id(), option).with("custom", "")));
+                        .onReset(() -> toggleStampFavorite(option, host, choice, own))
+                        .onClick(() -> set(mine != null ? current().with("custom", option)
+                                : current().with(choice.id(), option).with("custom", "")));
                 if (favorite || ui.hovered(cell)) {
                     Rect star = new Rect(cell.right() - 12, cell.y() + 1, 11, 11);
                     ui.icon(favorite ? StudioIcons.Icon.STAR : StudioIcons.Icon.STAR_EMPTY, star.x() - 1,
                             star.y() - 1, favorite || ui.hovered(star) ? FAVORITE : MUTED);
                     ui.register(star).tooltip(host.tr("gui.komaedit.tools.stamp.favorite") + "\n" + label)
-                            .tooltipBelow(cell)
+                            .tooltipBelow(cell, row)
                             .hint(host.tr("gui.komaedit.tools.stamp.tile.help"))
-                            .onClick(() -> toggleStampFavorite(option, host, choice));
+                            .onClick(() -> toggleStampFavorite(option, host, choice, own));
                 }
             }
         }
     }
 
-    private void toggleStampFavorite(String stamp, Host host, ToolParam.Choice choice) {
+    /**
+     * Arriba de «Míos»: «Guardar la selección como sello» y, al pulsarlo, el nombre (con uno libre ya escrito) y
+     * «Guardar». Apagado sin selección o sin permiso, con el porqué en la ayuda.
+     */
+    private void drawCaptureRow(StudioUi ui, Column column, Host host, OwnStampShelf shelf,
+                                List<OwnStampSummary> own) {
+        boolean allowed = shelf != null && shelf.canCapture();
+        boolean selection = host.info().hasSelection();
+        String why = !allowed ? host.tr("gui.komaedit.tools.problem.permission", StampService.CAPTURE)
+                : !selection ? host.tr("gui.komaedit.tools.stamp.capture.no_selection") : null;
+        Rect button = column.next(SMALL_ROW);
+        ui.iconButton(button, StudioIcons.Icon.SELECTION, host.tr("gui.komaedit.tools.stamp.capture"),
+                        why != null ? StudioUi.Tone.DISABLED : capturingStamp ? StudioUi.Tone.SELECTED
+                                : StudioUi.Tone.PRIMARY)
+                .key("tools:stamp_capture")
+                .tooltip(host.tr("gui.komaedit.tools.stamp.capture") + "\n"
+                        + host.tr("gui.komaedit.tools.stamp.capture.help") + (why == null ? "" : "\n" + why))
+                .onClick(() -> {
+                    if (why != null) {
+                        host.status(why);
+                        return;
+                    }
+                    capturingStamp = !capturingStamp;
+                    namingAction = null;
+                    field = capturingStamp ? Field.PRESET_NAME : Field.NONE;
+                    input = capturingStamp ? freeStampName(own) : "";
+                });
+        if (!capturingStamp) {
+            return;
+        }
+        Rect row = column.next(18);
+        Rect save = row.rightPart(70);
+        Rect name = row.withoutRight(70, Column.GAP);
+        boolean editing = field == Field.PRESET_NAME;
+        ui.field(name, editing ? input : "", host.tr("gui.komaedit.tools.stamp.capture.name"), editing,
+                        !input.isEmpty() && !validName(input))
+                .key("tools:stamp_capture_name")
+                .onClick(() -> field = Field.PRESET_NAME);
+        ui.button(save, host.tr("gui.komaedit.save"), validName(input) ? StudioUi.Tone.PRIMARY
+                : StudioUi.Tone.DISABLED).onClick(() -> saveNamed(host));
+    }
+
+    /** {@code mio_1}, {@code mio_2}…: el primero que no tenga ya un sello propio. */
+    static String freeStampName(List<OwnStampSummary> own) {
+        for (int number = 1; number < 10_000; number++) {
+            String name = "mio_" + number;
+            if (!StampGallery.isOwn(name, own)) {
+                return name;
+            }
+        }
+        return "mio";
+    }
+
+    /** Cuando llega el sello que se acaba de capturar, queda elegido y se ve en «Míos». */
+    private void adoptCaptured(List<OwnStampSummary> own) {
+        if (pendingCapture != null && StampGallery.isOwn(pendingCapture, own)) {
+            set(current().with("custom", pendingCapture));
+            stampTab = StampGallery.MINE;
+            pages.remove("stamp:" + StampGallery.MINE);
+            pendingCapture = null;
+        }
+    }
+
+    private static OwnStampSummary findOwn(List<OwnStampSummary> own, String name) {
+        for (OwnStampSummary stamp : own) {
+            if (stamp.name().equals(name)) {
+                return stamp;
+            }
+        }
+        return null;
+    }
+
+    /** El nombre de un sello: el traducido si es de serie; el propio, con espacios. */
+    private static String stampLabel(Host host, ToolParam.Choice choice, String name, List<OwnStampSummary> own) {
+        OwnStampSummary mine = findOwn(own, name);
+        if (mine != null) {
+            return mine.label();
+        }
+        return StampLibrary.has(name) ? host.tr(choice.optionKey(name)) : name;
+    }
+
+    /** La ayuda de un sello propio: su descripción, quién lo hizo y cuánto mide. */
+    private static String ownHelp(Host host, OwnStampSummary stamp) {
+        StringBuilder help = new StringBuilder(stamp.label());
+        if (!stamp.description().isEmpty()) {
+            help.append('\n').append(stamp.description());
+        }
+        help.append('\n').append(stamp.author().isEmpty() ? host.tr("gui.komaedit.tools.stamp.mine.server")
+                : host.tr("gui.komaedit.tools.stamp.mine.by", stamp.author()));
+        help.append('\n').append(host.tr("gui.komaedit.tools.stamp.mine.size", stamp.sizeX(), stamp.sizeZ(),
+                Math.round(stamp.heightRatio() * Math.max(stamp.sizeX(), stamp.sizeZ()) / 2.0)));
+        return help.toString();
+    }
+
+    private void toggleStampFavorite(String stamp, Host host, ToolParam.Choice choice, List<OwnStampSummary> own) {
         boolean added = host.preferences().toggleStampFavorite(stamp);
         host.savePreferences();
         host.status(host.tr(added ? "gui.komaedit.favorite.added" : "gui.komaedit.favorite.removed",
-                host.tr(choice.optionKey(stamp))));
+                stampLabel(host, choice, stamp, own)));
     }
-
     /** Reparto de una galería: cuántas miniaturas por fila, su ancho, cuántas líneas de nombre y cada nombre. */
     record GalleryLayout(int perRow, int tile, int lines, List<List<String>> names) {
     }
@@ -1416,10 +1574,15 @@ public final class ToolsPanel {
                 .tooltip(help(host, card, choice))
                 .onClick(() -> field = Field.BIOME);
         if (matches.isEmpty()) {
-            Rect empty = column.next(SMALL_ROW);
+            String text = host.tr(info.biomes().isEmpty() ? "gui.komaedit.tools.biome.none"
+                    : "gui.komaedit.tools.search.empty");
+            List<String> lines = ui.wrap(text, column.width() - 16);
+            Rect empty = column.next(SMALL_ROW - StudioUi.LINE + lines.size() * StudioUi.LINE);
             ui.fill(empty, CARD);
-            ui.label(host.tr(info.biomes().isEmpty() ? "gui.komaedit.tools.biome.none"
-                    : "gui.komaedit.tools.search.empty"), empty.x() + 8, empty.y() + 4, empty.width() - 16, MUTED);
+            for (int index = 0; index < lines.size(); index++) {
+                ui.label(lines.get(index), empty.x() + 8, empty.y() + 4 + index * StudioUi.LINE, empty.width() - 16,
+                        MUTED);
+            }
             return;
         }
         for (String option : matches) {
@@ -1461,11 +1624,13 @@ public final class ToolsPanel {
         return matches;
     }
 
+    private static String stampTabLabel(Host host, String tab) {
+        return tab.equals(StampGallery.FAVORITES) ? host.tr("gui.komaedit.tools.stamp.favorites")
+                : tab.equals(StampGallery.MINE) ? host.tr("gui.komaedit.tools.stamp.mine")
+                : host.tr("gui.komaedit.tools.stamp.category." + tab);
+    }
+
     private void drawBlock(StudioUi ui, Column column, Host host, ToolCard card, ToolParam.Block block) {
-        Rect row = column.next(this.row);
-        if (!ui.visible(row)) {
-            return;
-        }
         String value = current().block(block.id());
         String hint = card.autoHint(block.id(), current());
         String shown = value != null ? firstBlock(value) : hint != null ? firstBlock(hint) : null;
@@ -1480,6 +1645,10 @@ public final class ToolsPanel {
             name = described.equals(autoKey) ? host.tr("gui.komaedit.tools.block.none") : described;
         }
         String label = label(host, block);
+        Rect row = column.next(ui.blockRowHeight(this.row, column.width(), label, name));
+        if (!ui.visible(row)) {
+            return;
+        }
         String title = host.tr("gui.komaedit.blocks.for", host.tr(card.nameKey()), label);
         StudioUi.Widget[] zones = ui.blockRow(row, new StudioUi.BlockRow(label, shown, name, value == null,
                 !current().isDefault(block.id()),
@@ -1544,7 +1713,7 @@ public final class ToolsPanel {
         boolean editing = field == Field.TEXT && fieldParam.equals(text.id());
         String value = editing ? input : current().text(text.id());
         String hint = card.autoHint(text.id(), current());
-        String placeholder = hint != null ? hint : host.tr(text.placeholderKey());
+        String placeholder = hint != null ? fitList(ui, hint, box.width() - 12) : host.tr(text.placeholderKey());
         ui.field(box, value, placeholder, editing, false)
                 .key("tools:text:" + text.id())
                 .tooltip(help(host, card, text))
@@ -1559,6 +1728,21 @@ public final class ToolsPanel {
                     input = current().text(text.id());
                     host.status(host.tr("gui.komaedit.tools.status.typing"));
                 });
+    }
+
+    /** Una lista de serie que no cabe en el campo: las primeras que caben y «+N» con las que faltan. */
+    static String fitList(StudioUi ui, String list, int width) {
+        String[] parts = list.split(",");
+        if (ui.width(list) <= width || parts.length < 2) {
+            return list;
+        }
+        for (int shown = parts.length - 1; shown >= 1; shown--) {
+            String text = String.join(",", java.util.Arrays.copyOf(parts, shown)) + " +" + (parts.length - shown);
+            if (ui.width(text) <= width) {
+                return text;
+            }
+        }
+        return list;
     }
 
     // ── Acciones y materiales ───────────────────────────────────────────────────────────────────────────
@@ -1602,6 +1786,7 @@ public final class ToolsPanel {
         }
         if (action.needsName()) {
             namingAction = action == namingAction ? null : action;
+            capturingStamp = false;
             field = namingAction == null ? Field.NONE : Field.PRESET_NAME;
             input = "";
             return;
@@ -1616,6 +1801,19 @@ public final class ToolsPanel {
     }
 
     private void saveNamed(Host host) {
+        if (capturingStamp) {
+            if (!validName(input)) {
+                host.status(host.tr("gui.komaedit.tools.status.bad_name"));
+                return;
+            }
+            send(host, "komaedit sello capturar " + input);
+            host.status(host.tr("gui.komaedit.tools.stamp.capture.sent", input));
+            pendingCapture = input;
+            capturingStamp = false;
+            field = Field.NONE;
+            input = "";
+            return;
+        }
         if (namingAction == null || !validName(input)) {
             host.status(host.tr("gui.komaedit.tools.status.bad_name"));
             return;
@@ -1699,16 +1897,21 @@ public final class ToolsPanel {
 
     private void drawSymmetryState(StudioUi ui, Column column, Host host, ToolsInfo info) {
         ToolsInfo.Symmetry symmetry = info.symmetry();
-        Rect card = column.next(30);
-        ui.fill(card, CARD);
-        ui.fill(card.left(2), symmetry.active() ? SUCCESS : DISABLED);
         String state = host.tr(symmetry.active() ? "gui.komaedit.tools.symmetry.on"
                 : "gui.komaedit.tools.symmetry.off", symmetry.mode());
-        ui.bold(state, card.x() + 8, card.y() + 5, card.width() - 16, symmetry.active() ? SUCCESS : TEXT_SECONDARY);
         String center = symmetry.center().isEmpty() ? host.tr("gui.komaedit.tools.symmetry.no_center")
                 : host.tr(symmetry.elsewhere() ? "gui.komaedit.tools.symmetry.center_elsewhere"
                 : "gui.komaedit.tools.symmetry.center", symmetry.center());
-        ui.label(center, card.x() + 8, card.y() + 17, card.width() - 16, symmetry.elsewhere() ? WARNING : MUTED);
+        // Dónde está el centro, entero: en las líneas que haga falta.
+        List<String> lines = ui.wrap(center, column.width() - 16);
+        Rect card = column.next(20 + lines.size() * StudioUi.LINE);
+        ui.fill(card, CARD);
+        ui.fill(card.left(2), symmetry.active() ? SUCCESS : DISABLED);
+        ui.bold(state, card.x() + 8, card.y() + 5, card.width() - 16, symmetry.active() ? SUCCESS : TEXT_SECONDARY);
+        for (int index = 0; index < lines.size(); index++) {
+            ui.label(lines.get(index), card.x() + 8, card.y() + 17 + index * StudioUi.LINE, card.width() - 16,
+                    symmetry.elsewhere() ? WARNING : MUTED);
+        }
         ui.register(card).tooltip(state + "\n" + center);
     }
 
@@ -1849,9 +2052,11 @@ public final class ToolsPanel {
                     ? host.tr("gui.komaedit.tools.footer.selection", info.selection()[0], info.selection()[1],
                     info.selection()[2]) : host.tr("gui.komaedit.tools.footer.no_selection");
             case PATH_OR_LOOK -> context.pathPoints() > 0
-                    ? host.tr("gui.komaedit.tools.footer.points", context.pathPoints()) : clicked(host);
+                    ? host.tr(com.komainu.moxia.studio.Plural.key("gui.komaedit.tools.footer.points", context.pathPoints()),
+                    context.pathPoints()) : clicked(host);
             case PATH_OR_SELECTION -> context.pathPoints() > 0
-                    ? host.tr("gui.komaedit.tools.footer.points", context.pathPoints())
+                    ? host.tr(com.komainu.moxia.studio.Plural.key("gui.komaedit.tools.footer.points", context.pathPoints()),
+                    context.pathPoints())
                     : host.tr(info.hasSelection() ? "gui.komaedit.tools.footer.selection_short"
                     : "gui.komaedit.tools.footer.no_selection");
             case LOOK -> clicked(host);
@@ -1877,7 +2082,8 @@ public final class ToolsPanel {
                     info.selection()[1], info.selection()[2]) : host.tr("gui.komaedit.tools.footer.no_selection");
         }
         HotbarDeck deck = host.hotbars();
-        return host.tr("gui.komaedit.tools.hotbars.footer", deck == null ? 0 : deck.size());
+        int saved = deck == null ? 0 : deck.size();
+        return host.tr(com.komainu.moxia.studio.Plural.key("gui.komaedit.tools.hotbars.footer", saved), saved);
     }
 
     /** «Montaña · Sumar · semilla 4217»: el sello, el modo de mezcla y la semilla que llevará el pincel. */
@@ -1886,7 +2092,9 @@ public final class ToolsPanel {
         String custom = values.text("custom").strip();
         ToolParam.Choice stamp = (ToolParam.Choice) values.param("stamp");
         ToolParam.Choice mode = (ToolParam.Choice) values.param("mode");
-        String name = custom.isEmpty() ? host.tr(stamp.optionKey(values.choice("stamp"))) : custom;
+        List<OwnStampSummary> own = host.ownStamps() == null ? List.of() : host.ownStamps().list();
+        String name = custom.isEmpty() ? host.tr(stamp.optionKey(values.choice("stamp")))
+                : stampLabel(host, stamp, custom, own);
         Integer seed = values.number("seed");
         boolean locked = values.toggle("lock_seed");
         String seedText = seed == null
@@ -1964,7 +2172,8 @@ public final class ToolsPanel {
         commitField(host);
         ToolProblem problem = blocking(host);
         if (problem != null) {
-            if (problem.id().equals("no_path_or_selection") || problem.id().equals("loft_points")) {
+            if (problem.id().equals("no_path_or_selection") || problem.id().equals("no_path_landform")
+                    || problem.id().equals("loft_points")) {
                 host.goToPath();
             }
             host.status(problemText(host, problem));
@@ -2148,14 +2357,21 @@ public final class ToolsPanel {
                         stopEditing();
                     }
                     case STAMP -> {
-                        // Intro elige el primero de lo encontrado y vuelve a su categoría.
+                        // Intro elige el primero de lo encontrado y vuelve a su pestaña.
                         ToolParam.Choice choice = (ToolParam.Choice) current().param("stamp");
+                        List<OwnStampSummary> own = host.ownStamps() == null ? List.of() : host.ownStamps().list();
                         List<String> found = StampGallery.visible(stampSearch, "", host.preferences()
                                 .stampFavorites(), name -> host.tr(choice.optionKey(name)) + " "
-                                + host.tr(choice.optionKey(name) + ".help"));
+                                + host.tr(choice.optionKey(name) + ".help"), own);
                         if (!found.isEmpty() && !stampSearch.isEmpty()) {
-                            set(current().with("stamp", found.getFirst()).with("custom", ""));
-                            stampTab = StampGallery.tabOf(found.getFirst());
+                            String first = found.getFirst();
+                            if (StampGallery.isOwn(first, own)) {
+                                set(current().with("custom", first));
+                                stampTab = StampGallery.MINE;
+                            } else {
+                                set(current().with("stamp", first).with("custom", ""));
+                                stampTab = StampGallery.tabOf(first);
+                            }
                         }
                         stampSearch = "";
                         stopEditing();
@@ -2186,6 +2402,7 @@ public final class ToolsPanel {
                     }
                     case PRESET_NAME -> {
                         namingAction = null;
+                        capturingStamp = false;
                         stopEditing();
                     }
                     default -> stopEditing();

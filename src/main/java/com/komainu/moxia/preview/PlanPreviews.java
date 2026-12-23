@@ -14,6 +14,7 @@ import com.komainu.moxia.studio.live.LivePreviewResultPayload;
 import com.komainu.moxia.studio.live.LiveService;
 import com.komainu.moxia.worldedit.WorldEditService;
 import com.komainu.moxia.performance.ServerWork;
+import com.komainu.moxia.performance.Turns;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.sk89q.worldedit.fabric.FabricAdapter;
 import com.sk89q.worldedit.math.BlockVector3;
@@ -73,6 +74,7 @@ public final class PlanPreviews {
     private static final int CLIENT_ENTRIES = 250_000;
     private static final ThreadLocal<Extras> EXTRAS = new ThreadLocal<>();
     private static final Map<UUID, Preparation> PREPARING = new LinkedHashMap<>();
+    private static int prepareTurn;
     private static final ExecutorService SAMPLER = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "KomaEdit-Preview");
         thread.setDaemon(true);
@@ -149,6 +151,22 @@ public final class PlanPreviews {
             String description,
             Runnable applyOriginal
     ) {
+        return intercept(player, plan, blocks, description, applyOriginal, false);
+    }
+
+    /**
+     * Lo mismo para lo que hace algo más que escribir el plan (las instancias del Studio guardan lo colocado): con
+     * {@code own}, al confirmar corre {@code applyOriginal} y no el plan congelado, así que tiene que colocar lo que
+     * {@code blocks} contestó la última vez.
+     */
+    public static boolean intercept(
+            ServerPlayerEntity player,
+            PackedBlockPlan plan,
+            PlanBlocks blocks,
+            String description,
+            Runnable applyOriginal,
+            boolean own
+    ) {
         UUID id = player.getUuid();
         Extras extras = EXTRAS.get();
         EditRequest request = EditRequests.resolve(id);
@@ -169,7 +187,7 @@ public final class PlanPreviews {
         server = player.getServer();
         boolean replaced = discardQuietly(id);
         Preparation preparation = new Preparation(id, player.getServerWorld().getRegistryKey(), plan, blocks,
-                description, request, extras, applyOriginal);
+                description, request, extras, applyOriginal, own);
         PREPARING.put(id, preparation);
         if (plan.size() > ANNOUNCE_PREPARING_ABOVE) {
             Feedback.status(player, Feedback.format("Preparando la vista previa de %s (%s bloques)…", description,
@@ -321,7 +339,7 @@ public final class PlanPreviews {
             ServerWorld world = player.getServerWorld();
             BlockPos.Mutable position = new BlockPos.Mutable();
             return (x, y, z) -> Block.getRawIdFromState(world.getBlockState(position.set(x, y, z)));
-        }, System.nanoTime(), CHECKS_PER_TICK);
+        }, System.nanoTime(), CHECKS_PER_TICK, () -> System.nanoTime() >= deadline);
         for (Held held : FLOW.plans()) {
             ServerPlayerEntity player = current.getPlayerManager().getPlayer(held.player);
             if (player != null) {
@@ -333,7 +351,8 @@ public final class PlanPreviews {
     // ---------------------------------------------------------------- preparación
 
     private static void prepare(MinecraftServer current, long deadline) {
-        for (Preparation preparation : List.copyOf(PREPARING.values())) {
+        // Por turnos: la vista previa enorme de uno no deja esperando la pequeña de otro hasta que acabe.
+        for (Preparation preparation : Turns.from(PREPARING.values(), prepareTurn++)) {
             if (System.nanoTime() >= deadline) {
                 return;
             }
@@ -545,6 +564,7 @@ public final class PlanPreviews {
         private final EditRequest request;
         private final Extras extras;
         private final Runnable applyOriginal;
+        private final boolean own;
         private final PackedBlockPlan.Builder frozen;
         /** Por entrada del plan congelado: id crudo del estado final y si antes había aire o queda aire. */
         private final IntArrayList stateIds;
@@ -561,7 +581,8 @@ public final class PlanPreviews {
         private boolean sampling;
 
         private Preparation(UUID player, RegistryKey<World> world, PackedBlockPlan plan, PlanBlocks blocks,
-                            String description, EditRequest request, Extras extras, Runnable applyOriginal) {
+                            String description, EditRequest request, Extras extras, Runnable applyOriginal,
+                            boolean own) {
             this.player = player;
             this.world = world;
             this.plan = plan;
@@ -570,6 +591,7 @@ public final class PlanPreviews {
             this.request = request;
             this.extras = extras;
             this.applyOriginal = applyOriginal;
+            this.own = own;
             this.frozen = PackedBlockPlan.builder(plan.size());
             this.stateIds = new IntArrayList(Math.min(plan.size(), 1 << 20));
             this.seen = new LongOpenHashSet(Math.min(plan.size(), 1 << 20));
@@ -603,6 +625,12 @@ public final class PlanPreviews {
                 int current = Block.getRawIdFromState(currentState);
                 BlockState placed = FabricAdapter.adapt(state);
                 int expected = plan.expectedStateId(index);
+                if (expected == PackedBlockPlan.ONLY_AIR) {
+                    if (!currentState.isAir()) {
+                        continue;
+                    }
+                    expected = current;
+                }
                 boolean repeated = !seen.add(packed);
                 if (!repeated && !data && Block.getRawIdFromState(placed) == current) {
                     continue;
@@ -640,6 +668,7 @@ public final class PlanPreviews {
         private final EditRequest request;
         private final Extras extras;
         private final Runnable applyOriginal;
+        private final boolean own;
         private final DisplaySampler.Choice choice;
         private final List<PreviewDisplays.Display> displays;
         private final IntArrayList spawned = new IntArrayList();
@@ -664,6 +693,7 @@ public final class PlanPreviews {
             this.request = preparation.request;
             this.extras = preparation.extras;
             this.applyOriginal = preparation.applyOriginal;
+            this.own = preparation.own;
             this.choice = choice;
             this.displays = displays;
             this.added = preparation.added;
@@ -709,7 +739,7 @@ public final class PlanPreviews {
             }
             try {
                 EditRequests.within(EditRequest.CONFIRMED, () -> {
-                    if (held.freezable) {
+                    if (held.freezable && !held.own) {
                         BatchEditService.submit(online, held.frozen, "air", held.description);
                     } else {
                         held.applyOriginal.run();
@@ -740,7 +770,7 @@ public final class PlanPreviews {
                     EditRequests.within(again, () -> dispatch(online, held.request.command()));
                 } else {
                     EditRequests.within(again, () -> intercept(online, held.original, held.blocks, held.description,
-                            held.applyOriginal));
+                            held.applyOriginal, held.own));
                 }
             } catch (RuntimeException exception) {
                 Feedback.error(online, "No se pudo recalcular " + held.description + ": " + readable(exception));
@@ -757,10 +787,20 @@ public final class PlanPreviews {
     }
 
     private static void dispatch(ServerPlayerEntity player, String command) {
-        try {
-            player.getServer().getCommandManager().getDispatcher().execute(command, player.getCommandSource());
-        } catch (CommandSyntaxException exception) {
-            throw new IllegalStateException(exception.getMessage(), exception);
+        CommandSyntaxException[] failed = {null};
+        // Se recalcula desde el tick, con otra pila: una orden larga de los botones no puede tumbar el servidor.
+        boolean fits = com.komainu.moxia.studio.net.ButtonCommands.withinStack(() -> {
+            try {
+                player.getServer().getCommandManager().getDispatcher().execute(command, player.getCommandSource());
+            } catch (CommandSyntaxException exception) {
+                failed[0] = exception;
+            }
+        });
+        if (!fits) {
+            throw new IllegalStateException(com.komainu.moxia.studio.net.ButtonCommands.TOO_DEEP);
+        }
+        if (failed[0] != null) {
+            throw new IllegalStateException(failed[0].getMessage(), failed[0]);
         }
     }
 
@@ -770,10 +810,6 @@ public final class PlanPreviews {
     }
 
     private static String readable(Throwable throwable) {
-        Throwable cause = throwable;
-        while (cause.getCause() != null && (cause.getMessage() == null || cause.getMessage().isBlank())) {
-            cause = cause.getCause();
-        }
-        return cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
+        return com.komainu.moxia.feedback.FailureReason.of(throwable);
     }
 }

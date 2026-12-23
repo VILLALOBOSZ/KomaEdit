@@ -8,13 +8,13 @@ import com.komainu.moxia.capability.CapabilityOption;
 import com.komainu.moxia.capability.CapabilityStatePayload;
 import com.komainu.moxia.capability.ClickRouting;
 import com.komainu.moxia.capability.SmearPlanner;
+import com.komainu.moxia.client.ClientLeave;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.KeyBinding;
@@ -61,7 +61,7 @@ public final class CapabilityControls {
                 sender.sendPacket(CapabilityActionPayload.simple(CapabilityActionPayload.Action.SYNC, 0, 0));
             }
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+        ClientLeave.register("capacidades", () -> {
             CapabilityClientState.clear();
             CapabilityOverlayRenderer.clear();
         });
@@ -74,7 +74,6 @@ public final class CapabilityControls {
                     InputUtil.UNKNOWN_KEY.getCode(), "category.komaedit")));
         }
 
-        ClientPreAttackCallback.EVENT.register(CapabilityControls::onAttack);
         // Antes de que Minecraft lea la F en este tick: con «Cambiar estado» y las manos vacías, elige propiedad.
         ClientTickEvents.START_CLIENT_TICK.register(CapabilityControls::consumeSwap);
         ClientTickEvents.END_CLIENT_TICK.register(CapabilityControls::endTick);
@@ -153,7 +152,8 @@ public final class CapabilityControls {
 
     // ---- Entrada ------------------------------------------------------------------------------------------------
 
-    private static boolean onAttack(MinecraftClient client, ClientPlayerEntity player, int clickCount) {
+    /** Clic izquierdo ({@link com.komainu.moxia.client.LeftClick}): {@code true} si es de una capacidad puesta. */
+    public static boolean onAttack(MinecraftClient client, ClientPlayerEntity player, int clickCount) {
         if (client.currentScreen != null || client.world == null) {
             return false;
         }

@@ -105,7 +105,16 @@ public final class WorldSnapshot {
         return BlockVector3.at(minimumX + sizeX - 1, minimumY + sizeY - 1, minimumZ + sizeZ - 1);
     }
 
+    /**
+     * La lectura de la foto por tramos: chunk a chunk y, dentro de cada uno, por capas, como la de la selección
+     * ({@code RegionReader}). Por capas de la caja entera, los chunks sin cargar se cargaban una vez por capa.
+     */
     public static final class Capture {
+        /**
+         * Cada cuántos bloques se mira el reloj (y al pasar a otro chunk, que puede haber que cargarlo): mirarlo cuesta
+         * casi lo que leer un bloque de un chunk cargado.
+         */
+        public static final int CHECK_EVERY = 64;
         private final World world;
         private final int minimumX;
         private final int minimumY;
@@ -114,7 +123,17 @@ public final class WorldSnapshot {
         private final int sizeY;
         private final int sizeZ;
         private final BlockState[] blocks;
-        private int index;
+        private int captured;
+        /** El chunk que se lee (sus bordes, dentro de la caja) y la posición siguiente, desde la esquina de la caja. */
+        private int chunkX;
+        private int chunkZ;
+        private int fromX;
+        private int toX;
+        private int fromZ;
+        private int toZ;
+        private int localX;
+        private int localY;
+        private int localZ;
 
         private Capture(
                 World world,
@@ -134,6 +153,40 @@ public final class WorldSnapshot {
             this.sizeY = sizeY;
             this.sizeZ = sizeZ;
             this.blocks = blocks;
+            enter(minimumX >> 4, minimumZ >> 4);
+        }
+
+        private void enter(int nextChunkX, int nextChunkZ) {
+            chunkX = nextChunkX;
+            chunkZ = nextChunkZ;
+            fromX = Math.max(0, (chunkX << 4) - minimumX);
+            toX = Math.min(sizeX - 1, (chunkX << 4) + 15 - minimumX);
+            fromZ = Math.max(0, (chunkZ << 4) - minimumZ);
+            toZ = Math.min(sizeZ - 1, (chunkZ << 4) + 15 - minimumZ);
+            localX = fromX;
+            localY = 0;
+            localZ = fromZ;
+        }
+
+        /** La posición siguiente; {@code true} si es la primera de otro chunk. */
+        private boolean advance() {
+            if (++localX <= toX) {
+                return false;
+            }
+            localX = fromX;
+            if (++localZ <= toZ) {
+                return false;
+            }
+            localZ = fromZ;
+            if (++localY < sizeY) {
+                return false;
+            }
+            if (toX < sizeX - 1) {
+                enter(chunkX + 1, chunkZ);
+            } else {
+                enter(minimumX >> 4, chunkZ + 1);
+            }
+            return true;
         }
 
         public int step(int maximumBlocks, long deadlineNanos) {
@@ -143,29 +196,27 @@ public final class WorldSnapshot {
         /** Como {@link #step(int, long)}, con el reloj en nanosegundos que mide el plazo (las pruebas usan uno falso). */
         public int step(int maximumBlocks, long deadlineNanos, LongSupplier clock) {
             int processed = 0;
-            int layerSize = sizeX * sizeZ;
-            while (index < blocks.length && processed < maximumBlocks && clock.getAsLong() < deadlineNanos) {
-                int localY = index / layerSize;
-                int remainder = index - localY * layerSize;
-                int localZ = remainder / sizeX;
-                int localX = remainder - localZ * sizeX;
-                blocks[index] = world.getBlock(BlockVector3.at(
+            boolean newChunk = true;
+            while (captured < blocks.length && processed < maximumBlocks
+                    && (!newChunk && (processed & (CHECK_EVERY - 1)) != 0 || clock.getAsLong() < deadlineNanos)) {
+                blocks[(localY * sizeZ + localZ) * sizeX + localX] = world.getBlock(BlockVector3.at(
                         minimumX + localX,
                         minimumY + localY,
                         minimumZ + localZ
                 ));
-                index++;
+                captured++;
                 processed++;
+                newChunk = advance();
             }
             return processed;
         }
 
         public boolean complete() {
-            return index >= blocks.length;
+            return captured >= blocks.length;
         }
 
         public int captured() {
-            return index;
+            return captured;
         }
 
         public int total() {

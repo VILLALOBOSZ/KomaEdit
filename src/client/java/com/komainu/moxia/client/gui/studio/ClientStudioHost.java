@@ -1,7 +1,10 @@
 package com.komainu.moxia.client.gui.studio;
 
+import com.komainu.moxia.blueprint.BlueprintPayloads;
 import com.komainu.moxia.blueprint.BlueprintSummary;
+import com.komainu.moxia.client.ButtonCommandClient;
 import com.komainu.moxia.client.blueprint.ClientBlueprintCatalog;
+import com.komainu.moxia.client.blueprint.ClientSchematicFiles;
 import com.komainu.moxia.client.preview.PathHologramRenderer;
 import com.komainu.moxia.client.preview.ProceduralPreviewRenderer;
 import com.komainu.moxia.client.recipe.ClientInstanceCatalog;
@@ -110,9 +113,8 @@ public final class ClientStudioHost implements StudioHost {
 
     @Override
     public void send(String command) {
-        if (client != null && client.player != null && client.player.networkHandler != null) {
-            client.player.networkHandler.sendChatCommand(command);
-        }
+        // Por el paquete de los botones (sin antispam); con un servidor anterior, por el chat sin pasarse de él.
+        ButtonCommandClient.send(client, command, text -> view.status(text.getString(), now()));
     }
 
     @Override
@@ -395,6 +397,11 @@ public final class ClientStudioHost implements StudioHost {
         return BLUEPRINTS;
     }
 
+    @Override
+    public com.komainu.moxia.studio.tools.ui.OwnStampShelf ownStamps() {
+        return com.komainu.moxia.client.terrain.ClientStampCatalog.SHELF;
+    }
+
     private static final Blueprints BLUEPRINTS = new Blueprints() {
         @Override
         public boolean received() {
@@ -445,6 +452,26 @@ public final class ClientStudioHost implements StudioHost {
         @Override
         public void request(List<String> hashes) {
             ClientBlueprintCatalog.request(hashes);
+        }
+
+        @Override
+        public List<LocalFile> localFiles() {
+            return ClientSchematicFiles.list();
+        }
+
+        @Override
+        public boolean upload(String path) {
+            return ClientSchematicFiles.upload(path);
+        }
+
+        @Override
+        public boolean canUpload() {
+            return ClientPlayNetworking.canSend(BlueprintPayloads.Upload.ID);
+        }
+
+        @Override
+        public void expectDownload(String command) {
+            ClientSchematicFiles.expect(command);
         }
     };
 

@@ -116,7 +116,19 @@ public final class RegionOperationService {
             String description,
             Consumer<RegionSnapshot> onCaptured
     ) {
-        start(player, region.clone(), padding, null, description, null, onCaptured);
+        capture(player, region, padding, null, description, onCaptured);
+    }
+
+    /** Igual, pero la foto cubre además la caja {@code extra}, que no cuenta como selección para el límite. */
+    public static void capture(
+            ServerPlayerEntity player,
+            Region region,
+            int padding,
+            int[] extra,
+            String description,
+            Consumer<RegionSnapshot> onCaptured
+    ) {
+        start(player, region.clone(), padding, extra, description, null, onCaptured);
     }
 
     private static void start(
@@ -308,12 +320,14 @@ public final class RegionOperationService {
         UUID playerId = player.getUuid();
         QuietMode.status(player, message(description + ": calculando fuera del hilo del servidor…", Formatting.GRAY));
         int limit = changeLimit(player, snapshot);
+        RegionOperation.DataChanges data = operation.dataChanges(job.world, job.selection);
         AsyncEngine.submit(
                 playerId,
                 description,
                 () -> {
                     RegionEdits edits = new RegionEdits(snapshot, limit);
                     operation.apply(snapshot, edits);
+                    data.positions().forEach(position -> edits.setData(position.x(), position.y(), position.z()));
                     // El plan se monta (y se comprime si es grande) aquí, no en el hilo del servidor.
                     edits.seal();
                     return edits;
@@ -337,7 +351,9 @@ public final class RegionOperationService {
                         PlanPreviews.Extras extras = new PlanPreviews.Extras(
                                 () -> recompute(server, job), watch(snapshot));
                         int queued = PlanPreviews.withExtras(extras,
-                                () -> BatchEditService.submit(current, plan, "air", description));
+                                () -> data.positions().isEmpty()
+                                        ? BatchEditService.submit(current, plan, "air", description)
+                                        : BatchEditService.submitStyled(current, plan, data.pattern(), description));
                         if (!PlanPreviews.holds(playerId, plan)) {
                             QuietMode.status(current, message(description + ": " + ProgressLine.group(queued)
                                     + " bloques en cola · //undo para deshacer", Formatting.GREEN));
@@ -422,11 +438,7 @@ public final class RegionOperationService {
     }
 
     private static String readable(Throwable throwable) {
-        Throwable cause = throwable;
-        while (cause.getCause() != null && cause.getMessage() == null) {
-            cause = cause.getCause();
-        }
-        return cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
+        return com.komainu.moxia.feedback.FailureReason.of(throwable);
     }
 
     /** Lectura por tramos de la región; cada turno avanza hasta agotar su parte del tick. */

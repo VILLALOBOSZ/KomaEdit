@@ -16,6 +16,7 @@ import com.komainu.moxia.preview.PreviewPlanCodec;
 import com.komainu.moxia.preview.PreviewSurface;
 import com.komainu.moxia.progress.ProgressLine;
 import com.komainu.moxia.performance.ServerWork;
+import com.komainu.moxia.performance.Turns;
 import com.komainu.moxia.studio.live.LivePreviewResultPayload;
 import com.komainu.moxia.studio.live.LiveService;
 import com.sk89q.worldedit.fabric.FabricAdapter;
@@ -77,6 +78,8 @@ public final class GhostService {
     private static final AtomicInteger IDS = new AtomicInteger();
     private static final Map<UUID, GizmoSettings.Mode> MODES = new ConcurrentHashMap<>();
     private static final Map<UUID, Preparing> PREPARING = new LinkedHashMap<>();
+    private static int prepareTurn;
+    private static int checkTurn;
     private static final Map<UUID, Held> HELD = new LinkedHashMap<>();
     private static final Map<UUID, Checking> CHECKING = new LinkedHashMap<>();
     private static final ExecutorService ENCODER = Executors.newSingleThreadExecutor(runnable -> {
@@ -137,11 +140,13 @@ public final class GhostService {
      * Para lo que no pasa por el motor de siempre (las instancias del Studio): el fantasma con su propia forma de
      * colocarse.
      *
+     * @param request    si se pidió con vista previa ({@link GhostScope#applies})
      * @param permission lo que debe seguir pudiendo el jugador al confirmar (además de usar KomaEdit)
      */
     public static boolean offer(ServerPlayerEntity player, PackedBlockPlan plan, PlanPreviews.PlanBlocks blocks,
-                                String description, Applier applier, Predicate<ServerPlayerEntity> permission) {
-        if (!wants(player, EditRequest.DEFAULT, true)) {
+                                String description, EditRequest request, Applier applier,
+                                Predicate<ServerPlayerEntity> permission) {
+        if (!wants(player, request, true)) {
             return false;
         }
         return start(player, plan, blocks, description, applier, permission);
@@ -302,7 +307,7 @@ public final class GhostService {
         }
         GhostOptions options = GhostOptions.fromBits(payload.options());
         GhostPlacement.Planner planner = new GhostPlacement.Planner(held.model, transform, options,
-                GhostStates.INSTANCE, placementWorld(player, world));
+                GhostStates.INSTANCE, placementWorld(player, world), held.data::containsKey);
         CHECKING.put(id, new Checking(held, planner, transform, payload.copy()));
         if (held.model.size() > 50_000) {
             Feedback.status(player, "Comprobando el destino de " + held.description + "…");
@@ -342,7 +347,8 @@ public final class GhostService {
     }
 
     private static void prepare(MinecraftServer server, long deadline) {
-        for (Preparing preparing : List.copyOf(PREPARING.values())) {
+        // Por turnos: si el primero gasta todo el plazo, el de otro jugador no espera a que acabe el suyo.
+        for (Preparing preparing : Turns.from(PREPARING.values(), prepareTurn++)) {
             if (System.nanoTime() >= deadline) {
                 return;
             }
@@ -462,7 +468,7 @@ public final class GhostService {
     }
 
     private static void check(MinecraftServer server, long deadline) {
-        for (Checking checking : List.copyOf(CHECKING.values())) {
+        for (Checking checking : Turns.from(CHECKING.values(), checkTurn++)) {
             UUID id = checking.held.player;
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
             if (player == null) {
@@ -770,10 +776,6 @@ public final class GhostService {
     }
 
     private static String readable(Throwable throwable) {
-        Throwable cause = throwable;
-        while (cause.getCause() != null && (cause.getMessage() == null || cause.getMessage().isBlank())) {
-            cause = cause.getCause();
-        }
-        return cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
+        return com.komainu.moxia.feedback.FailureReason.of(throwable);
     }
 }

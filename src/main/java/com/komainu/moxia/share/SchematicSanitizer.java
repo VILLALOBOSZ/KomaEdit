@@ -17,6 +17,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +43,8 @@ public final class SchematicSanitizer {
     static final int MAX_SIDE = 65_535;
     private static final String PLAINS = "minecraft:plains";
     private static final Set<String> SIGNS = Set.of("minecraft:sign", "minecraft:hanging_sign");
+    private static final List<String> OLD_SIGN_KEYS = List.of("Text1", "Text2", "Text3", "Text4", "FilteredText1",
+            "FilteredText2", "FilteredText3", "FilteredText4", "Color", "GlowingText");
     /** Datos de bloque que se quedan (saneados); el resto se quita y el bloque se coloca con los de serie. */
     private static final Set<String> KEPT_BLOCK_ENTITIES = Set.of("minecraft:sign", "minecraft:hanging_sign",
             "minecraft:chest", "minecraft:trapped_chest", "minecraft:barrel", "minecraft:shulker_box",
@@ -62,6 +65,8 @@ public final class SchematicSanitizer {
     private static final Set<String> STRIPPED_KEYS = Set.of("LootTable", "LootTableSeed", "Lock", "lock", "bees",
             "Passengers", "Tags", "Attributes", "attributes", "ActiveEffects", "active_effects", "data",
             "Brain", "Leash", "leash", "Owner", "owner");
+    /** Lo que se queda de un objeto: su id, su cantidad y su hueco. */
+    private static final Set<String> ITEM_KEYS = Set.of("id", "count", "Count", "Slot");
     /** Objetos que no entran por un paquete: guardan órdenes, estructuras o datos de criaturas. */
     private static final Set<String> RESTRICTED_ITEMS = Set.of("minecraft:command_block",
             "minecraft:chain_command_block", "minecraft:repeating_command_block", "minecraft:command_block_minecart",
@@ -167,6 +172,10 @@ public final class SchematicSanitizer {
         }
         int[] remap = new int[size];
         boolean[] air = new boolean[size];
+        // Alguna entrada cambió (un bloque de órdenes por aire, uno de un mod por el suyo de vanilla): la paleta
+        // nueva se escribe aunque no se junte ninguna. Antes solo se escribía si se juntaban, y si no, se quedaba la
+        // de origen con lo que había que quitar.
+        boolean renamed = false;
         Map<String, Integer> merged = new LinkedHashMap<>();
         for (int index = 0; index < size; index++) {
             String key = byIndex.get(index);
@@ -180,6 +189,7 @@ public final class SchematicSanitizer {
             Integer target = merged.putIfAbsent(fixed, merged.size());
             remap[index] = target == null ? merged.size() - 1 : target;
             air[index] = blocks && air(fixed);
+            renamed |= !fixed.equals(key);
         }
         byte[] data = container.getByteArray("Data");
         boolean same = merged.size() == size;
@@ -218,10 +228,12 @@ public final class SchematicSanitizer {
         if (count != volume) {
             throw new IllegalArgumentException("Al esquema le faltan bloques (" + count + " de " + volume + ")");
         }
-        if (rewritten != null) {
+        if (rewritten != null || renamed) {
             NbtCompound fixedPalette = new NbtCompound();
             merged.forEach(fixedPalette::putInt);
             container.put("Palette", fixedPalette);
+        }
+        if (rewritten != null) {
             container.putByteArray("Data", rewritten.toByteArray());
         }
         return blocks ? solid : 0;
@@ -259,21 +271,32 @@ public final class SchematicSanitizer {
             return;
         }
         NbtList list = blocks.getList("BlockEntities", NbtElement.COMPOUND_TYPE);
+        Set<Long> wanted = new HashSet<>();
+        for (int index = 0; index < list.size(); index++) {
+            long at = indexOf(list.getCompound(index).getIntArray("Pos"), sizeX, sizeY, sizeZ);
+            if (at >= 0) {
+                wanted.add(at);
+            }
+        }
+        Map<Long, String> states = statesAt(blocks, wanted);
         NbtList kept = new NbtList();
         int removed = 0;
         for (int index = 0; index < list.size(); index++) {
             NbtCompound entry = list.getCompound(index);
             String id = entry.getString("Id");
             int[] pos = entry.getIntArray("Pos");
-            boolean inside = pos.length == 3 && pos[0] >= 0 && pos[0] < sizeX && pos[1] >= 0 && pos[1] < sizeY
-                    && pos[2] >= 0 && pos[2] < sizeZ;
-            if (!inside || !KEPT_BLOCK_ENTITIES.contains(id)) {
+            String state = states.get(indexOf(pos, sizeX, sizeY, sizeZ));
+            if (state == null || !KEPT_BLOCK_ENTITIES.contains(id) || !belongs(id, state)) {
                 removed++;
                 continue;
             }
             NbtCompound data = entry.getCompound("Data");
             clean(data, check);
             if (SIGNS.contains(id)) {
+                // Las líneas de antes de 1.20, que el DataFixer copia a front_text pero deja: fuera, con sus clics.
+                for (String old : OLD_SIGN_KEYS) {
+                    data.remove(old);
+                }
                 for (String side : new String[]{"front_text", "back_text"}) {
                     if (data.contains(side, NbtElement.COMPOUND_TYPE)) {
                         NbtCompound text = data.getCompound(side);
@@ -295,6 +318,66 @@ public final class SchematicSanitizer {
         if (removed > 0) {
             check.warn(removed + " bloques con datos llegan vacíos (generadores, bóvedas, órdenes u otros mods)");
         }
+    }
+
+    /**
+     * ¿Son de ese bloque unos datos que dicen ser {@code id}? Minecraft no mira el {@code Id}: lee los datos con el
+     * bloque que hay en la posición. Un cartel que se declarara cofre pasaría sin quitarle los clics.
+     *
+     * @param id    uno de {@link #KEPT_BLOCK_ENTITIES}
+     * @param state el bloque ya saneado, con o sin propiedades y de cualquier mod
+     */
+    static boolean belongs(String id, String state) {
+        int properties = state.indexOf('[');
+        String name = state.substring(state.indexOf(':') + 1, properties < 0 ? state.length() : properties);
+        String type = id.substring(id.indexOf(':') + 1);
+        return switch (type) {
+            case "hanging_sign" -> name.endsWith("_hanging_sign");
+            case "sign" -> name.endsWith("_sign") && !name.endsWith("_hanging_sign");
+            case "shulker_box" -> name.equals(type) || name.endsWith("_shulker_box");
+            case "campfire" -> name.equals(type) || name.equals("soul_campfire");
+            case "brushable_block" -> name.equals("suspicious_sand") || name.equals("suspicious_gravel");
+            case "banner" -> name.endsWith("_banner");
+            case "skull" -> !name.equals("piston_head") && (name.endsWith("_skull") || name.endsWith("_head"));
+            case "bed" -> name.endsWith("_bed");
+            case "beehive" -> name.equals(type) || name.equals("bee_nest");
+            case "piston" -> name.equals("moving_piston");
+            default -> name.equals(type);
+        };
+    }
+
+    /** El bloque ya saneado que hay en cada una de esas posiciones (su índice en los datos del esquema). */
+    private static Map<Long, String> statesAt(NbtCompound blocks, Set<Long> wanted) {
+        NbtCompound palette = blocks.getCompound("Palette");
+        Map<Integer, String> byIndex = new HashMap<>();
+        palette.getKeys().forEach(key -> byIndex.put(palette.getInt(key), key));
+        Map<Long, String> states = new HashMap<>();
+        byte[] data = blocks.getByteArray("Data");
+        long index = 0;
+        // palette() ya comprobó que los datos cuadran: cada valor acaba en un byte sin el bit alto.
+        for (int position = 0; position < data.length && states.size() < wanted.size(); index++) {
+            int value = 0;
+            int shift = 0;
+            int read;
+            do {
+                read = data[position++];
+                value |= (read & 0x7F) << shift;
+                shift += 7;
+            } while ((read & 0x80) != 0);
+            if (wanted.contains(index)) {
+                states.put(index, byIndex.get(value));
+            }
+        }
+        return states;
+    }
+
+    /** El índice de una posición en los datos de Sponge (X, luego Z, luego Y), o -1 si se sale del esquema. */
+    private static long indexOf(int[] pos, int sizeX, int sizeY, int sizeZ) {
+        if (pos.length != 3 || pos[0] < 0 || pos[0] >= sizeX || pos[1] < 0 || pos[1] >= sizeY || pos[2] < 0
+                || pos[2] >= sizeZ) {
+            return -1;
+        }
+        return pos[0] + (long) sizeX * (pos[2] + (long) sizeZ * pos[1]);
     }
 
     private static void entities(NbtCompound body, ShareCheck check) {
@@ -365,10 +448,20 @@ public final class SchematicSanitizer {
         }
     }
 
+    /**
+     * ¿Es un objeto? Lo que tiene {@code id} y cantidad, componentes, datos de antes de 1.20.5 o hueco, o solo eso.
+     * Sin {@code count} también lo es: Minecraft lee 1 si falta, y antes un objeto así se quedaba con sus
+     * componentes (un libro con órdenes al pulsar, objetos encantados de más) y saltaba la lista de prohibidos.
+     */
     private static boolean item(NbtCompound compound) {
-        return compound.contains("id", NbtElement.STRING_TYPE)
-                && (compound.contains("count", NbtElement.NUMBER_TYPE) || compound.contains("Count",
-                NbtElement.NUMBER_TYPE));
+        if (!compound.contains("id", NbtElement.STRING_TYPE)) {
+            return false;
+        }
+        if (compound.contains("count", NbtElement.NUMBER_TYPE) || compound.contains("Count", NbtElement.NUMBER_TYPE)
+                || compound.contains("components") || compound.contains("tag") || compound.contains("Slot")) {
+            return true;
+        }
+        return ITEM_KEYS.containsAll(compound.getKeys());
     }
 
     /** Deja el objeto en su id, su cantidad y su hueco. {@code false} si no puede entrar. */

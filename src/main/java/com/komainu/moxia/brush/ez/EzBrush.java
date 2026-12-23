@@ -37,9 +37,11 @@ import com.sk89q.worldedit.world.biome.BiomeType;
 import com.sk89q.worldedit.world.block.BlockState;
 import com.sk89q.worldedit.world.block.BlockType;
 import com.sk89q.worldedit.world.block.BlockTypes;
+import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -531,6 +533,8 @@ public abstract sealed class EzBrush {
         private final PlacementSettings settings;
         /** En {@code ViewDiff}, la colocación que espera su segundo clic. */
         private PlacementService.BrushTarget pending;
+        /** La dimensión donde se marcó. */
+        private RegistryKey<World> pendingWorld;
 
         Placing(EzBrushType type, PlacementSettings settings) {
             super(type, 0, false);
@@ -541,9 +545,17 @@ public abstract sealed class EzBrush {
             return settings;
         }
 
-        /** La colocación marcada con el clic derecho que espera la dirección de {@code ViewDiff}, o {@code null}. */
-        PlacementService.BrushTarget pending() {
-            return pending;
+        /**
+         * La colocación marcada con el clic derecho en esa dimensión que espera la dirección de {@code ViewDiff}, o
+         * {@code null}.
+         */
+        PlacementService.BrushTarget pending(RegistryKey<World> world) {
+            return world.equals(pendingWorld) ? pending : null;
+        }
+
+        void mark(PlacementService.BrushTarget target, RegistryKey<World> world) {
+            pending = target;
+            pendingWorld = world;
         }
 
         @Override
@@ -582,12 +594,12 @@ public abstract sealed class EzBrush {
                 return;
             }
             if (input.right()) {
-                pending = target(session);
+                mark(target(session), session.world());
                 session.info("Posición marcada; clic izquierdo donde quieras que apunte");
                 BrushMarkers.point(session.player(), pending.surface(), BrushMarkers.START);
                 return;
             }
-            if (pending == null) {
+            if (pending(session.world()) == null) {
                 throw new IllegalArgumentException("Primero clic derecho donde va la estructura");
             }
             BlockVector3 second = session.target();
@@ -708,6 +720,8 @@ public abstract sealed class EzBrush {
      */
     static final class Stamp extends EzBrush {
         private final BlueprintStamps stamps;
+        /** La dimensión del último clic: lo estampado en otra no cuenta para la separación. */
+        private RegistryKey<World> world;
 
         Stamp(BlueprintStamps stamps) {
             super(EzBrushType.STAMP, stamps.settings().radius(), stamps.settings().preview());
@@ -728,6 +742,10 @@ public abstract sealed class EzBrush {
                 stamps.forget();
                 session.info("Estampar: la separación vuelve a empezar");
                 return;
+            }
+            if (!session.world().equals(world)) {
+                stamps.forget();
+                world = session.world();
             }
             session.run(stamps.operation(session.player(), session.hit()));
         }
@@ -987,7 +1005,7 @@ public abstract sealed class EzBrush {
                         session.run(PaintOperation.single(brush, hit, input.left(), session.player()));
                         return;
                     }
-                    PaintStrokes.input(session.player(), brush, hit, input.left());
+                    PaintStrokes.input(session.player(), brush, hit, input.left(), session.pressed());
                 }
             }
         }
@@ -1037,12 +1055,25 @@ public abstract sealed class EzBrush {
         }
 
         private int execute(ServerPlayerEntity player) {
-            try {
-                return player.getServer().getCommandManager().getDispatcher().execute(spec.full(),
-                        player.getCommandSource());
-            } catch (com.mojang.brigadier.exceptions.CommandSyntaxException exception) {
-                throw new IllegalArgumentException("/" + spec.full() + ": " + exception.getRawMessage().getString());
+            int[] result = {0};
+            String[] problem = {null};
+            // La orden se guardó sin ejecutarse (pudo llegar por el paquete de los botones, con 8192 caracteres): si
+            // agota la pila al leerse en cada clic, no tumba el servidor.
+            boolean fits = com.komainu.moxia.studio.net.ButtonCommands.withinStack(() -> {
+                try {
+                    result[0] = player.getServer().getCommandManager().getDispatcher().execute(spec.full(),
+                            player.getCommandSource());
+                } catch (com.mojang.brigadier.exceptions.CommandSyntaxException exception) {
+                    problem[0] = exception.getRawMessage().getString();
+                }
+            });
+            if (!fits) {
+                problem[0] = com.komainu.moxia.studio.net.ButtonCommands.TOO_DEEP;
             }
+            if (problem[0] != null) {
+                throw new IllegalArgumentException("/" + spec.full() + ": " + problem[0]);
+            }
+            return result[0];
         }
     }
 }

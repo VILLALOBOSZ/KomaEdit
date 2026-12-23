@@ -4,7 +4,6 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "GameRendererAccessor",
-    "GameRendererMixin",
     "KeyboardMixin",
     "MinecraftClientMixin",
     "MouseMixin"

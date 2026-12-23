@@ -3,13 +3,13 @@ package com.komainu.moxia.client.brush;
 import com.komainu.moxia.brush.BrushInput;
 import com.komainu.moxia.brush.BrushTool;
 import com.komainu.moxia.brush.BrushToolPayload;
+import com.komainu.moxia.brush.PressEdge;
+import com.komainu.moxia.client.ClientLeave;
 import com.komainu.moxia.client.preview.PreviewHologramRenderer;
 import com.komainu.moxia.preview.PreviewHologramPayload;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.client.MinecraftClient;
@@ -26,6 +26,8 @@ import net.minecraft.util.TypedActionResult;
  * <p>También recibe el holograma de la vista previa de pinceles y brochas.</p>
  */
 public final class BrushToolControls {
+    private static final PressEdge USE = new PressEdge();
+
     private BrushToolControls() {
     }
 
@@ -33,17 +35,11 @@ public final class BrushToolControls {
         ClientPlayNetworking.registerGlobalReceiver(PreviewHologramPayload.ID,
                 (payload, context) -> PreviewHologramRenderer.update(payload));
         WorldRenderEvents.AFTER_ENTITIES.register(PreviewHologramRenderer::render);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> PreviewHologramRenderer.clear());
+        // En cada fotograma: pulsando rápido, el botón puede estar suelto menos de un tick.
+        WorldRenderEvents.AFTER_ENTITIES.register(context ->
+                USE.seen(MinecraftClient.getInstance().options.useKey.isPressed()));
+        ClientLeave.register("holograma de los pinceles", PreviewHologramRenderer::clear);
 
-        ClientPreAttackCallback.EVENT.register((client, player, clickCount) -> {
-            if (!holdingTool(player)) {
-                return false;
-            }
-            if (clickCount > 0 && client.currentScreen == null) {
-                send(BrushInput.Base.LEFT, player.isSneaking());
-            }
-            return true;
-        });
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
             if (!world.isClient() || hand != Hand.MAIN_HAND || !holdingTool(player)) {
                 return ActionResult.PASS;
@@ -76,13 +72,26 @@ public final class BrushToolControls {
         }
     }
 
+    /** Clic izquierdo ({@link com.komainu.moxia.client.LeftClick}) con un pincel de KomaEdit en la mano. */
+    public static boolean onAttack(MinecraftClient client, PlayerEntity player, int clickCount) {
+        if (!holdingTool(player)) {
+            return false;
+        }
+        if (clickCount > 0 && client.currentScreen == null) {
+            send(BrushInput.Base.LEFT, player.isSneaking());
+        }
+        return true;
+    }
+
     private static boolean holdingTool(PlayerEntity player) {
         return player != null && BrushTool.isTool(player.getMainHandStack());
     }
 
     private static void send(BrushInput.Base base, boolean sneaking) {
         if (ClientPlayNetworking.canSend(BrushToolPayload.ID)) {
-            ClientPlayNetworking.send(new BrushToolPayload(BrushInput.of(base, sneaking)));
+            // El clic izquierdo y la F no se repiten al mantenerlos.
+            boolean pressed = base != BrushInput.Base.RIGHT || USE.take();
+            ClientPlayNetworking.send(new BrushToolPayload(BrushInput.of(base, sneaking), pressed));
         }
     }
 }

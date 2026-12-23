@@ -235,8 +235,8 @@ Los operadores conservan acceso total. En servidores con un proveedor de permiso
 
 ## Paquetes compartibles
 
-- **Exportar** crea `config/komaedit/packages/<nombre>.krecipe`.
-- **Importar** valida y guarda la receta contenida en ese paquete.
+- **Exportar** crea `config/komaedit/packages/<nombre>.krecipe` con la receta tal como se ve. Si ese nombre ya es de otro jugador, usa otro (`<nombre>_2`) y lo dice.
+- **Importar** valida y guarda la receta contenida en ese paquete. Si ya tienes otra receta distinta con ese nombre, no la pisa: la nueva se guarda como `<nombre>_2`.
 - El formato incluye figura, material, gradiente y todos los modificadores de la receta.
 
 ## Rendimiento

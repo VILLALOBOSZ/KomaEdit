@@ -1,8 +1,13 @@
 package com.komainu.moxia.reference;
 
+import com.komainu.moxia.persistence.AtomicStorage;
 import com.komainu.moxia.shape.Vec3;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -155,5 +160,27 @@ class ReferenceStorageTest {
         assertFalse(odd.contains("\\"));
         assertTrue(ReferenceSet.key(true, "").startsWith("mundo_sin_nombre_"));
         assertTrue(ReferenceSet.key(true, "x".repeat(500)).length() < 80);
+    }
+
+    /** Lo siguiente que se abre se guarda en el mismo archivo: lo que no se entendió tiene que quedar aparte. */
+    @Test
+    void aDamagedFileIsSetAsideInsteadOfOverwritten(@TempDir Path folder) throws IOException {
+        Path file = folder.resolve("mundo_casa.json");
+        assertEquals(ReferenceSet.EMPTY, ReferenceSet.load(file));
+
+        Files.writeString(file, "{\"shown\": true, \"references\": [{\"id\": \"uno\", \"file\": ");
+        assertEquals(ReferenceSet.EMPTY, ReferenceSet.load(file));
+        AtomicStorage.writeString(file, ReferenceSet.EMPTY.toJson());
+        AtomicStorage.writeString(file, ReferenceSet.EMPTY.toJson());
+        assertTrue(Files.readString(folder.resolve("mundo_casa.broken-1.json")).contains("uno"));
+
+        // Una sola referencia rota: las demás siguen abiertas y el original también queda aparte.
+        Files.writeString(file, "{\"references\": [{\"id\": \"dos\"}, {\"id\": \"tres\", \"file\": \"t.png\"}]}");
+        assertEquals(List.of("tres"), ReferenceSet.load(file).references().stream().map(ReferenceImage::id).toList());
+        assertTrue(Files.readString(folder.resolve("mundo_casa.broken-2.json")).contains("dos"));
+        assertEquals(List.of("tres"), ReferenceSet.load(file).references().stream().map(ReferenceImage::id).toList());
+        try (var files = Files.list(folder)) {
+            assertEquals(0, files.filter(path -> path.getFileName().toString().contains("broken-3")).count());
+        }
     }
 }

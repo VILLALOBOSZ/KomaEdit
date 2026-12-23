@@ -22,6 +22,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WeatheringEngineTest {
     private static final Box HOUSE_BOX = new Box(-2, 1, -2, 12, 14, 12);
+    /** Con sitio al este de la casa, donde no llega el escombro. */
+    private static final Box WIDE_BOX = new Box(-2, 1, -2, 18, 14, 18);
 
     @Test
     void sameSeedGivesSameRuin() {
@@ -543,6 +545,97 @@ class WeatheringEngineTest {
     private static String variant(String path, Aging aging) {
         BlockText next = AgingTable.variant(BlockText.of(path), aging, WeatherStyle.TEMPERATE);
         return next == null ? null : next.path();
+    }
+
+    /** Lo que se sostiene en otra pieza como ella (la mitad de arriba de una planta doble, una caña, una cadena). */
+    @Test
+    void piecesHeldByTheirOwnKindStay() {
+        RuinWorld world = RuinWorld.house();
+        String[][] stacks = {
+                {"tall_grass[half=lower]", "tall_grass[half=upper]"},
+                {"sunflower[half=lower]", "sunflower[half=upper]"},
+                {"sugar_cane[age=0]", "sugar_cane[age=0]", "sugar_cane[age=0]"}};
+        for (int stack = 0; stack < stacks.length; stack++) {
+            for (int level = 0; level < stacks[stack].length; level++) {
+                world.set(17, 1 + level, stack * 2, "minecraft:" + stacks[stack][level]);
+            }
+        }
+        // Una cadena que cuelga de una viga que no se toca y otra tendida entre dos.
+        world.set(17, 12, 11, "minecraft:bedrock");
+        for (int y = 9; y <= 11; y++) {
+            world.set(17, y, 11, "minecraft:chain[axis=y,waterlogged=false]");
+        }
+        world.set(14, 12, 13, "minecraft:bedrock");
+        for (int x = 15; x <= 17; x++) {
+            world.set(x, 12, 13, "minecraft:chain[axis=x,waterlogged=false]");
+        }
+        RuinWorld after = world.apply(WeatheringEngine.weather(world, WIDE_BOX, Selection.all(),
+                settings(60, 0, 0, 5L, WeatherStyle.TEMPERATE, false)));
+        for (int stack = 0; stack < stacks.length; stack++) {
+            for (int level = 0; level < stacks[stack].length; level++) {
+                assertEquals("minecraft:" + stacks[stack][level], after.get(17, 1 + level, stack * 2));
+            }
+        }
+        for (int y = 9; y <= 11; y++) {
+            assertTrue(after.get(17, y, 11).startsWith("minecraft:chain"), "la cadena se corta en " + y);
+        }
+        for (int x = 15; x <= 17; x++) {
+            assertTrue(after.get(x, 12, 13).startsWith("minecraft:chain"), "la cadena se corta en " + x);
+        }
+    }
+
+    /** Lo que cae sin nada que lo sujete se cae entero, no solo la mitad. */
+    @Test
+    void looseStacksStillFall() {
+        RuinWorld world = RuinWorld.house();
+        for (int y = 6; y <= 8; y++) {
+            world.set(11, y, 11, "minecraft:sugar_cane[age=0]");
+        }
+        world.set(-2, 7, -2, "minecraft:vine[east=true]");
+        RuinWorld after = world.apply(WeatheringEngine.weather(world, HOUSE_BOX, Selection.all(),
+                settings(60, 0, 0, 5L, WeatherStyle.TEMPERATE, false)));
+        for (int y = 6; y <= 8; y++) {
+            assertEquals("minecraft:air", after.get(11, y, 11));
+        }
+        assertEquals("minecraft:air", after.get(-2, 7, -2));
+    }
+
+    /** Una obra dentro del agua: donde se pierde un bloque entra el agua, no queda una bolsa de aire. */
+    @Test
+    void whatIsLostUnderWaterFillsWithWater() {
+        for (WeatherStyle style : WeatherStyle.values()) {
+            RuinWorld world = RuinWorld.house();
+            Box box = WIDE_BOX;
+            for (int x = box.minX() - 1; x <= box.maxX() + 1; x++) {
+                for (int y = 1; y <= box.maxY() + 1; y++) {
+                    for (int z = box.minZ() - 1; z <= box.maxZ() + 1; z++) {
+                        if (world.get(x, y, z).equals("minecraft:air")) {
+                            world.set(x, y, z, "minecraft:water[level=0]");
+                        }
+                    }
+                }
+            }
+            world.set(17, 1, 1, "minecraft:kelp_plant");
+            world.set(17, 2, 1, "minecraft:kelp[age=3]");
+            world.set(17, 7, 11, "minecraft:tall_seagrass[half=upper]");
+            world.set(17, 9, 11, "minecraft:chain[axis=y,waterlogged=true]");
+            Result result = WeatheringEngine.weather(world, box, Selection.all(), settings(80, 70, 0, 5L, style, false));
+            RuinWorld after = world.apply(result);
+            assertTrue(result.eroded() + result.fallen() > 20, style + ": casi no se ha perdido nada");
+            assertEquals(0, after.count(box, block -> block.equals("minecraft:air")), style + ": bolsas de aire");
+            assertTrue(after.get(17, 2, 1).startsWith("minecraft:kelp"), style + ": corta el alga");
+            assertEquals("minecraft:water[level=0]", after.get(17, 7, 11), style.toString());
+            assertEquals("minecraft:water[level=0]", after.get(17, 9, 11), style.toString());
+        }
+    }
+
+    /** En seco no aparece agua: solo entra donde ya la había al lado o en el propio bloque. */
+    @Test
+    void whatIsLostOnDryLandStaysAir() {
+        RuinWorld world = RuinWorld.house();
+        RuinWorld after = world.apply(WeatheringEngine.weather(world, HOUSE_BOX, Selection.all(),
+                settings(80, 70, 0, 5L, WeatherStyle.TEMPERATE, false)));
+        assertEquals(0, after.count(HOUSE_BOX, block -> block.contains("water[")));
     }
 
     private static WeatheringSettings settings(

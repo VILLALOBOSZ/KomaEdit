@@ -108,7 +108,7 @@ public final class IvyService {
             }
             return new Seeds(points, "de la trayectoria");
         }
-        HitResult result = player.raycast(160.0, 1.0F, false);
+        HitResult result = com.komainu.moxia.performance.LoadedRay.cast(player, 160.0, false);
         if (!(result instanceof BlockHitResult hit) || result.getType() != HitResult.Type.BLOCK) {
             throw new IllegalArgumentException("Mira la cara de un bloque o marca semillas con P");
         }
@@ -293,12 +293,7 @@ public final class IvyService {
     }
 
     private static String readable(Throwable throwable) {
-        Throwable current = throwable;
-        while (current.getCause() != null && (current.getMessage() == null || current.getMessage().isBlank())) {
-            current = current.getCause();
-        }
-        String message = current.getMessage();
-        return message == null || message.isBlank() ? current.getClass().getSimpleName() : message;
+        return com.komainu.moxia.feedback.FailureReason.of(throwable);
     }
 
     private record Seeds(List<IvyGrower.Point> points, String source) {

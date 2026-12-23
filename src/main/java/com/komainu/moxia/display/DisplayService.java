@@ -3,6 +3,7 @@ package com.komainu.moxia.display;
 import com.komainu.moxia.KomaEditMod;
 import com.komainu.moxia.feedback.Feedback;
 import com.komainu.moxia.feedback.FeedbackEventPayload;
+import com.komainu.moxia.performance.RequestBudget;
 import com.komainu.moxia.permission.KomaPermissions;
 import com.komainu.moxia.persistence.AtomicStorage;
 import com.komainu.moxia.shape.Vec3;
@@ -65,11 +66,23 @@ public final class DisplayService {
     private static final long WINDOW_NANOS = 1_000_000_000L;
     private static final int SAVE_EVERY_TICKS = 600;
     private static final Map<UUID, Editor> EDITORS = new HashMap<>();
+    private static final RequestBudget PICKS = pickBrake();
+    private static final RequestBudget ACTS = actBrake();
     private static DisplayLedger ledger = new DisplayLedger();
     private static Path ledgerFile;
     private static int ticks;
 
     private DisplayService() {
+    }
+
+    /** El tope de lo que se elige con el ratón, por jugador (los de más se ignoran, como en {@link #edit}). */
+    public static RequestBudget pickBrake() {
+        return new RequestBudget(40, 20.0);
+    }
+
+    /** El tope de borrar, duplicar, agrupar…, que pueden tocar decenas de displays cada vez. */
+    public static RequestBudget actBrake() {
+        return new RequestBudget(20, 8.0);
     }
 
     /** Lo que tiene cada jugador en el editor. */
@@ -115,6 +128,8 @@ public final class DisplayService {
     public static void stopped() {
         save();
         EDITORS.clear();
+        PICKS.clear();
+        ACTS.clear();
         ledgerFile = null;
         ledger = new DisplayLedger();
     }
@@ -134,6 +149,8 @@ public final class DisplayService {
 
     public static void forget(UUID player) {
         EDITORS.remove(player);
+        PICKS.forget(player);
+        ACTS.forget(player);
     }
 
     /** Al cambiar de dimensión: lo elegido era del otro mundo. */
@@ -153,7 +170,8 @@ public final class DisplayService {
     // ---------------------------------------------------------------- permisos y zonas
 
     public static boolean allowed(ServerPlayerEntity player) {
-        return KomaPermissions.can(player, PERMISSION);
+        // Con acceso a KomaEdit, como las órdenes: los paquetes del editor no lo saltan.
+        return KomaPermissions.canAccess(player) && KomaPermissions.can(player, PERMISSION);
     }
 
     private static void require(ServerPlayerEntity player) {
@@ -449,7 +467,7 @@ public final class DisplayService {
 
     /** El cliente pulsó un display (o nada, para soltar todo). */
     public static void pick(ServerPlayerEntity player, DisplayPayloads.Pick payload) {
-        if (!allowed(player)) {
+        if (!allowed(player) || !PICKS.allow(player.getUuid(), System.nanoTime())) {
             return;
         }
         Editor editor = editor(player);
@@ -484,7 +502,7 @@ public final class DisplayService {
             candidates.add(new DisplayPick.Candidate(entity.getId(),
                     DisplayEntities.serverVolume(entity).world(pose, player.getYaw(), player.getPitch())));
         }
-        HitResult blocks = player.raycast(reach, 1.0F, false);
+        HitResult blocks = com.komainu.moxia.performance.LoadedRay.cast(player, reach, false);
         double wall = blocks.getType() == HitResult.Type.MISS ? reach : blocks.getPos().distanceTo(player.getEyePos());
         Optional<DisplayPick.Hit> hit = DisplayPick.pick(ray, candidates, Math.min(reach, wall + 0.01));
         if (hit.isEmpty() || !(player.getServerWorld().getEntityById(hit.get().id()) instanceof DisplayEntity entity)) {
@@ -737,7 +755,7 @@ public final class DisplayService {
     // ---------------------------------------------------------------- acciones
 
     public static void act(ServerPlayerEntity player, DisplayPayloads.Act payload) {
-        if (!allowed(player)) {
+        if (!allowed(player) || !ACTS.allow(player.getUuid(), System.nanoTime())) {
             return;
         }
         try {
@@ -797,9 +815,7 @@ public final class DisplayService {
         List<UUID> copies = new ArrayList<>();
         UUID primary = null;
         for (DisplayEntity entity : entities) {
-            NbtCompound data = snapshot(entity);
-            data.remove("UUID");
-            Optional<Entity> created = EntityType.getEntityFromNbt(data, world);
+            Optional<Entity> created = EntityType.getEntityFromNbt(DisplayState.loose(snapshot(entity)), world);
             if (created.isEmpty() || !(created.get() instanceof DisplayEntity copy)) {
                 continue;
             }
@@ -940,8 +956,10 @@ public final class DisplayService {
 
     static NbtCompound snapshot(DisplayEntity entity) {
         NbtCompound data = new NbtCompound();
-        entity.saveNbt(data);
-        return data;
+        // Y no saveNbt, que de un display montado en otra entidad no escribe nada.
+        entity.saveSelfNbt(data);
+        return DisplayState.complete(data, entity.getVehicle() == null ? null : entity.getVehicle().getUuid(),
+                entity.getX(), entity.getY(), entity.getZ());
     }
 
     /** Un paso en el historial de WorldEdit del jugador, con su nombre para el Studio. */
@@ -951,7 +969,7 @@ public final class DisplayService {
         }
         try {
             WorldEditService.PlayerContext context = WorldEditService.context(player);
-            EditSession session = context.session().createEditSession(context.actor());
+            EditSession session = WorldEditService.editSession(context);
             try {
                 session.getChangeSet().add(new DisplayChange(player.getServer(),
                         player.getServerWorld().getRegistryKey(), history, player.getUuid()));
@@ -972,6 +990,7 @@ public final class DisplayService {
         if (world == null) {
             return;
         }
+        DisplayState.Mounts mounts = new DisplayState.Mounts();
         DisplayHistory.World<NbtCompound> adapter = new DisplayHistory.World<>() {
             @Override
             public boolean exists(UUID id) {
@@ -987,6 +1006,7 @@ public final class DisplayService {
                     return false;
                 }
                 DisplayTags.ownerOf(entity.getCommandTags()).ifPresent(owner -> remember(entity, owner));
+                mounts.spawned(entity.getUuid(), state);
                 return true;
             }
 
@@ -1011,6 +1031,14 @@ public final class DisplayService {
             }
         };
         DisplayHistory.Outcome outcome = undo ? history.undo(adapter) : history.redo(adapter);
+        mounts.settle((riderId, vehicleId) -> {
+            Entity rider = world.getEntity(riderId);
+            Entity vehicle = world.getEntity(vehicleId);
+            // Si el de debajo ya no está, el display se queda donde estaba.
+            if (rider != null && vehicle != null && !rider.hasVehicle()) {
+                rider.startRiding(vehicle, true);
+            }
+        });
         ServerPlayerEntity player = server.getPlayerManager().getPlayer(playerId);
         if (player == null) {
             return;

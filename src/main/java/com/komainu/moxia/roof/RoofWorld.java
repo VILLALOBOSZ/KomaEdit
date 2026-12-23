@@ -39,6 +39,9 @@ public interface RoofWorld {
     /** Identificador del bloque ({@code minecraft:stone_bricks}), o {@code null} si es aire o no se leyó. */
     String blockId(int x, int y, int z);
 
-    /** Estado leído en la foto, o {@link PackedBlockPlan#NO_EXPECTED_STATE} si la posición no se leyó. */
+    /**
+     * Estado leído en la foto. Si la posición no se leyó, {@link PackedBlockPlan#ONLY_AIR}, o
+     * {@link PackedBlockPlan#NO_EXPECTED_STATE} si da igual lo que haya.
+     */
     int stateId(int x, int y, int z);
 }

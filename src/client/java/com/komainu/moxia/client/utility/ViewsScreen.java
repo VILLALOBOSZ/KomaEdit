@@ -1,5 +1,6 @@
 package com.komainu.moxia.client.utility;
 
+import com.komainu.moxia.client.ButtonCommandClient;
 import com.komainu.moxia.views.SavedView;
 import com.komainu.moxia.views.ViewNames;
 import com.komainu.moxia.views.ViewPayloads;
@@ -25,6 +26,7 @@ public final class ViewsScreen extends Screen {
     private TextFieldWidget name;
     private UtilityList list;
     private ButtonWidget back;
+    private boolean requested;
     private String message = "";
 
     public ViewsScreen(Screen parent) {
@@ -34,7 +36,11 @@ public final class ViewsScreen extends Screen {
 
     @Override
     protected void init() {
-        ClientViews.requestCatalog();
+        // init vuelve a correr con cada cambio de tamaño de la ventana: el catálogo se pide una vez al abrir.
+        if (!requested) {
+            requested = true;
+            ClientViews.requestCatalog();
+        }
         int width = Math.min(ROW_WIDTH, this.width - 20);
         int left = (this.width - width) / 2;
         String typed = name == null ? "" : name.getText();
@@ -127,7 +133,7 @@ public final class ViewsScreen extends Screen {
             if (catalog.canManage() || player.getUuid().equals(view.authorId())) {
                 buttons.add(UtilityList.button(Text.translatable("gui.komaedit.views.unshare"),
                         Text.translatable("gui.komaedit.views.unshare.help"), button -> {
-                            player.networkHandler.sendChatCommand("komaedit vista borrar " + view.name());
+                            ButtonCommandClient.send(client, "komaedit vista borrar " + view.name());
                             message = "";
                         }));
             }
@@ -161,6 +167,8 @@ public final class ViewsScreen extends Screen {
     @Override
     public void removed() {
         ClientViews.onChange(null);
+        // Si vuelve a mostrarse, pide otra vez el catálogo (el redimensionado no pasa por aquí).
+        requested = false;
     }
 
     @Override

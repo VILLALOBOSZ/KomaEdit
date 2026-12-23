@@ -143,7 +143,7 @@ public final class RegionMasks {
     }
 
     /** Margen que conviene capturar para que la máscara vea a los vecinos de la selección. */
-    static int padding(String text) {
+    public static int padding(String text) {
         return NEAR.matcher(text).find() ? NearSearch.MAX_DISTANCE + 1 : 1;
     }
 

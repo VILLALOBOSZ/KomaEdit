@@ -1,5 +1,6 @@
 package com.komainu.moxia.client.utility;
 
+import com.komainu.moxia.client.ClientLeave;
 import com.komainu.moxia.client.world.SketchRenderer;
 import com.komainu.moxia.feedback.WorldSketch;
 import com.komainu.moxia.notes.NotePayloads;
@@ -8,7 +9,6 @@ import com.komainu.moxia.notes.WorldNote;
 import com.komainu.moxia.shape.Vec3;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
@@ -55,11 +55,16 @@ public final class ClientNotes {
                     NOTES.remove(payload.id());
                     onChange.run();
                 }));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
+        ClientLeave.register("notas", () -> {
             NOTES.clear();
+            dimension = "";
+            canWrite = false;
+            canShare = false;
+            seesTeam = false;
+            manages = false;
             known = false;
             sketch = WorldSketch.EMPTY;
-        }));
+        });
         ClientTickEvents.END_CLIENT_TICK.register(ClientNotes::tick);
         WorldRenderEvents.AFTER_ENTITIES.register(ClientNotes::renderWorld);
         WorldRenderEvents.LAST.register(ClientNotes::renderGhost);
@@ -71,7 +76,7 @@ public final class ClientNotes {
             dimension = payload.dimension();
         }
         if (payload.dimension().equals(dimension)) {
-            payload.notes().forEach(note -> NOTES.put(note.id(), note));
+            NotePayloads.merge(NOTES, payload.notes());
         }
         canWrite = payload.canWrite();
         canShare = payload.canShare();

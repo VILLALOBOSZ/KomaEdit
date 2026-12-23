@@ -1026,7 +1026,7 @@ public final class ShapeGenerator {
         double angularPitch = Math.PI * 2.0 / columns;
         double tileAngularWidth = angularPitch * 1.04;
         double tileWidth = radius * tileAngularWidth;
-        double tileLength = Math.clamp(tileWidth * 1.05, 5.0, radius * 1.45);
+        double tileLength = Math.clamp(tileWidth * 1.05, Math.min(5.0, radius * 1.45), radius * 1.45);
         double rowPitch = tileLength * 0.62;
         double inclinedRise = Math.tan(Math.toRadians(SCALE_INCLINATION_DEGREES)) * tileLength;
         double relief = Math.clamp(
@@ -1080,7 +1080,7 @@ public final class ShapeGenerator {
         double angularPitch = Math.PI * 2.0 / columns;
         double tileAngularWidth = angularPitch * 0.66;
         double tileWidth = radius * tileAngularWidth;
-        double tileLength = Math.clamp(tileWidth * 1.38, 6.0, radius * 1.35);
+        double tileLength = Math.clamp(tileWidth * 1.38, Math.min(6.0, radius * 1.35), radius * 1.35);
         double rowPitch = tileLength * scaledSpacing(parameters, 0.58, 1.35);
         double relief = Math.clamp(
                 Math.max(parameters.thickness() + 2.0, tileWidth * 0.24),
@@ -1120,7 +1120,7 @@ public final class ShapeGenerator {
         int columns = surfaceColumns(radius, 6, 28);
         double angularPitch = Math.PI * 2.0 / columns;
         double panelWidth = radius * angularPitch * 0.74;
-        double panelLength = Math.clamp(panelWidth * 0.88, 4.0, radius * 0.92);
+        double panelLength = Math.clamp(panelWidth * 0.88, Math.min(4.0, radius * 0.92), radius * 0.92);
         double rowPitch = panelLength * scaledSpacing(parameters, 0.55, 1.42);
         double relief = Math.clamp(parameters.thickness() + radius * 0.08, 2.0, 6.0);
         double baseRadius = Math.max(1.0, radius - relief);
@@ -1991,27 +1991,25 @@ public final class ShapeGenerator {
         Vec3 previousRight = null;
         for (int sample = 0; sample <= samples; sample++) {
             checkInterrupted();
-            double distance = path.length() * sample / samples;
-            double progress = path.length() <= 1.0E-6 ? 0.0 : distance / path.length();
-            SampledPath.Frame frame = path.at(distance);
-            double arch = height * 4.0 * progress * (1.0 - progress);
-            Vec3 tangent = new Vec3(frame.tangent().x(), 0.0, frame.tangent().z()).normalized();
-            if (tangent.length() < 0.5) {
-                tangent = frame.tangent();
+            BridgeSection section = BridgeSection.at(path, path.length() * sample / samples, height);
+            Vec3 center = section.center();
+            Vec3 left = center.add(section.side().multiply(halfWidth));
+            Vec3 right = center.subtract(section.side().multiply(halfWidth));
+            if (previousCenter != null) {
+                // En una curva el borde de fuera avanza más que el centro: secciones de más para no dejar huecos.
+                int extra = (int) Math.ceil(Math.max(flatDistance(previousLeft, left),
+                        flatDistance(previousRight, right)) / 0.75);
+                for (int step = 1; step < extra; step++) {
+                    BridgeSection between = BridgeSection.at(path,
+                            path.length() * (sample - 1 + (double) step / extra) / samples, height);
+                    bridgeSection(canvas, between, halfWidth, deckThickness);
+                }
             }
-            Vec3 side = new Vec3(-tangent.z(), 0.0, tangent.x()).normalized();
-            Vec3 center = frame.position().add(new Vec3(0.0, arch, 0.0));
-            canvas.rectangle(center, side, new Vec3(0.0, 1.0, 0.0), halfWidth, deckThickness * 0.5, 1);
-            Vec3 left = center.add(side.multiply(halfWidth));
-            Vec3 right = center.subtract(side.multiply(halfWidth));
+            bridgeSection(canvas, section, halfWidth, deckThickness);
             if (previousCenter != null) {
                 canvas.line(previousCenter, center, deckThickness);
                 canvas.line(previousLeft, left, Math.max(2, deckThickness));
                 canvas.line(previousRight, right, Math.max(2, deckThickness));
-            }
-            for (int railHeight = 1; railHeight <= 3; railHeight++) {
-                canvas.add(left.add(new Vec3(0.0, railHeight, 0.0)));
-                canvas.add(right.add(new Vec3(0.0, railHeight, 0.0)));
             }
             if (sample % Math.max(3, (int) Math.round(width * 0.55)) == 0) {
                 canvas.line(left.add(new Vec3(0.0, 3.0, 0.0)), right.add(new Vec3(0.0, 3.0, 0.0)), 1);
@@ -2025,13 +2023,42 @@ public final class ShapeGenerator {
         }
     }
 
+    /** Corte del puente en un punto del recorrido: el centro del tablero, ya en el arco, y hacia dónde queda el pretil. */
+    private record BridgeSection(Vec3 center, Vec3 side) {
+        static BridgeSection at(SampledPath path, double distance, double height) {
+            double progress = path.length() <= 1.0E-6 ? 0.0 : distance / path.length();
+            SampledPath.Frame frame = path.at(distance);
+            double arch = height * 4.0 * progress * (1.0 - progress);
+            Vec3 tangent = new Vec3(frame.tangent().x(), 0.0, frame.tangent().z()).normalized();
+            if (tangent.length() < 0.5) {
+                tangent = frame.tangent();
+            }
+            return new BridgeSection(frame.position().add(new Vec3(0.0, arch, 0.0)),
+                    new Vec3(-tangent.z(), 0.0, tangent.x()).normalized());
+        }
+    }
+
+    /** El tablero y los pretiles de un corte. */
+    private static void bridgeSection(VoxelCanvas canvas, BridgeSection section, double halfWidth, int deckThickness) {
+        canvas.rectangle(section.center(), section.side(), new Vec3(0.0, 1.0, 0.0), halfWidth, deckThickness * 0.5, 1);
+        Vec3 edge = section.side().multiply(halfWidth);
+        for (int railHeight = 1; railHeight <= 3; railHeight++) {
+            canvas.add(section.center().add(edge).add(new Vec3(0.0, railHeight, 0.0)));
+            canvas.add(section.center().subtract(edge).add(new Vec3(0.0, railHeight, 0.0)));
+        }
+    }
+
+    private static double flatDistance(Vec3 first, Vec3 second) {
+        return Math.hypot(second.x() - first.x(), second.z() - first.z());
+    }
+
     private static void tiles(VoxelCanvas canvas, SampledPath path, ShapeParameters parameters) {
         double radius = parameters.radius();
         int columns = surfaceColumns(radius, 6, 32);
         double angularPitch = Math.PI * 2.0 / columns;
         double tileAngularWidth = angularPitch * 0.92;
         double tileWidth = radius * tileAngularWidth;
-        double tileLength = Math.clamp(tileWidth * 0.96, 5.0, radius * 1.40);
+        double tileLength = Math.clamp(tileWidth * 0.96, Math.min(5.0, radius * 1.40), radius * 1.40);
         double rowPitch = tileLength * scaledSpacing(parameters, 0.58, 1.35);
         double inclinedRise = Math.tan(Math.toRadians(13.0)) * tileLength;
         double relief = Math.clamp(
@@ -2583,7 +2610,10 @@ public final class ShapeGenerator {
         return Math.clamp((int) Math.round(Math.PI * 2.0 * radius / 8.5), minimum, maximum);
     }
 
-    private static List<Double> stations(SampledPath path, double spacing) {
+    private static List<Double> stations(SampledPath path, double requested) {
+        // Un hueco negativo (rings con g:-0.75 y un grosor pequeño) daba un paso negativo o nulo: el bucle no
+        // acababa nunca y llenaba la memoria del servidor.
+        double spacing = requested >= 0.5 ? requested : 0.5;
         List<Double> distances = new ArrayList<>();
         double maximum = path.closed() ? path.length() - 1.0E-6 : path.length() + 1.0E-6;
         for (double distance = 0.0; distance <= maximum; distance += spacing) {

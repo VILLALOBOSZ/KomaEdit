@@ -80,7 +80,8 @@ public final class ResultSuggestions {
      */
     public static Optional<String> complete(String token, Function<String, String> userPalettes,
                                             DirectionExpr.Context view) {
-        if (token == null || token.length() < 2 || !token.endsWith("=")) {
+        // Más larga que el chat no la escribe nadie (el tope lo pone el cliente), y se probaría desde cada coma.
+        if (token == null || token.length() < 2 || token.length() > CHAT_LIMIT || !token.endsWith("=")) {
             return Optional.empty();
         }
         String body = token.substring(0, token.length() - 1);

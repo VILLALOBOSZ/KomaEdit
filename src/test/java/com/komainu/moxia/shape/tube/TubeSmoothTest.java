@@ -11,6 +11,7 @@ import com.komainu.moxia.shape.smooth.SmoothMode;
 import com.komainu.moxia.shape.smooth.SmoothPiece;
 import com.komainu.moxia.shape.smooth.SmoothPieces;
 import com.sk89q.worldedit.math.BlockVector3;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import org.junit.jupiter.api.Test;
 
@@ -18,10 +19,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TubeSmoothTest {
@@ -293,6 +296,24 @@ class TubeSmoothTest {
 
     private static Map<String, Double> smooth(SmoothMode mode, double coverage) {
         return Map.of("smooth", (double) mode.ordinal(), "coverage", coverage);
+    }
+
+    @Test
+    void aVoluminousTubeStopsWhileItIsBeingMarked() {
+        LongOpenHashSet seen = new LongOpenHashSet();
+        LongArrayList ordered = new LongArrayList();
+        assertThrows(IllegalArgumentException.class, () -> TubeVoxelizer.markSphere(seen, ordered, 0, 64, 0, 512,
+                "no cabe"));
+        assertTrue(ordered.size() <= TubeVoxelizer.MAX_CANDIDATES / 512 + 1,
+                "se corta al pasar el tope, no al acabar: " + ordered.size());
+
+        Thread.currentThread().interrupt();
+        try {
+            assertThrows(CancellationException.class, () -> TubeFigures.generate(straight(),
+                    sweep(128, Map.of("k0", 400.0, "k1", 400.0)), LIMIT), "cancelar se nota mientras marca");
+        } finally {
+            Thread.interrupted();
+        }
     }
 
     private static ShapeParameters sweep(int radius, Map<String, Double> options) {

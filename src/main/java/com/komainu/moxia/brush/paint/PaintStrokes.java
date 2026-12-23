@@ -7,18 +7,21 @@ import com.komainu.moxia.brush.ez.EzBrushManager;
 import com.komainu.moxia.feedback.Feedback;
 import com.komainu.moxia.performance.AsyncEngine;
 import com.komainu.moxia.performance.OperationPolicy;
+import com.komainu.moxia.performance.PlayerLeave;
 import com.komainu.moxia.progress.ProgressLine;
 import com.komainu.moxia.sculpt.WorldSnapshot;
 import com.komainu.moxia.studio.net.StudioAim;
 import com.komainu.moxia.worldedit.EditHistory;
 import com.komainu.moxia.worldedit.WorldEditService;
+import com.komainu.moxia.edit.BatchEditService;
+import com.komainu.moxia.edit.PlacementRun;
 import com.komainu.moxia.performance.ServerWork;
+import com.komainu.moxia.performance.Turns;
 import com.sk89q.worldedit.EditSession;
 import com.sk89q.worldedit.MaxChangedBlocksException;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.world.block.BlockState;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -31,9 +34,11 @@ import net.minecraft.world.World;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -43,7 +48,7 @@ import java.util.UUID;
  * <p>Minecraft repite el clic derecho cada 4 ticks mientras se mantiene. Entre una repetición y la siguiente se mira
  * cada tick hacia dónde apunta el jugador (más puntos, trazo más suave) y esos puntos se confirman al llegar la
  * siguiente repetición: así el trazo acaba donde se soltó el botón. Sin repeticiones durante
- * {@value #INPUT_GAP_TICKS} ticks, el trazo se cierra.</p>
+ * {@value PaintHold#GAP_TICKS} ticks, el trazo se cierra.</p>
  *
  * <p>Cada tanda de toques pendientes sigue el camino de los pinceles: foto del terreno repartida entre ticks, cálculo
  * en un worker y escritura con presupuesto por tick en la {@link EditSession} del trazo, que queda abierta hasta el
@@ -51,8 +56,6 @@ import java.util.UUID;
  * pintado y las pasadas acumulan. Lo que el jugador cambie a mano entre la foto y la escritura no se pisa.</p>
  */
 public final class PaintStrokes {
-    /** Ticks sin repetición del clic que cierran el trazo (Minecraft repite cada 4). */
-    static final int INPUT_GAP_TICKS = 6;
     private static final long CAPTURE_NANOS_PER_TICK = 4_000_000L;
     private static final int CAPTURE_BLOCKS_PER_STEP = 16_384;
     private static final long APPLY_NANOS_PER_TICK = 4_000_000L;
@@ -63,13 +66,16 @@ public final class PaintStrokes {
     private static final int SURVEY_RADIUS = 64;
     private static final int SURVEY_STEP = 4;
     private static final Map<UUID, Stroke> STROKES = new LinkedHashMap<>();
+    /** A quienes se les paró el trazo con el botón apretado: no pintan hasta la próxima pulsación. */
+    private static final Set<UUID> WAITING = new HashSet<>();
 
     private PaintStrokes() {
     }
 
     public static void register() {
         ServerWork.light(PaintStrokes::tick);
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+        PlayerLeave.register((handler, server) -> {
+            WAITING.remove(handler.player.getUuid());
             Stroke stroke = STROKES.remove(handler.player.getUuid());
             if (stroke != null) {
                 stroke.close(null);
@@ -80,15 +86,26 @@ public final class PaintStrokes {
                 stroke.close(null);
             }
             STROKES.clear();
+            WAITING.clear();
         });
+    }
+
+    /** Cierra el trazo del jugador si lo tiene: lo pintado va al historial (antes de {@code //undo}). */
+    public static void close(UUID playerId) {
+        Stroke stroke = STROKES.remove(playerId);
+        if (stroke != null) {
+            stroke.close(null);
+        }
     }
 
     /**
      * Un clic derecho (o su repetición) con el pincel de pintura en la mano.
      *
-     * @param invert la paleta al revés (el clic izquierdo, que no se repite: un toque suelto)
+     * @param invert  la paleta al revés (el clic izquierdo, que no se repite: un toque suelto)
+     * @param pressed seguro que es una pulsación nueva; si no, puede ser la repetición de un botón mantenido
      */
-    public static void input(ServerPlayerEntity player, PaintBrush brush, BlockHitResult hit, boolean invert) {
+    public static void input(ServerPlayerEntity player, PaintBrush brush, BlockHitResult hit, boolean invert,
+                             boolean pressed) {
         int now = player.getServer().getTicks();
         String toolId = BrushTool.id(player.getMainHandStack());
         Stroke stroke = STROKES.get(player.getUuid());
@@ -97,15 +114,34 @@ public final class PaintStrokes {
             stroke.close(player);
             stroke = null;
         }
+        if (stroke != null) {
+            switch (stroke.hold.input(now, pressed || invert)) {
+                case IGNORE -> {
+                    return;
+                }
+                case LIFT -> stroke.lift();
+                case RESTART -> {
+                    STROKES.remove(player.getUuid());
+                    stroke.close(player);
+                    stroke = null;
+                }
+                default -> {
+                }
+            }
+        } else if (pressed || invert) {
+            WAITING.remove(player.getUuid());
+        } else if (WAITING.contains(player.getUuid())) {
+            return;
+        }
         double[] point = center(hit);
         if (stroke == null) {
-            stroke = new Stroke(player, toolId, brush, invert, now, point);
+            stroke = new Stroke(player, toolId, brush, invert, now, pressed, point);
             STROKES.put(player.getUuid(), stroke);
         }
-        stroke.confirm(point, now);
+        stroke.confirm(point);
         if (invert) {
             // El izquierdo no se repite al mantenerlo: un toque y el trazo se cierra en cuanto se escriba.
-            stroke.lastInput = now - INPUT_GAP_TICKS - 1;
+            stroke.hold.release(now);
         }
     }
 
@@ -140,7 +176,8 @@ public final class PaintStrokes {
             return;
         }
         int now = server.getTicks();
-        for (Stroke stroke : List.copyOf(STROKES.values())) {
+        // Por turnos: con varios pintando, la foto y la escritura del primero no se comen siempre el plazo.
+        for (Stroke stroke : Turns.from(STROKES.values(), now)) {
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(stroke.playerId);
             if (player == null || !stroke.sameWorld(player)) {
                 STROKES.remove(stroke.playerId);
@@ -154,21 +191,20 @@ public final class PaintStrokes {
                 Feedback.statusWarn(player, Text.literal("Pintar: " + readable(exception)));
                 // Lo ya escrito se queda y va al historial; el trazo se cierra ahora.
                 stroke.stopTrace();
-                stroke.lastInput = now - INPUT_GAP_TICKS - 1;
+                stroke.hold.release(now);
             }
             if (stroke.finished(now)) {
                 STROKES.remove(stroke.playerId);
+                if (stroke.hold.waitsForPress()) {
+                    WAITING.add(stroke.playerId);
+                }
                 stroke.close(player);
             }
         }
     }
 
     private static String readable(Throwable throwable) {
-        Throwable cause = throwable;
-        while (cause.getCause() != null && cause.getMessage() == null) {
-            cause = cause.getCause();
-        }
-        return cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
+        return com.komainu.moxia.feedback.FailureReason.of(throwable);
     }
 
     private enum Stage {
@@ -190,23 +226,24 @@ public final class PaintStrokes {
         private final ArrayDeque<PaintPainter.Dab> pending = new ArrayDeque<>();
         /** Lo que se miró cada tick desde la última repetición del clic; se confirma con la siguiente. */
         private final List<double[]> tentative = new ArrayList<>();
-        private int lastInput;
+        private final PaintHold hold;
         private Stage stage = Stage.IDLE;
         private WorldSnapshot.Capture capture;
         private List<PaintPainter.Dab> batch;
         private PaintBrush.Planned planned;
         private int applied;
         private EditSession session;
+        /** El vaciado de la tanda escrita (luz, vecinos, envío), repartido entre ticks; {@code null} si no hay. */
+        private PlacementRun.Flush flushing;
         private double heightLow;
         private double heightHigh;
         private long changed;
         private int kept;
         /** Cambia al cerrar: un cálculo que llegue tarde se descarta. */
         private int generation;
-        private boolean stopped;
 
         private Stroke(ServerPlayerEntity player, String toolId, PaintBrush brush, boolean invert, int now,
-                       double[] start) {
+                       boolean pressed, double[] start) {
             this.playerId = player.getUuid();
             this.owner = new UUID(playerId.getMostSignificantBits() ^ OWNER_SALT, playerId.getLeastSignificantBits());
             this.toolId = toolId;
@@ -217,7 +254,7 @@ public final class PaintStrokes {
             this.memory = new PaintPainter.Memory(path.salt());
             this.context = WorldEditService.context(player);
             this.mask = brush.mask(player);
-            this.lastInput = now;
+            this.hold = new PaintHold(now, pressed);
             if (brush.config().gradient() == PaintGradient.HEIGHT && brush.config().autoHeights()) {
                 double[] range = survey(player.getServerWorld(), (int) Math.floor(start[0]),
                         (int) Math.floor(start[2]), Math.floor(start[1]));
@@ -234,25 +271,27 @@ public final class PaintStrokes {
         }
 
         /** Una repetición del clic: lo mirado entre medias y este punto pasan a ser trazo. */
-        void confirm(double[] point, int now) {
-            if (stopped) {
-                return;
-            }
+        void confirm(double[] point) {
             for (double[] sample : tentative) {
                 pending.addAll(path.add(sample[0], sample[1], sample[2]));
             }
             tentative.clear();
             pending.addAll(path.add(point[0], point[1], point[2]));
             brush.advance(path);
-            lastInput = now;
+        }
+
+        /** Otra pulsación: lo mirado entre las dos no es del trazo y el toque nuevo no se une al anterior. */
+        void lift() {
+            tentative.clear();
+            path.lift();
         }
 
         boolean finished(int now) {
-            return stage == Stage.IDLE && (pending.isEmpty() || stopped) && now - lastInput > INPUT_GAP_TICKS;
+            return stage == Stage.IDLE && (pending.isEmpty() || hold.stopped()) && hold.released(now);
         }
 
         void step(MinecraftServer server, ServerPlayerEntity player, int now) {
-            if (!stopped && now - lastInput <= INPUT_GAP_TICKS
+            if (!hold.stopped() && !hold.released(now)
                     && toolId.equals(BrushTool.id(player.getMainHandStack()))) {
                 // Con el Studio abierto, el último clic del cursor; si no, lo que se mira.
                 HitResult result = StudioAim.target(player, EzBrushManager.REACH);
@@ -260,7 +299,7 @@ public final class PaintStrokes {
                     tentative.add(center(hit));
                 }
             }
-            if (stage == Stage.IDLE && !pending.isEmpty() && !stopped) {
+            if (stage == Stage.IDLE && !pending.isEmpty() && !hold.stopped()) {
                 startBatch(player);
             }
             if (stage == Stage.CAPTURE) {
@@ -351,7 +390,7 @@ public final class PaintStrokes {
                 return;
             }
             stage = Stage.IDLE;
-            stopped = true;
+            hold.stop();
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(playerId);
             if (player != null) {
                 Feedback.statusWarn(player, Text.literal("Pintar: " + readable(throwable)));
@@ -360,7 +399,17 @@ public final class PaintStrokes {
 
         private void apply(ServerPlayerEntity player) {
             if (session == null) {
-                session = context.session().createEditSession(context.actor());
+                session = WorldEditService.editSession(context);
+            }
+            if (flushing != null) {
+                // Con el plazo del tick: vaciar la tanda de golpe (flushSession) eran decenas de miles de bloques con
+                // su luz, vecinos y envío en un solo tick.
+                if (flushing.resume(ServerWork.deadline(APPLY_NANOS_PER_TICK))) {
+                    flushing = null;
+                    planned = null;
+                    stage = Stage.IDLE;
+                }
+                return;
             }
             try {
                 OperationPolicy.validate(player, changed + planned.size() - applied, 0);
@@ -391,16 +440,20 @@ public final class PaintStrokes {
                 return;
             }
             if (applied >= planned.size()) {
-                // Lo escrito tiene que estar en el mundo antes de la foto de la tanda siguiente.
-                session.flushSession();
-                planned = null;
-                stage = Stage.IDLE;
+                // Lo escrito tiene que estar en el mundo antes de la foto de la tanda siguiente: la tanda siguiente
+                // espera a que se vacíe, repartido entre ticks.
+                flushing = BatchEditService.session(session).flush();
+                if (flushing == null || flushing.resume(deadline)) {
+                    flushing = null;
+                    planned = null;
+                    stage = Stage.IDLE;
+                }
             }
         }
 
         /** Deja de pintar: lo escrito se queda y el trazo se cierra en cuanto se suelte el botón. */
         private void stopTrace() {
-            stopped = true;
+            hold.stop();
             pending.clear();
             planned = null;
             stage = Stage.IDLE;
@@ -409,7 +462,7 @@ public final class PaintStrokes {
         /** Cierra el trazo: lo pintado va al historial como una edición. */
         void close(ServerPlayerEntity player) {
             generation++;
-            stopped = true;
+            hold.stop();
             AsyncEngine.cancel(owner);
             capture = null;
             planned = null;
@@ -417,6 +470,14 @@ public final class PaintStrokes {
                 return;
             }
             try {
+                if (flushing != null) {
+                    // Lo que quedaba por vaciar de la última tanda, ya sin plazo.
+                    int guard = 0;
+                    while (!flushing.resume(Long.MAX_VALUE) && guard++ < 1_000_000) {
+                        Thread.onSpinWait();
+                    }
+                    flushing = null;
+                }
                 session.close();
             } finally {
                 if (session.size() > 0) {

@@ -1,5 +1,6 @@
 package com.komainu.moxia.region;
 
+import com.komainu.moxia.shape.GeometryLimitException;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -30,6 +31,25 @@ class RegionFoundationTest {
         assertEquals(4, snapshot.exposedFaces(11, 61, -4), "columna: cuatro caras laterales al aire");
         assertEquals(5, snapshot.exposedFaces(11, 62, -4), "la cima suma la cara de arriba");
         assertEquals(27, snapshot.volume());
+    }
+
+    /** Un cartel que se encera no cambia de estado: va en el plan sin bloque fijo, y su patrón pone los datos. */
+    @Test
+    void aBlockThatOnlyChangesItsDataGoesInTheSamePlan() {
+        RegionSnapshot snapshot = RegionSnapshot.builder(0, 60, 0, 2, 1, 1)
+                .state(new RegionSnapshot.StateInfo(7, null, "minecraft:oak_sign", false, false, false))
+                .set(0, 60, 0, 7, true)
+                .set(1, 60, 0, 7, false)
+                .build();
+        RegionEdits edits = new RegionEdits(snapshot, 1);
+        edits.setData(1, 60, 0);
+        assertEquals(0, edits.changes(), "fuera de la selección no se toca");
+        edits.setData(0, 60, 0);
+        assertEquals(1, edits.changes());
+        assertNull(edits.plan().override(0));
+        assertEquals(7, edits.plan().expectedStateId(0), "solo si el cartel sigue ahí");
+        RegionEdits full = new RegionEdits(snapshot, 0);
+        assertThrows(GeometryLimitException.class, () -> full.setData(0, 60, 0));
     }
 
     @Test

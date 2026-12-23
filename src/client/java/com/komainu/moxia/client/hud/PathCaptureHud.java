@@ -1,6 +1,7 @@
 package com.komainu.moxia.client.hud;
 
 import com.komainu.moxia.client.gui.ProceduralStudioScreen;
+import com.komainu.moxia.path.PathCard;
 import com.komainu.moxia.path.PathHologramPayload;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
@@ -60,12 +61,11 @@ public final class PathCaptureHud {
         int count = payload.points().size();
         state = new State(
                 true,
-                Text.translatable(payload.closed() ? "hud.komaedit.path.status.closed" : "hud.komaedit.path.status",
-                        count),
+                Text.translatable(com.komainu.moxia.studio.Plural.key(payload.closed() ? "hud.komaedit.path.status.closed"
+                        : "hud.komaedit.path.status", count), count),
                 Text.translatable(payload.closed() ? "hud.komaedit.path.closed" : "hud.komaedit.path.open"),
                 Text.translatable("hud.komaedit.path.hint"),
-                List.copyOf(lines),
-                lines.size() > 16 ? 2 : 1
+                List.copyOf(lines)
         );
     }
 
@@ -94,23 +94,21 @@ public final class PathCaptureHud {
         context.fill(statusLeft, statusTop, statusLeft + statusWidth, statusTop + 13, STATUS_BACKGROUND);
         context.drawTextWithShadow(client.textRenderer, current.status(), statusLeft + 10, statusTop + 3, STATUS_ACTIVE);
 
-        int rows = Math.max(1, (current.lines().size() + current.columns() - 1) / current.columns());
-        int cardWidth = current.columns() * 184 + 12;
-        int cardHeight = 36 + rows * 11 + 17;
+        PathCard card = new PathCard(current.lines().size());
+        int cardWidth = card.width();
+        int cardHeight = card.height();
         context.fill(7, 7, 7 + cardWidth, 7 + cardHeight, BORDER);
         context.fill(8, 8, 6 + cardWidth, 6 + cardHeight, BACKGROUND);
         context.drawTextWithShadow(client.textRenderer, Text.translatable("hud.komaedit.path.title"), 14, 13, 0xFFFF6B82);
         context.drawTextWithShadow(client.textRenderer, current.pathType(), 14, 25, 0xFFD3A1AA);
 
         for (int index = 0; index < current.lines().size(); index++) {
-            int column = index / 16;
-            int row = index % 16;
             HudLine line = current.lines().get(index);
             context.drawTextWithShadow(
                     client.textRenderer,
                     line.text(),
-                    14 + column * 184,
-                    42 + row * 11,
+                    14 + card.column(index) * PathCard.COLUMN,
+                    42 + card.row(index) * PathCard.LINE,
                     line.color()
             );
         }
@@ -118,7 +116,7 @@ public final class PathCaptureHud {
                 client.textRenderer,
                 current.hint(),
                 14,
-                42 + rows * 11 + 3,
+                42 + card.rows() * PathCard.LINE + 3,
                 0xFFB98992
         );
     }
@@ -131,11 +129,10 @@ public final class PathCaptureHud {
             Text status,
             Text pathType,
             Text hint,
-            List<HudLine> lines,
-            int columns
+            List<HudLine> lines
     ) {
         private static State clear() {
-            return new State(false, Text.empty(), Text.empty(), Text.empty(), List.of(), 1);
+            return new State(false, Text.empty(), Text.empty(), Text.empty(), List.of());
         }
     }
 }

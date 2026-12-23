@@ -2,13 +2,15 @@ package com.komainu.moxia.share;
 
 import com.komainu.moxia.KomaEditMod;
 import com.komainu.moxia.blueprint.BlueprintNetwork;
+import com.komainu.moxia.blueprint.FileChunks;
 import com.komainu.moxia.blueprint.BlueprintPermissions;
 import com.komainu.moxia.config.KomaEditConfig;
 import com.komainu.moxia.feedback.Feedback;
+import com.komainu.moxia.performance.PlayerLeave;
 import com.komainu.moxia.permission.KomaPermissions;
+import com.komainu.moxia.terrain.StampService;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.block.Block;
@@ -37,6 +39,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -73,6 +76,9 @@ public final class ShareService {
         PayloadTypeRegistry.playC2S().register(ShareImportPayload.ID, ShareImportPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ShareImportPayload.ID, (payload, context) ->
                 context.server().execute(() -> {
+                    if (!KomaPermissions.canAccess(context.player())) {
+                        return;
+                    }
                     try {
                         importCode(context.player(), payload.code());
                     } catch (IllegalArgumentException exception) {
@@ -84,7 +90,7 @@ public final class ShareService {
             server = null;
             PENDING.clear();
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, ignored) ->
+        PlayerLeave.register((handler, ignored) ->
                 PENDING.remove(handler.getPlayer().getUuid()));
     }
 
@@ -105,7 +111,7 @@ public final class ShareService {
         List<String> nodes = new ArrayList<>(List.of(SharePermissions.EXPORT, SharePermissions.IMPORT,
                 SharePermissions.FILE, SharePermissions.UNLIMITED, BlueprintPermissions.UNLIMITED,
                 BlueprintPermissions.LOAD));
-        ShareKinds.all().forEach(kind -> nodes.add(kind.permission()));
+        ShareKinds.all().forEach(kind -> nodes.addAll(kind.nodes()));
         Set<String> granted = new HashSet<>();
         for (String node : nodes) {
             if (KomaPermissions.can(player, node)) {
@@ -210,11 +216,82 @@ public final class ShareService {
         prepare(player, () -> ShareCodec.fromCode(code, limits), limits);
     }
 
-    /** {@code /komaedit share import archivo <nombre>}: un archivo de {@code config/komaedit/imports}. */
+    /**
+     * {@code /komaedit share import archivo <nombre>}: un archivo de {@code config/komaedit/imports}, un paquete o un
+     * esquema suelto ({@code .litematic}, {@code .nbt}, {@code .schem}…), que entra como un plano.
+     */
     public static void importFile(ServerPlayerEntity player, String name) {
+        importFile(player, name, "");
+    }
+
+    /**
+     * {@code /komaedit blueprint import <archivo> [región]}: lo mismo, con la región de un {@code .litematic} si se
+     * escribe detrás del nombre.
+     */
+    public static void importSchematic(ServerPlayerEntity player, String input) {
+        String[] parts = files().fileAndRegion(input);
+        importFile(player, parts[0], parts[1]);
+    }
+
+    private static void importFile(ServerPlayerEntity player, String name, String region) {
         ShareLimits limits = ShareConfig.limits();
         ShareFiles files = files();
-        prepare(player, () -> ShareCodec.fromFile(files.readImport(name, limits.maxFileBytes()), limits), limits);
+        prepare(player, () -> {
+            ShareFiles.Read read = files.read(name, limits.maxFileBytes());
+            return pack(read.fileName(), read.data(), region, limits);
+        }, limits);
+    }
+
+    /**
+     * Un esquema que el jugador subió desde su carpeta {@code schematics} (el Studio). La importación ya se contó al
+     * empezar a subirlo ({@link #chargeImport}); su huella se comprueba aquí, en el hilo de los paquetes.
+     */
+    public static void importUploaded(ServerPlayerEntity player, FileChunks.Complete file) {
+        ShareLimits limits = ShareConfig.limits();
+        prepare(player, () -> {
+            file.verify();
+            return pack(file.name(), file.data(), "", limits);
+        }, limits, false);
+    }
+
+    /**
+     * Cuenta una importación para el límite por hora (quien tenga {@code komaedit.limit.share} no cuenta) o lanza si
+     * ya no le quedan: una subida se cuenta al empezar, así que subir sin parar no cuesta nada al servidor.
+     */
+    public static void chargeImport(ServerPlayerEntity player) {
+        KomaPermissions.require(player, SharePermissions.IMPORT);
+        if (!KomaPermissions.can(player, SharePermissions.UNLIMITED)) {
+            QUOTA.takeImport(player.getUuid(), ShareConfig.limits().importsPerHour());
+        }
+    }
+
+    /**
+     * Cuenta una exportación del jugador para el límite por hora de {@code share.json} (quien tenga
+     * {@code komaedit.limit.share} no cuenta): exportar un esquema cuesta como un paquete.
+     */
+    public static void chargeExport(ServerPlayerEntity player) {
+        if (!KomaPermissions.can(player, SharePermissions.UNLIMITED)) {
+            QUOTA.takeExport(player.getUuid(), ShareConfig.limits().exportsPerHour());
+        }
+    }
+
+    /** {@code config/komaedit/exports}, donde se escriben los archivos exportados en el servidor. */
+    public static ShareFiles exportFiles() {
+        return files();
+    }
+
+    /**
+     * Un archivo recibido (de la carpeta de importar o subido desde el cliente): un paquete o un esquema suelto, que
+     * se deduce por el nombre y por los primeros bytes.
+     */
+    static SharePack pack(String fileName, byte[] data, String region, ShareLimits limits) {
+        if (SchematicPacks.isSchematic(fileName, data)) {
+            return SchematicPacks.pack(fileName, data, region);
+        }
+        if (region != null && !region.isBlank()) {
+            throw new IllegalArgumentException("Solo los .litematic tienen regiones");
+        }
+        return ShareCodec.fromFile(data, limits);
     }
 
     /** Los archivos de {@code config/komaedit/imports}. */
@@ -223,9 +300,14 @@ public final class ShareService {
     }
 
     private static void prepare(ServerPlayerEntity player, Callable<SharePack> source, ShareLimits limits) {
+        prepare(player, source, limits, true);
+    }
+
+    private static void prepare(ServerPlayerEntity player, Callable<SharePack> source, ShareLimits limits,
+                                boolean charge) {
         KomaPermissions.require(player, SharePermissions.IMPORT);
         ShareTarget target = target(player);
-        if (!target.can(SharePermissions.UNLIMITED)) {
+        if (charge && !target.can(SharePermissions.UNLIMITED)) {
             QUOTA.takeImport(player.getUuid(), limits.importsPerHour());
         }
         MinecraftServer current = player.getServer();
@@ -330,7 +412,29 @@ public final class ShareService {
         if (pending == null || pending.expires() < System.currentTimeMillis()) {
             throw new IllegalArgumentException("No tienes ninguna importación pendiente: /ke share import <código>");
         }
-        List<ShareImport.Outcome> outcomes = pending.plan().apply(target(player), policy);
+        ShareImport plan = pending.plan();
+        ShareTarget target = target(player);
+        List<ShareImport.Outcome> here = plan.apply(target, policy, false);
+        if (!plan.hasApart()) {
+            imported(player, plan.inOrder(here, plan.apply(target, policy, true)));
+            return;
+        }
+        MinecraftServer current = player.getServer();
+        IO.execute(() -> {
+            List<ShareImport.Outcome> outcomes = plan.inOrder(here, plan.apply(target, policy, true));
+            current.execute(() -> {
+                ServerPlayerEntity online = current.getPlayerManager().getPlayer(target.id());
+                if (online != null) {
+                    imported(online, outcomes);
+                }
+                StampService.sendCatalogToAll(current);
+            });
+        });
+        Feedback.status(player, "Guardando los sellos del paquete…");
+    }
+
+    /** Lo que se guardó y lo que no, elemento a elemento. */
+    private static void imported(ServerPlayerEntity player, List<ShareImport.Outcome> outcomes) {
         long saved = outcomes.stream().filter(ShareImport.Outcome::saved).count();
         Feedback.ok(player, "Importado: " + saved + " de " + outcomes.size());
         boolean blueprints = false;
@@ -352,6 +456,24 @@ public final class ShareService {
     /** {@code /komaedit share cancel}. */
     public static boolean cancel(ServerPlayerEntity player) {
         return PENDING.remove(player.getUuid()) != null;
+    }
+
+    /**
+     * Lo que tiene el jugador de cada tipo, por orden, leído en el hilo de los paquetes: listar los sellos lee todos sus
+     * PNG. Un tipo que no se puede leer (sin proyecto abierto) sale sin nada.
+     */
+    public static CompletableFuture<Map<ShareKind, List<String>>> names(ShareTarget target, List<ShareKind> kinds) {
+        return CompletableFuture.supplyAsync(() -> {
+            Map<ShareKind, List<String>> names = new LinkedHashMap<>();
+            for (ShareKind kind : kinds) {
+                try {
+                    names.put(kind, kind.names(target));
+                } catch (RuntimeException exception) {
+                    names.put(kind, List.of());
+                }
+            }
+            return names;
+        }, IO);
     }
 
     // ------------------------------------------------------------------ Bloques del servidor
@@ -409,10 +531,7 @@ public final class ShareService {
     }
 
     private static void report(MinecraftServer current, UUID id, String what, Exception exception) {
-        String detail = exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage();
-        if (!(exception instanceof IllegalArgumentException)) {
-            KomaEditMod.LOGGER.warn("KomaEdit share error: {}", detail, exception);
-        }
+        String detail = com.komainu.moxia.feedback.FailureReason.of(exception);
         current.execute(() -> {
             ServerPlayerEntity online = current.getPlayerManager().getPlayer(id);
             if (online != null) {

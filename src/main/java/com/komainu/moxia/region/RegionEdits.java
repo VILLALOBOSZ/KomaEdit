@@ -2,6 +2,7 @@ package com.komainu.moxia.region;
 
 import com.komainu.moxia.edit.PackedBlockPlan;
 import com.komainu.moxia.shape.GeometryLimitException;
+import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.world.block.BlockState;
 
 import java.util.concurrent.CancellationException;
@@ -50,6 +51,17 @@ public final class RegionEdits {
             throw new GeometryLimitException(limit);
         }
         return true;
+    }
+
+    /** Un bloque de la selección cuyo estado no cambia, sí sus datos: los pone el patrón al colocar el plan. */
+    void setData(int x, int y, int z) {
+        if (!snapshot.selected(x, y, z)) {
+            return;
+        }
+        builder.addConditionalPattern(BlockVector3.at(x, y, z), snapshot.rawId(x, y, z));
+        if (++changes > limit) {
+            throw new GeometryLimitException(limit);
+        }
     }
 
     /** Llamar dentro de bucles largos: corta el trabajo si el jugador cancela o se desconecta. */

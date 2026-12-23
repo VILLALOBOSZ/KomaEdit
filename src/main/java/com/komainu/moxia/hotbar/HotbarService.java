@@ -5,6 +5,7 @@ import com.komainu.moxia.feedback.Feedback;
 import com.komainu.moxia.hotbar.HotbarPayloads.HotbarActionPayload;
 import com.komainu.moxia.hotbar.HotbarPayloads.HotbarSyncPayload;
 import com.komainu.moxia.hotbar.HotbarPayloads.HotbarTextPayload;
+import com.komainu.moxia.performance.PlayerLeave;
 import com.komainu.moxia.performance.RequestBudget;
 import com.komainu.moxia.permission.KomaPermissions;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -48,11 +49,13 @@ public final class HotbarService {
      * todas las barras: un cliente modificado no lo puede pedir sin parar.
      */
     private static final RequestBudget REQUESTS = new RequestBudget(8, 2.0);
+    /** De quién se guarda sola la barra que deja. */
+    private static final HotbarAutosave AUTOSAVE = new HotbarAutosave();
     /** Entradas por atender en el próximo tick, cuando el proyecto del jugador ya está abierto. */
     private static final Set<UUID> PENDING_JOINS = ConcurrentHashMap.newKeySet();
 
-    /** La barra de antes del último cambio en creativo y cuál estaba en uso. */
-    private record Previous(List<ItemStack> slots, String active) {
+    /** La barra de antes del último cambio en creativo, cuál estaba en uso y si era esa, entera. */
+    private record Previous(List<ItemStack> slots, String active, boolean whole) {
     }
 
     /**
@@ -78,7 +81,10 @@ public final class HotbarService {
         // Al tick siguiente: el proyecto del jugador se abre en otro oyente de entrada.
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
                 PENDING_JOINS.add(handler.player.getUuid()));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> forget(handler.player.getUuid()));
+        PlayerLeave.register((handler, server) -> {
+            saveOnLeave(handler.player);
+            forget(handler.player.getUuid());
+        });
         ServerTickEvents.END_SERVER_TICK.register(HotbarService::tick);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> clearAll());
     }
@@ -89,6 +95,7 @@ public final class HotbarService {
         LAST_APPLY.remove(player);
         PENDING_JOINS.remove(player);
         REQUESTS.forget(player);
+        AUTOSAVE.forget(player);
     }
 
     public static void clearAll() {
@@ -97,17 +104,26 @@ public final class HotbarService {
         LAST_APPLY.clear();
         PENDING_JOINS.clear();
         REQUESTS.clear();
+        AUTOSAVE.clear();
     }
 
     private static void tick(MinecraftServer server) {
+        for (UUID id : AUTOSAVE.holders()) {
+            ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
+            if (player != null) {
+                AUTOSAVE.seen(id, player.isCreative(), emptyHotbar(player.getInventory()));
+            }
+        }
         if (PENDING_JOINS.isEmpty()) {
             return;
         }
         for (UUID id : List.copyOf(PENDING_JOINS)) {
             PENDING_JOINS.remove(id);
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(id);
-            if (player != null && ServerPlayNetworking.canSend(player, HotbarSyncPayload.ID)) {
+            if (player != null) {
                 try {
+                    AUTOSAVE.joined(id, book(player), player.isCreative(),
+                            HotbarStacks.hotbar(player.getInventory(), player.getRegistryManager()));
                     sync(player, true, List.of());
                 } catch (RuntimeException exception) {
                     KomaEditMod.LOGGER.warn("Could not send KomaEdit hotbars to {}", id, exception);
@@ -116,9 +132,39 @@ public final class HotbarService {
         }
     }
 
+    private static boolean emptyHotbar(PlayerInventory inventory) {
+        for (int slot = 0; slot < SavedHotbar.SLOTS; slot++) {
+            if (!inventory.getStack(slot).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Al salir, los cambios de la barra en uso se guardan ya: al volver se sigue con ella. */
+    private static void saveOnLeave(ServerPlayerEntity player) {
+        if (!AUTOSAVE.holds(player.getUuid())) {
+            return;
+        }
+        try {
+            HotbarBook book = book(player);
+            Optional<SavedHotbar> bar = AUTOSAVE.outgoing(player.getUuid(), book, player.isCreative(),
+                    HotbarStacks.hotbar(player.getInventory(), player.getRegistryManager()));
+            if (bar.isPresent()) {
+                store(player, book.updated(bar.get()));
+            }
+        } catch (RuntimeException exception) {
+            KomaEditMod.LOGGER.warn("Could not save the KomaEdit hotbar in use of {}", player.getUuid(), exception);
+        }
+    }
+
     // ---- Paquetes del cliente ----------------------------------------------------------------------------------
 
     private static void handle(ServerPlayerEntity player, HotbarActionPayload payload) {
+        if (!KomaPermissions.canAccess(player)) {
+            // Como las órdenes, que cuelgan de /komaedit: sin acceso a KomaEdit, el paquete no hace nada.
+            return;
+        }
         if (payload.kind() != HotbarActionPayload.Kind.APPLY && !REQUESTS.allow(player.getUuid(), System.nanoTime())) {
             return;
         }
@@ -212,8 +258,16 @@ public final class HotbarService {
         HotbarBook book = book(player).saved(hotbar, overwrite);
         // Quien guarda su barra está usándola: el guardado al cambiar la seguirá desde aquí.
         store(player, book.withActive(hotbar.name()));
+        AUTOSAVE.put(player.getUuid(), true);
         sync(player, false, List.of(hotbar.name()));
         return hotbar;
+    }
+
+    /** La barra en uso se acaba de sustituir por otra: lo que lleva el jugador ya no es ella. */
+    private static void replaced(ServerPlayerEntity player, HotbarBook book, Collection<String> names) {
+        if (names.contains(book.active())) {
+            AUTOSAVE.put(player.getUuid(), false);
+        }
     }
 
     /**
@@ -227,6 +281,7 @@ public final class HotbarService {
             throw new IllegalArgumentException("Ninguno de esos bloques tiene objeto: la barra saldría vacía");
         }
         store(player, book(player).saved(hotbar, overwrite));
+        replaced(player, book(player), List.of(hotbar.name()));
         sync(player, false, List.of(hotbar.name()));
         return hotbar;
     }
@@ -296,13 +351,12 @@ public final class HotbarService {
             for (int slot = 0; slot < SavedHotbar.SLOTS; slot++) {
                 previous.add(inventory.getStack(slot).copy());
             }
-            UNDO.put(player.getUuid(), new Previous(previous, book.active()));
+            UNDO.put(player.getUuid(), new Previous(previous, book.active(), AUTOSAVE.holds(player.getUuid())));
             String autosaved = null;
-            Optional<SavedHotbar> outgoing = book.activeHotbar();
-            if (book.autosave() && outgoing.isPresent() && !outgoing.get().name().equals(target.name())
-                    && !outgoing.get().slots().equals(current)) {
+            Optional<SavedHotbar> outgoing = AUTOSAVE.outgoing(player.getUuid(), book, player.isCreative(), current);
+            if (outgoing.isPresent() && !outgoing.get().name().equals(target.name())) {
                 try {
-                    book = book.updated(outgoing.get().withSlots(current));
+                    book = book.updated(outgoing.get());
                     autosaved = outgoing.get().name();
                     changed.add(autosaved);
                 } catch (IllegalArgumentException tooBig) {
@@ -324,6 +378,7 @@ public final class HotbarService {
                 }
                 inventory.setStack(slot, next);
             }
+            AUTOSAVE.put(player.getUuid(), player.isCreative() && missing.isEmpty());
             applied = new Applied(target, decision.mode(), moved, missing, autosaved);
         } else {
             HotbarReorder.Result plan = HotbarReorder.plan(HotbarStacks.inventory(inventory, registries),
@@ -334,6 +389,7 @@ public final class HotbarService {
                 inventory.setStack(swap.from(), slot);
             }
             List<String> missing = plan.missing().stream().map(slot -> target.slot(slot).shortId()).toList();
+            AUTOSAVE.put(player.getUuid(), false);
             applied = new Applied(target, decision.mode(), plan.swaps().size(), missing, null);
         }
         inventory.markDirty();
@@ -365,6 +421,7 @@ public final class HotbarService {
         player.currentScreenHandler.sendContentUpdates();
         HotbarBook book = book(player);
         store(player, book.withActive(book.get(previous.active()).isPresent() ? previous.active() : ""));
+        AUTOSAVE.put(player.getUuid(), previous.whole());
         sync(player, false, List.of());
     }
 
@@ -419,6 +476,7 @@ public final class HotbarService {
             names.add(imported.name());
         }
         store(player, book);
+        replaced(player, book, names);
         sync(player, false, names);
         return new Imported(List.copyOf(names), dropped);
     }

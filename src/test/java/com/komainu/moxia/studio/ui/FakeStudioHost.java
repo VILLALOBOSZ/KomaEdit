@@ -73,6 +73,8 @@ public final class FakeStudioHost implements StudioHost {
     public final List<String> sent = new ArrayList<>();
     public final List<String> copied = new ArrayList<>();
     public final List<Integer> recipeActions = new ArrayList<>();
+    /** La última petición de receta, con lo que lleva (la vista previa de la figura). */
+    public com.komainu.moxia.recipe.RecipeActionPayload lastRecipeAction;
     public final StudioPreferences preferences = new StudioPreferences();
     public String status = "";
     public int requests;
@@ -125,6 +127,7 @@ public final class FakeStudioHost implements StudioHost {
     public List<ProceduralRecipe> recipes = new ArrayList<>();
     public List<ProceduralInstanceSummary> instances = new ArrayList<>();
     public final FakeBlueprints blueprints = new FakeBlueprints();
+    public final FakeOwnStamps ownStamps = new FakeOwnStamps();
     public Consumer<String> picker;
     /** Lo que hay en el portapapeles. */
     public String clipboard = "";
@@ -243,6 +246,11 @@ public final class FakeStudioHost implements StudioHost {
         return out.toString();
     }
 
+    /** Las traducciones del idioma de esta prueba. */
+    public Map<String, String> translations() {
+        return lang;
+    }
+
     @Override
     public String tr(String key, Object... arguments) {
         String pattern = lang.get(key);
@@ -350,6 +358,7 @@ public final class FakeStudioHost implements StudioHost {
     @Override
     public void recipeAction(int action, ProceduralRecipe recipe, String instanceId) {
         recipeActions.add(action);
+        lastRecipeAction = new com.komainu.moxia.recipe.RecipeActionPayload(action, recipe, instanceId);
         if (onRecipeBuild != null && action == com.komainu.moxia.recipe.RecipeActionPayload.BUILD) {
             onRecipeBuild.accept(recipe);
         }
@@ -529,6 +538,57 @@ public final class FakeStudioHost implements StudioHost {
         return Optional.ofNullable(current);
     }
 
+    @Override
+    public com.komainu.moxia.studio.tools.ui.OwnStampShelf ownStamps() {
+        return ownStamps;
+    }
+
+    /** Sellos propios de mentira, con su relieve para pintar la miniatura. */
+    public static final class FakeOwnStamps implements com.komainu.moxia.studio.tools.ui.OwnStampShelf {
+        public boolean received = true;
+        public boolean canCapture = true;
+        public final List<com.komainu.moxia.terrain.OwnStampSummary> list = new ArrayList<>();
+        public final Map<String, StudioImage> thumbnails = new LinkedHashMap<>();
+        public int refreshes;
+
+        public void add(com.komainu.moxia.terrain.OwnStampSummary summary,
+                        com.komainu.moxia.terrain.HeightStamp stamp) {
+            list.add(summary);
+            int side = ChoiceThumbnails.SIZE;
+            int[] pixels = com.komainu.moxia.terrain.stamp.StampThumbnails.argb(stamp, summary.category(),
+                    summary.heightRatio(), side);
+            thumbnails.put(summary.hash(), StudioImage.of("own:" + summary.hash(), side, side, () -> pixels));
+            // Como en el cliente: la tarjeta saca de aquí la altura natural de cada sello propio.
+            com.komainu.moxia.terrain.OwnStampIndex.replace(list.stream()
+                    .map(com.komainu.moxia.terrain.OwnStampSummary::info).toList());
+        }
+
+        @Override
+        public boolean received() {
+            return received;
+        }
+
+        @Override
+        public List<com.komainu.moxia.terrain.OwnStampSummary> list() {
+            return list;
+        }
+
+        @Override
+        public StudioImage thumbnail(com.komainu.moxia.terrain.OwnStampSummary stamp) {
+            return thumbnails.get(stamp.hash());
+        }
+
+        @Override
+        public boolean canCapture() {
+            return canCapture;
+        }
+
+        @Override
+        public void refresh(boolean force) {
+            refreshes++;
+        }
+    }
+
     /** Planos de mentira, con miniaturas ya hechas. */
     public static final class FakeBlueprints implements Blueprints {
         public boolean received = true;
@@ -540,6 +600,10 @@ public final class FakeStudioHost implements StudioHost {
         public boolean canShare = true;
         public int refreshes;
         public final List<String> requested = new ArrayList<>();
+        public final List<LocalFile> localFiles = new ArrayList<>();
+        public final List<String> uploaded = new ArrayList<>();
+        public final List<String> expectedDownloads = new ArrayList<>();
+        public boolean canUpload = true;
 
         @Override
         public boolean received() {
@@ -584,6 +648,27 @@ public final class FakeStudioHost implements StudioHost {
         @Override
         public void request(List<String> hashes) {
             requested.addAll(hashes);
+        }
+
+        @Override
+        public List<LocalFile> localFiles() {
+            return localFiles;
+        }
+
+        @Override
+        public boolean upload(String path) {
+            uploaded.add(path);
+            return true;
+        }
+
+        @Override
+        public boolean canUpload() {
+            return canUpload;
+        }
+
+        @Override
+        public void expectDownload(String command) {
+            expectedDownloads.add(command);
         }
     }
 

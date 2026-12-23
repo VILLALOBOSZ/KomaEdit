@@ -3,9 +3,11 @@ package com.komainu.moxia.placement;
 import com.komainu.moxia.blueprint.BlueprintService;
 import com.komainu.moxia.config.KomaEditConfig;
 import com.komainu.moxia.edit.BatchEditService;
+import com.komainu.moxia.edit.BlockBounds;
 import com.komainu.moxia.edit.PackedBlockPlan;
 import com.komainu.moxia.edit.SmoothBlockStates;
 import com.komainu.moxia.feedback.Feedback;
+import com.komainu.moxia.gizmo.Orientation;
 import com.komainu.moxia.gradient.SavedPalettes;
 import com.komainu.moxia.path.PathSnapshot;
 import com.komainu.moxia.performance.AsyncEngine;
@@ -32,7 +34,6 @@ import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormat;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardReader;
-import com.sk89q.worldedit.extent.transform.BlockTransformExtent;
 import com.sk89q.worldedit.function.mask.Mask;
 import com.sk89q.worldedit.function.pattern.Pattern;
 import com.sk89q.worldedit.math.BlockVector3;
@@ -69,6 +70,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
@@ -251,7 +253,13 @@ public final class PlacementService {
         switch (spec.type()) {
             case CLIPBOARD -> {
                 try {
-                    Clipboard clipboard = WorldEditService.clipboard(player);
+                    // El tamaño, antes de aplicar el //rotate pendiente (que copia el portapapeles entero).
+                    Clipboard clipboard = WorldEditService.clipboard(player, volume -> {
+                        if (volume > MAX_STRUCTURE_VOLUME) {
+                            throw new IllegalArgumentException("Portapapeles supera "
+                                    + ProgressLine.group(MAX_STRUCTURE_VOLUME) + " bloques de caja");
+                        }
+                    });
                     Captured captured = capture(clipboard, spec, "Portapapeles");
                     return new Resolved(List.of(captured.structure()), List.of(captured.palette()), null);
                 } catch (EmptyClipboardException exception) {
@@ -262,7 +270,7 @@ public final class PlacementService {
                 List<Structure> structures = new ArrayList<>();
                 List<List<BlockState>> palettes = new ArrayList<>();
                 for (Path file : schematics(player, spec.filename())) {
-                    Captured captured = capture(read(file, spec.format()), spec, file.getFileName().toString());
+                    Captured captured = captureSchematic(file, spec);
                     structures.add(captured.structure());
                     palettes.add(captured.palette());
                 }
@@ -293,6 +301,44 @@ public final class PlacementService {
     }
 
     private record Captured(VoxelStructure structure, List<BlockState> palette) {
+    }
+
+    /** Las estructuras de {@code Schematic(…)} ya recorridas, por archivo y ajustes; con tope de bloques de caja. */
+    private static final Map<String, CapturedSchematic> SCHEMATICS = new LinkedHashMap<>(16, 0.75F, true);
+    private static final long SCHEMATIC_CACHE_VOLUME = 4_000_000L;
+    private static long schematicVolume;
+
+    private record CapturedSchematic(Captured captured, long volume) {
+    }
+
+    /**
+     * Un {@code Schematic(…)} leído y recorrido a vóxeles una vez por archivo (y fecha) y ajustes: cada clic de un
+     * pincel de dispersión con 32 árboles de 64³ leía, descomprimía y recorría los 32 en el hilo del servidor (segundos
+     * por clic). Lo que se guarda es inmutable.
+     */
+    private static Captured captureSchematic(Path file, StructureSpec spec) {
+        String key = BlueprintService.key(file) + "|" + spec.format() + "|" + spec.origin() + "|" + spec.centered()
+                + "|" + spec.smooth() + "|" + spec.fillBias() + "|" + spec.rotation();
+        synchronized (SCHEMATICS) {
+            CapturedSchematic cached = SCHEMATICS.get(key);
+            if (cached != null) {
+                return cached.captured();
+            }
+        }
+        Clipboard clipboard = read(file, spec.format());
+        Captured captured = capture(clipboard, spec, file.getFileName().toString());
+        long volume = Math.max(1L, clipboard.getRegion().getVolume());
+        synchronized (SCHEMATICS) {
+            if (volume <= SCHEMATIC_CACHE_VOLUME && SCHEMATICS.put(key, new CapturedSchematic(captured, volume)) == null) {
+                schematicVolume += volume;
+            }
+            var oldest = SCHEMATICS.values().iterator();
+            while (schematicVolume > SCHEMATIC_CACHE_VOLUME && oldest.hasNext()) {
+                schematicVolume -= oldest.next().volume();
+                oldest.remove();
+            }
+        }
+        return captured;
     }
 
     /** Copia los bloques (sin NBT) a una estructura de vóxeles con su origen (INHERENT o CENTER). */
@@ -366,7 +412,8 @@ public final class PlacementService {
                     String name = file.getFileName().toString();
                     int dot = name.lastIndexOf('.');
                     String base = dot < 0 ? name : name.substring(0, dot);
-                    if (pattern.matcher(name).matches() || pattern.matcher(base).matches()) {
+                    // Con tope: la expresión la escribe el jugador y esto corre en el hilo del servidor.
+                    if (BoundedMatch.matches(pattern, name) || BoundedMatch.matches(pattern, base)) {
                         matches.add(file);
                     }
                 });
@@ -384,7 +431,25 @@ public final class PlacementService {
         return matches;
     }
 
-    private static Clipboard read(Path file, String formatName) {
+    static Clipboard read(Path file, String formatName) {
+        try {
+            return BlueprintService.schematic(file, () -> readFromDisk(file, formatName));
+        } catch (IOException exception) {
+            throw unreadable(file, exception);
+        }
+    }
+
+    /**
+     * Un esquema de la carpeta que no se pudo leer: lo dice sin el texto de Java («Not in GZIP format», «null» o la
+     * ruta del servidor), y el detalle va al registro.
+     */
+    private static IllegalArgumentException unreadable(Path file, IOException exception) {
+        com.komainu.moxia.KomaEditMod.LOGGER.warn("KomaEdit could not read schematic {}", file, exception);
+        return new IllegalArgumentException("No se pudo leer " + file.getFileName()
+                + ": el archivo falta o está dañado (el detalle está en el registro del servidor)");
+    }
+
+    private static Clipboard readFromDisk(Path file, String formatName) {
         ClipboardFormat format = formatName == null
                 ? ClipboardFormats.findByFile(file.toFile())
                 : ClipboardFormats.findByAlias(formatName);
@@ -396,7 +461,7 @@ public final class PlacementService {
         try (InputStream stream = Files.newInputStream(file); ClipboardReader reader = format.getReader(stream)) {
             return reader.read();
         } catch (IOException exception) {
-            throw new IllegalArgumentException("No se pudo leer " + file.getFileName() + ": " + exception.getMessage());
+            throw unreadable(file, exception);
         }
     }
 
@@ -483,7 +548,7 @@ public final class PlacementService {
                     if (keep) {
                         region.shift(offset);
                     } else {
-                        BlockVector3 middle = region.getMinimumPoint().add(region.getMaximumPoint()).divide(2);
+                        BlockVector3 middle = BlockBounds.middle(region.getMinimumPoint(), region.getMaximumPoint());
                         region.shift(center.subtract(middle));
                     }
                 } catch (RegionOperationException exception) {
@@ -667,7 +732,7 @@ public final class PlacementService {
                     }
                     PlacementSettings.Scatter scatter = settings.scatter();
                     ScatterPlanner.Result result = ScatterPlanner.plan(snapshot,
-                            new ScatterPlanner.Settings(scatter.directions(), scatter.threshold(), scatter.density(),
+                            new ScatterPlanner.Settings(scatter.directions(view), scatter.threshold(), scatter.density(),
                                     scatter.iterations(), settings.seed()),
                             mask == null ? null : (x, y, z) -> mask.mask().test(BlockVector3.at(x, y, z)));
                     if (result.found() == 0) {
@@ -745,6 +810,7 @@ public final class PlacementService {
             BlockState air = BlockTypes.AIR.getDefaultState();
             Long2ObjectOpenHashMap<BlockState> rotated = new Long2ObjectOpenHashMap<>();
             AffineTransform[] transforms = new AffineTransform[placements.size()];
+            Orientation[] orientations = new Orientation[placements.size()];
             boolean patterned = false;
             int written = 0;
             for (int index = 0; index < count; index++) {
@@ -761,10 +827,13 @@ public final class PlacementService {
                 byte piece = result.pieces().get(key);
                 Placement placement = placements.get(placementIndex);
                 boolean known = snapshot != null && snapshot.contains(x, y, z);
-                int expected = known ? snapshot.rawId(x, y, z) : PackedBlockPlan.NO_EXPECTED_STATE;
+                // Las piezas que asoman de la figura rellenan aire: ni el suelo ni la pared de al lado se cambian.
+                int expected = SmoothPiece.isAdded(piece) ? PackedBlockPlan.ONLY_AIR
+                        : known ? snapshot.rawId(x, y, z) : PackedBlockPlan.NO_EXPECTED_STATE;
+                boolean conditional = expected != PackedBlockPlan.NO_EXPECTED_STATE;
                 if (paletteIndex >= 0 && placement.structure().usesPattern()) {
                     int entry = builder.size();
-                    if (known) {
+                    if (conditional) {
                         builder.addConditionalPattern(BlockVector3.at(x, y, z), expected);
                     } else {
                         builder.addPattern(x, y, z);
@@ -784,13 +853,10 @@ public final class PlacementService {
                         int structure = resolved.structures().indexOf(placement.structure());
                         BlockState base = resolved.palettes().get(structure).get(paletteIndex);
                         if (transforms[placementIndex] == null) {
-                            Mat3 matrix = placement.rotation();
-                            transforms[placementIndex] = new AffineTransform(
-                                    matrix.m00(), matrix.m01(), matrix.m02(), 0,
-                                    matrix.m10(), matrix.m11(), matrix.m12(), 0,
-                                    matrix.m20(), matrix.m21(), matrix.m22(), 0);
+                            transforms[placementIndex] = PlacementStates.affine(placement.rotation());
+                            orientations[placementIndex] = PlacementStates.exact(placement.rotation());
                         }
-                        state = BlockTransformExtent.transform(base, transforms[placementIndex]);
+                        state = PlacementStates.turn(base, orientations[placementIndex], transforms[placementIndex]);
                         rotated.put(cacheKey, state);
                     }
                     if (piece != SmoothPiece.FULL) {
@@ -806,7 +872,7 @@ public final class PlacementService {
                 if (known && state.equals(snapshot.state(x, y, z))) {
                     continue;
                 }
-                if (known) {
+                if (conditional) {
                     builder.addConditionalOverride(x, y, z, expected, state);
                 } else {
                     builder.addOverride(x, y, z, state);
@@ -885,11 +951,11 @@ public final class PlacementService {
 
     static String readable(Throwable throwable) {
         Throwable cause = throwable;
-        while (cause.getCause() != null && (cause.getMessage() == null || cause instanceof RuntimeException
-                && cause.getCause() instanceof IllegalArgumentException)) {
+        while (cause.getCause() != null && cause instanceof RuntimeException
+                && cause.getCause() instanceof IllegalArgumentException) {
             cause = cause.getCause();
         }
-        return cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
+        return com.komainu.moxia.feedback.FailureReason.of(cause);
     }
 
     /** Para la ayuda: los nombres de las formas de {@code Shape}. */

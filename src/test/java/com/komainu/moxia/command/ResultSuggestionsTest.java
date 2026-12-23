@@ -119,7 +119,7 @@ class ResultSuggestionsTest {
     @Test
     void theRealCommandsUseIt() {
         CommandDispatcher<ServerCommandSource> dispatcher = new CommandDispatcher<>();
-        MoxiaCommands.register(dispatcher);
+        MoxiaCommands.registerTree(dispatcher);
         CommandNode<ServerCommandSource> palette = dispatcher.getRoot().getChild("komaedit").getChild("palette");
         assertNotNull(palette);
         for (String sub : List.of("save", "print", "place", "swap")) {

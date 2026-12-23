@@ -1,6 +1,7 @@
 package com.komainu.moxia.edit;
 
 import com.sk89q.worldedit.MaxChangedBlocksException;
+import net.minecraft.block.Block;
 
 import java.util.function.LongSupplier;
 
@@ -11,12 +12,17 @@ import java.util.function.LongSupplier;
  *
  * <p>Parar a medias ({@link #stop}) o chocar con el límite de WorldEdit deja el recorrido en una frontera de
  * entrada: todo lo anterior está escrito y nada de lo posterior, así que el historial de la sesión (y //undo)
- * cubre exactamente lo colocado. No depende de Minecraft: el mundo y la escritura llegan por {@link Target}.
+ * cubre exactamente lo colocado. El mundo y la escritura llegan por {@link Target}.
  */
 public final class PlanApplication {
     /** Mundo y escritura de una aplicación. */
     public interface Target {
         int rawIdAt(int x, int y, int z);
+
+        /** Para las entradas {@link PackedBlockPlan#ONLY_AIR}. */
+        default boolean airAt(int x, int y, int z) {
+            return Block.getStateFromRawId(rawIdAt(x, y, z)).isAir();
+        }
 
         /**
          * Escribe la entrada {@code index} del plan.
@@ -50,7 +56,12 @@ public final class PlanApplication {
             int y = PackedBlockPlan.unpackY(packed);
             int z = PackedBlockPlan.unpackZ(packed);
             int expected = plan.expectedStateId(next);
-            if (expected != PackedBlockPlan.NO_EXPECTED_STATE && target.rawIdAt(x, y, z) != expected) {
+            if (expected == PackedBlockPlan.ONLY_AIR) {
+                // Si no cabe se omite sin más: no es un cambio hecho a mano.
+                if (target.airAt(x, y, z) && target.write(next, x, y, z)) {
+                    written++;
+                }
+            } else if (expected != PackedBlockPlan.NO_EXPECTED_STATE && target.rawIdAt(x, y, z) != expected) {
                 protectedBlocks++;
             } else if (target.write(next, x, y, z)) {
                 written++;

@@ -37,6 +37,19 @@ public final class ProceduralInstanceStore {
     public static void save(
             UUID playerId,
             String id,
+            String dimension,
+            ProceduralRecipe recipe,
+            PathSnapshot path,
+            PackedBlockPlan geometry,
+            int[] stateIds
+    ) {
+        save(playerDirectory(playerId), id, dimension, recipe, path, geometry, stateIds);
+    }
+
+    static void save(
+            Path directory,
+            String id,
+            String dimension,
             ProceduralRecipe recipe,
             PathSnapshot path,
             PackedBlockPlan geometry,
@@ -48,11 +61,11 @@ public final class ProceduralInstanceStore {
         if (geometry.size() > 1_500_000) {
             throw new IllegalArgumentException("La instancia supera el límite de bloques");
         }
-        Path directory = playerDirectory(playerId);
-        Path metadata = metadataPath(playerId, id);
-        Path blocks = blocksPath(playerId, id);
+        Path metadata = metadataPath(directory, id);
+        Path blocks = blocksPath(directory, id);
         try {
             Files.createDirectories(directory);
+            AtomicStorage.requireWritableName(blocks);
             Path temporaryBlocks = AtomicStorage.temporary(blocks);
             try (DataOutputStream output = new DataOutputStream(new BufferedOutputStream(
                     new GZIPOutputStream(Files.newOutputStream(temporaryBlocks))
@@ -66,6 +79,9 @@ public final class ProceduralInstanceStore {
             JsonObject root = new JsonObject();
             root.addProperty("version", FORMAT_VERSION);
             root.addProperty("id", id);
+            if (dimension != null) {
+                root.addProperty("dimension", dimension);
+            }
             root.addProperty("updatedAt", System.currentTimeMillis());
             root.addProperty("blockCount", geometry.size());
             root.addProperty("blocksSha256", AtomicStorage.sha256(temporaryBlocks));
@@ -93,8 +109,12 @@ public final class ProceduralInstanceStore {
     }
 
     public static ProceduralInstance load(UUID playerId, String id) {
-        Path metadata = metadataPath(playerId, id);
-        Path blocks = blocksPath(playerId, id);
+        return load(playerDirectory(playerId), id);
+    }
+
+    static ProceduralInstance load(Path directory, String id) {
+        Path metadata = metadataPath(directory, id);
+        Path blocks = blocksPath(directory, id);
         if (!Files.isRegularFile(metadata) || !Files.isRegularFile(blocks)) {
             throw new IllegalArgumentException("No existe la instancia seleccionada");
         }
@@ -137,6 +157,8 @@ public final class ProceduralInstanceStore {
             }
             return new ProceduralInstance(
                     root.get("id").getAsString(),
+                    // Las de versiones anteriores no la dicen.
+                    root.has("dimension") ? root.get("dimension").getAsString() : null,
                     recipe,
                     new PathSnapshot(points, pathJson.get("closed").getAsBoolean(), pathJson.get("source").getAsString()),
                     positions,
@@ -152,7 +174,10 @@ public final class ProceduralInstanceStore {
     }
 
     public static List<ProceduralInstanceSummary> list(UUID playerId) {
-        Path directory = playerDirectory(playerId);
+        return list(playerDirectory(playerId));
+    }
+
+    static List<ProceduralInstanceSummary> list(Path directory) {
         if (!Files.isDirectory(directory)) {
             return List.of();
         }
@@ -162,13 +187,13 @@ public final class ProceduralInstanceStore {
                     .sorted(Comparator.comparingLong(ProceduralInstanceStore::modified).reversed())
                     .limit(128)
                     .toList();
-            return TolerantListing.readAll(paths, path -> summary(playerId, path), "la instancia");
+            return TolerantListing.readAll(paths, path -> summary(directory, path), "la instancia");
         } catch (IOException exception) {
             throw new IllegalStateException("No se pudieron listar las instancias: " + exception.getMessage(), exception);
         }
     }
 
-    private static ProceduralInstanceSummary summary(UUID playerId, Path metadata) {
+    private static ProceduralInstanceSummary summary(Path directory, Path metadata) {
         try {
             JsonObject root = JsonParser.parseString(Files.readString(metadata, StandardCharsets.UTF_8))
                     .getAsJsonObject();
@@ -181,7 +206,7 @@ public final class ProceduralInstanceStore {
             String id = root.get("id").getAsString();
             int blockCount = root.has("blockCount")
                     ? root.get("blockCount").getAsInt()
-                    : legacyBlockCount(playerId, id);
+                    : legacyBlockCount(directory, id);
             int pathPoints = root.getAsJsonObject("path").getAsJsonArray("points").size();
             return new ProceduralInstanceSummary(
                     id,
@@ -198,8 +223,8 @@ public final class ProceduralInstanceStore {
         }
     }
 
-    private static int legacyBlockCount(UUID playerId, String id) {
-        Path blocks = blocksPath(playerId, id);
+    private static int legacyBlockCount(Path directory, String id) {
+        Path blocks = blocksPath(directory, id);
         try (DataInputStream input = new DataInputStream(new BufferedInputStream(
                 new GZIPInputStream(Files.newInputStream(blocks))
         ))) {
@@ -214,8 +239,8 @@ public final class ProceduralInstanceStore {
     }
 
     public static void delete(UUID playerId, String id) {
-        Path metadata = metadataPath(playerId, id);
-        Path blocks = blocksPath(playerId, id);
+        Path metadata = metadataPath(playerDirectory(playerId), id);
+        Path blocks = blocksPath(playerDirectory(playerId), id);
         try {
             deleteWithRecoveryFiles(metadata);
             deleteWithRecoveryFiles(blocks);
@@ -283,14 +308,14 @@ public final class ProceduralInstanceStore {
         }
     }
 
-    private static Path metadataPath(UUID playerId, String id) {
+    private static Path metadataPath(Path directory, String id) {
         validateId(id);
-        return playerDirectory(playerId).resolve(id + ".json");
+        return directory.resolve(id + ".json");
     }
 
-    private static Path blocksPath(UUID playerId, String id) {
+    private static Path blocksPath(Path directory, String id) {
         validateId(id);
-        return playerDirectory(playerId).resolve(id + ".blocks.gz");
+        return directory.resolve(id + ".blocks.gz");
     }
 
     private static Path playerDirectory(UUID playerId) {

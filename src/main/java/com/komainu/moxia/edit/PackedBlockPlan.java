@@ -23,6 +23,8 @@ import java.util.NoSuchElementException;
  */
 public final class PackedBlockPlan implements Iterable<BlockVector3> {
     public static final int NO_EXPECTED_STATE = Integer.MIN_VALUE;
+    /** En vez de un estado esperado: la entrada solo se escribe donde haya aire (el normal, el de cueva o el vacío). */
+    public static final int ONLY_AIR = Integer.MIN_VALUE + 1;
     public static final int NO_CAPTURE = -1;
     private static final long X_MASK = 0x3FFFFFFL;
     private static final long Y_MASK = 0xFFFL;
@@ -132,8 +134,14 @@ public final class PackedBlockPlan implements Iterable<BlockVector3> {
         return store.position(index);
     }
 
+    /**
+     * Lo que tiene que haber en la entrada para escribirla: un estado, {@link #ONLY_AIR} o
+     * {@link #NO_EXPECTED_STATE}. Una pieza que asoma fuera de la figura ({@link SmoothPiece#isAdded}) rellena aire: si
+     * no se sabe qué hay, no se pone sobre otra cosa.
+     */
     public int expectedStateId(int index) {
-        return store.expected(index);
+        int expected = store.expected(index);
+        return expected == NO_EXPECTED_STATE && SmoothPiece.isAdded(store.piece(index)) ? ONLY_AIR : expected;
     }
 
     /** Pieza de la posición: {@link SmoothPiece#FULL} salvo que el plan sustituya el bloque por una pieza. */

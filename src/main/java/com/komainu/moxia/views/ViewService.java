@@ -4,6 +4,7 @@ import com.komainu.moxia.KomaEditMod;
 import com.komainu.moxia.config.UtilitiesConfig;
 import com.komainu.moxia.feedback.Feedback;
 import com.komainu.moxia.feedback.FeedbackEventPayload;
+import com.komainu.moxia.performance.PlayerLeave;
 import com.komainu.moxia.performance.RequestBudget;
 import com.komainu.moxia.permission.KomaPermissions;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -54,12 +55,16 @@ public final class ViewService {
                 ViewPayloads.ViewResultPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ViewPayloads.ViewJumpPayload.ID, (payload, context) ->
                 context.server().execute(() -> {
+                    if (!KomaPermissions.canAccess(context.player())) {
+                        return;
+                    }
                     String problem = jump(context.player(), payload.target());
                     reply(context.player(), true, problem);
                 }));
         ServerPlayNetworking.registerGlobalReceiver(ViewPayloads.ViewSharePayload.ID, (payload, context) ->
                 context.server().execute(() -> {
-                    if (!REQUESTS.allow(context.player().getUuid(), System.nanoTime())) {
+                    if (!KomaPermissions.canAccess(context.player())
+                            || !REQUESTS.allow(context.player().getUuid(), System.nanoTime())) {
                         return;
                     }
                     String message;
@@ -76,12 +81,13 @@ public final class ViewService {
                 }));
         ServerPlayNetworking.registerGlobalReceiver(ViewPayloads.ViewCatalogRequest.ID, (payload, context) ->
                 context.server().execute(() -> {
-                    if (REQUESTS.allow(context.player().getUuid(), System.nanoTime())) {
+                    if (KomaPermissions.canAccess(context.player())
+                            && REQUESTS.allow(context.player().getUuid(), System.nanoTime())) {
                         sendCatalog(context.player());
                     }
                 }));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> sendCatalog(handler.player));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+        PlayerLeave.register((handler, server) -> {
             LAST_JUMP.remove(handler.player.getUuid());
             REQUESTS.forget(handler.player.getUuid());
         });

@@ -310,10 +310,18 @@ public final class GeneratorCommands {
         WorldEditService.validatePattern(player, request.pattern());
         ServerWorld world = player.getServerWorld();
         BlockPos.Mutable cursor = new BlockPos.Mutable();
-        FlowLine.Terrain terrain = (x, y, z) -> {
-            cursor.set(x, y, z);
-            var state = world.getBlockState(cursor);
-            return state.isSolidBlock(world, cursor) || !state.getFluidState().isEmpty();
+        FlowLine.Terrain terrain = new FlowLine.Terrain() {
+            @Override
+            public boolean solid(int x, int y, int z) {
+                cursor.set(x, y, z);
+                var state = world.getBlockState(cursor);
+                return state.isSolidBlock(world, cursor) || !state.getFluidState().isEmpty();
+            }
+
+            @Override
+            public boolean loaded(int x, int z) {
+                return world.getChunkManager().isChunkLoaded(x >> 4, z >> 4);
+            }
         };
         Vec3d eye = player.getEyePos();
         Vec3d look = player.getRotationVector();
@@ -341,6 +349,7 @@ public final class GeneratorCommands {
         }
         queued(player, "Línea de flujo en cola: " + ProgressLine.group(queued) + " bloques"
                 + (result.convex().isEmpty() ? "" : " · selección convexa de " + result.convex().size() + " puntos")
+                + (result.cut() ? " · llega hasta donde hay chunks cargados" : "")
                 + " · //undo para deshacer");
     }
 

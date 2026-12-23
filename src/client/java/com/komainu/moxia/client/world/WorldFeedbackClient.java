@@ -1,5 +1,7 @@
 package com.komainu.moxia.client.world;
 
+import com.komainu.moxia.client.ButtonCommandClient;
+import com.komainu.moxia.client.ClientLeave;
 import com.komainu.moxia.client.gui.studio.ToolClientState;
 import com.komainu.moxia.feedback.AlignmentGuidePayload;
 import com.komainu.moxia.feedback.Feedback;
@@ -13,7 +15,6 @@ import com.komainu.moxia.progress.ProgressLine;
 import com.komainu.moxia.selection.SelectionPayloads;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.block.BlockState;
@@ -78,11 +79,9 @@ public final class WorldFeedbackClient {
                 WorldOverlayRenderer.outline(payload));
         ClientPlayNetworking.registerGlobalReceiver(FeedbackEventPayload.ID, (payload, context) ->
                 context.client().execute(() -> sound(context.client(), payload.kind())));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
-            PlanPreviewRenderer.clear();
-            WorldOverlayRenderer.clear();
-            AlignmentGuideRenderer.clear();
-        }));
+        ClientLeave.register("vista previa", PlanPreviewRenderer::clear);
+        ClientLeave.register("selección y simetría", WorldOverlayRenderer::clear);
+        ClientLeave.register("alineación", AlignmentGuideRenderer::clear);
         WorldRenderEvents.LAST.register(PlanPreviewRenderer::render);
         WorldRenderEvents.AFTER_ENTITIES.register(WorldOverlayRenderer::render);
         WorldRenderEvents.AFTER_ENTITIES.register(AlignmentGuideRenderer::renderLabels);
@@ -116,21 +115,21 @@ public final class WorldFeedbackClient {
         boolean pending = previewWaiting() && System.nanoTime() - lastPreviewKey > PREVIEW_KEY_GAP_NANOS;
         while (confirm.wasPressed()) {
             if (player != null && pending) {
-                player.networkHandler.sendChatCommand("komaedit confirm");
+                ButtonCommandClient.send(client, "komaedit confirm");
                 lastPreviewKey = System.nanoTime();
                 pending = false;
             }
         }
         while (discard.wasPressed()) {
             if (player != null && pending) {
-                player.networkHandler.sendChatCommand("komaedit confirm cancel");
+                ButtonCommandClient.send(client, "komaedit confirm cancel");
                 lastPreviewKey = System.nanoTime();
                 pending = false;
             }
         }
         while (repeat.wasPressed()) {
             if (player != null) {
-                player.networkHandler.sendChatCommand(InputUtil.isKeyPressed(client.getWindow().getHandle(),
+                ButtonCommandClient.send(client, InputUtil.isKeyPressed(client.getWindow().getHandle(),
                         GLFW.GLFW_KEY_LEFT_SHIFT) || player.isSneaking() ? "komaedit repeat -v" : "komaedit repeat");
             }
         }
@@ -158,7 +157,8 @@ public final class WorldFeedbackClient {
         if (client.inGameHud == null) {
             return;
         }
-        Text hint = prefix().append(Text.translatable("gui.komaedit.world.preview_ready",
+        Text hint = prefix().append(Text.translatable(com.komainu.moxia.studio.Plural.key("gui.komaedit.world.preview_ready",
+                        header.changes()),
                 Text.literal(ProgressLine.group(header.changes())).formatted(Formatting.WHITE),
                 confirm.getBoundKeyLocalizedText().copy().formatted(Formatting.GREEN),
                 discard.getBoundKeyLocalizedText().copy().formatted(Formatting.RED)).formatted(Formatting.GRAY));

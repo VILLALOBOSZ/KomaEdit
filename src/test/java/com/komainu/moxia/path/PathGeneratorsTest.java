@@ -136,6 +136,14 @@ class PathGeneratorsTest {
     }
 
     @Test
+    void catenarySelectionRejectsASagThatIsNotANumber() {
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> PathGenerators.catenarySelection(BlockVector3.at(0, 80, 0), BlockVector3.at(40, 80, 0), Double.NaN,
+                        PathGenerators.Bulge.DOWN, 16));
+        assertEquals("La comba va de 0 a 5", error.getMessage());
+    }
+
+    @Test
     void catenarySelectionUsesARelativeSagAndAStraightLineAtZero() {
         BlockVector3 start = BlockVector3.at(0, 80, 0);
         BlockVector3 end = BlockVector3.at(40, 80, 0);

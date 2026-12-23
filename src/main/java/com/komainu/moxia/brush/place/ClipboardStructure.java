@@ -1,5 +1,6 @@
 package com.komainu.moxia.brush.place;
 
+import com.komainu.moxia.edit.BlockBounds;
 import com.komainu.moxia.progress.ProgressLine;
 import com.komainu.moxia.worldedit.WorldEditService;
 import com.sk89q.worldedit.EmptyClipboardException;
@@ -7,8 +8,11 @@ import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.regions.Region;
 import com.sk89q.worldedit.world.block.BlockState;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import net.minecraft.server.network.ServerPlayerEntity;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -61,45 +65,60 @@ public record ClipboardStructure(boolean center, int quarterTurns) implements St
         return "portapapeles";
     }
 
+    private static void tooBig(long volume) {
+        if (volume > MAX_BLOCKS) {
+            throw new IllegalArgumentException("El portapapeles es demasiado grande para el pincel ("
+                    + ProgressLine.group(volume) + " bloques; máximo " + MAX_BLOCKS + ")");
+        }
+    }
+
     @Override
     public PlacementTemplate prepare(ServerPlayerEntity player, long seed) {
         Clipboard clipboard;
         try {
-            clipboard = WorldEditService.clipboard(player);
+            // El tamaño, antes de aplicar el //rotate pendiente (que copia el portapapeles entero): en cada clic.
+            clipboard = WorldEditService.clipboard(player, volume -> tooBig(volume));
         } catch (EmptyClipboardException exception) {
             throw new IllegalArgumentException("El portapapeles está vacío: copia algo con //copy");
         }
-        Region region = clipboard.getRegion();
-        long volume = region.getVolume();
-        if (volume > MAX_BLOCKS) {
-            throw new IllegalArgumentException("El portapapeles es demasiado grande para el pincel (" + ProgressLine.group(volume)
-                    + " bloques; máximo " + MAX_BLOCKS + ")");
-        }
-        BlockVector3 origin = center
-                ? region.getMinimumPoint().add(region.getMaximumPoint()).divide(2)
-                : clipboard.getOrigin();
-        int count = (int) volume;
-        int[] xs = new int[count];
-        int[] ys = new int[count];
-        int[] zs = new int[count];
-        BlockState[] states = new BlockState[count];
-        int index = 0;
-        for (BlockVector3 position : region) {
-            BlockVector3 local = position.subtract(origin);
-            xs[index] = local.x();
-            ys[index] = local.y();
-            zs[index] = local.z();
-            states[index] = clipboard.getBlock(position);
-            index++;
-        }
-        return new Snapshot(xs, ys, zs, states, index);
+        return template(clipboard, center);
     }
 
-    private record Snapshot(int[] xs, int[] ys, int[] zs, BlockState[] states, int size) implements PlacementTemplate {
+    /** Los bloques del portapapeles, desde su origen o desde su centro. */
+    static PlacementTemplate template(Clipboard clipboard, boolean center) {
+        Region region = clipboard.getRegion();
+        long volume = region.getVolume();
+        tooBig(volume);
+        BlockVector3 origin = center
+                ? BlockBounds.middle(region.getMinimumPoint(), region.getMaximumPoint())
+                : clipboard.getOrigin();
+        // El volumen de una esfera o un polígono es el de su fórmula: al recorrerlos salen algunos bloques más.
+        int expected = (int) volume;
+        IntArrayList xs = new IntArrayList(expected);
+        IntArrayList ys = new IntArrayList(expected);
+        IntArrayList zs = new IntArrayList(expected);
+        List<BlockState> states = new ArrayList<>(expected);
+        for (BlockVector3 position : region) {
+            BlockVector3 local = position.subtract(origin);
+            xs.add(local.x());
+            ys.add(local.y());
+            zs.add(local.z());
+            states.add(clipboard.getBlock(position));
+        }
+        return new Snapshot(xs, ys, zs, states);
+    }
+
+    private record Snapshot(IntArrayList xs, IntArrayList ys, IntArrayList zs, List<BlockState> states)
+            implements PlacementTemplate {
+        @Override
+        public int size() {
+            return states.size();
+        }
+
         @Override
         public void forEach(Visitor visitor) {
-            for (int index = 0; index < size; index++) {
-                visitor.accept(xs[index], ys[index], zs[index], states[index]);
+            for (int index = 0; index < states.size(); index++) {
+                visitor.accept(xs.getInt(index), ys.getInt(index), zs.getInt(index), states.get(index));
             }
         }
     }

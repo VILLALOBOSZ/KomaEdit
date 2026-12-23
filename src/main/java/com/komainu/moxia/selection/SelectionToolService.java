@@ -4,6 +4,7 @@ import com.komainu.moxia.feedback.Feedback;
 import com.komainu.moxia.performance.OperationPolicy;
 import com.komainu.moxia.performance.RequestBudget;
 import com.komainu.moxia.performance.ServerWork;
+import com.komainu.moxia.performance.Turns;
 import com.komainu.moxia.permission.KomaPermissions;
 import com.komainu.moxia.progress.ProgressLine;
 import com.komainu.moxia.worldedit.BlockSetSelector;
@@ -23,7 +24,6 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 
@@ -116,6 +116,10 @@ public final class SelectionToolService {
 
     /** Un lazo terminado en el cliente: se comprueba y se empieza a proyectar (acaba en unos ticks). */
     public static void lasso(ServerPlayerEntity player, SelectionPayloads.Lasso payload) {
+        if (!KomaPermissions.canAccess(player)) {
+            // Como las órdenes, que cuelgan de /komaedit: sin acceso a KomaEdit, el paquete no hace nada.
+            return;
+        }
         try {
             KomaPermissions.require(player, LASSO);
             LassoCamera camera = payload.camera();
@@ -143,9 +147,8 @@ public final class SelectionToolService {
         if (STATES.isEmpty()) {
             return;
         }
-        Iterator<Map.Entry<UUID, State>> iterator = STATES.entrySet().iterator();
-        while (iterator.hasNext()) {
-            Map.Entry<UUID, State> entry = iterator.next();
+        // Por turnos: el lazo enorme de uno no deja sin plazo los de los demás.
+        for (Map.Entry<UUID, State> entry : Turns.from(STATES.entrySet(), server.getTicks())) {
             Job job = entry.getValue().job;
             if (job == null) {
                 continue;
@@ -177,6 +180,10 @@ public final class SelectionToolService {
     // ── Pincel ───────────────────────────────────────────────────────────────────────────────────────────
 
     public static void brush(ServerPlayerEntity player, SelectionPayloads.Brush payload) {
+        if (!KomaPermissions.canAccess(player)) {
+            // Como las órdenes, que cuelgan de /komaedit: sin acceso a KomaEdit, el paquete no hace nada.
+            return;
+        }
         State state = state(player);
         try {
             KomaPermissions.require(player, BRUSH);
@@ -226,8 +233,9 @@ public final class SelectionToolService {
 
     /** Una pasada: se pinta la forma en {@code position} y la selección cambia ya, sin esperar a soltar. */
     private static void dab(ServerPlayerEntity player, Stroke stroke, BlockPos position) {
+        Voxels world = new ServerVoxels(player.getServerWorld());
         BlockSet stamp = stroke.shape.stamp(position.getX(), position.getY(), position.getZ(), stroke.radius,
-                new ServerVoxels(player.getServerWorld()), stroke.nonSolid);
+                stroke.mode == SelectionCombine.SUBTRACT ? Voxels.whole(world) : world, stroke.nonSolid);
         switch (stroke.mode) {
             case REPLACE, ADD -> stroke.working.addAll(stamp);
             case SUBTRACT -> stroke.working.removeAll(stamp);
@@ -456,8 +464,7 @@ public final class SelectionToolService {
     }
 
     private static String readable(RuntimeException exception) {
-        String message = exception.getMessage();
-        return message == null || message.isBlank() ? exception.getClass().getSimpleName() : message;
+        return com.komainu.moxia.feedback.FailureReason.of(exception);
     }
 
     /** Si hay un lazo calculándose para el jugador. */

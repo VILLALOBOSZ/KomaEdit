@@ -20,10 +20,27 @@ public record JobStatusPayload(int phase, String title, long done, long total, l
     public static final Id<JobStatusPayload> ID = new Id<>(Identifier.of(KomaEditMod.MOD_ID, "job_status"));
     public static final PacketCodec<RegistryByteBuf, JobStatusPayload> CODEC = PacketCodec.ofStatic(
             JobStatusPayload::write, JobStatusPayload::read);
+    /** Letras del título que caben en el paquete. */
+    public static final int MAX_TITLE = 128;
     public static final JobStatusPayload IDLE = new JobStatusPayload(-1, "", 0L, 0L, 0L, 0L);
 
     public JobStatusPayload {
-        title = title == null ? "" : title;
+        title = title == null ? "" : fit(title);
+    }
+
+    /**
+     * El título lleva lo que escribió el jugador (un degradado de nueve bloques, ocho planos): si no cabe en el
+     * paquete, escribirlo falla y Minecraft desconecta a quien lo iba a recibir.
+     */
+    private static String fit(String title) {
+        if (title.length() <= MAX_TITLE) {
+            return title;
+        }
+        int end = MAX_TITLE - 1;
+        if (Character.isHighSurrogate(title.charAt(end - 1))) {
+            end--;
+        }
+        return title.substring(0, end) + "…";
     }
 
     public static JobStatusPayload of(ProgressLine line, long changes) {
@@ -54,7 +71,7 @@ public record JobStatusPayload(int phase, String title, long done, long total, l
         if (!payload.active()) {
             return;
         }
-        buffer.writeString(payload.title(), 128);
+        buffer.writeString(payload.title(), MAX_TITLE);
         buffer.writeVarLong(payload.done());
         buffer.writeVarLong(payload.total());
         buffer.writeVarLong(payload.elapsedNanos());
@@ -66,7 +83,7 @@ public record JobStatusPayload(int phase, String title, long done, long total, l
         if (phase < 0 || phase >= ProgressLine.Phase.values().length) {
             return IDLE;
         }
-        return new JobStatusPayload(phase, buffer.readString(128), buffer.readVarLong(), buffer.readVarLong(),
+        return new JobStatusPayload(phase, buffer.readString(MAX_TITLE), buffer.readVarLong(), buffer.readVarLong(),
                 buffer.readVarLong(), buffer.readVarLong());
     }
 }

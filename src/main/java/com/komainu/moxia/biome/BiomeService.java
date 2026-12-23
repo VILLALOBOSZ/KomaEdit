@@ -1,5 +1,6 @@
 package com.komainu.moxia.biome;
 
+import com.komainu.moxia.performance.OperationPolicy;
 import com.komainu.moxia.permission.KomaPermissions;
 import com.komainu.moxia.region.RegionMasks;
 import com.komainu.moxia.region.SnapshotJobs;
@@ -68,18 +69,19 @@ public final class BiomeService {
         BlockVector3 high = region.getMaximumPoint();
         int[] box = {low.x(), Math.max(minY, low.y()), low.z(), high.x(), Math.min(maxY, high.y()), high.z()};
         String description = "Bioma " + display(biome);
+        long limit = Math.min(OperationPolicy.limit(player), BiomeCells.MAX_CELLS);
         if (maskInput == null) {
             BiomeCells.Inside inside = region instanceof CuboidRegion ? null
                     : (x, y, z) -> region.contains(BlockVector3.at(x, y, z));
             SnapshotJobs.compute(player.getServer(), player.getUuid(), description,
-                    () -> BiomeCells.cells(box, inside, vertical, minY, maxY, BiomeService::checkInterrupted),
+                    () -> BiomeCells.cells(box, inside, vertical, minY, maxY, limit, BiomeService::checkInterrupted),
                     (current, cells) -> queue(current, cells, biome, description));
         } else {
             RegionMasks.Bound mask = RegionMasks.parse(player, maskInput);
             SnapshotJobs.run(player, region, 0, description, snapshot -> {
                 mask.bind(snapshot);
                 return BiomeCells.cells(box, (x, y, z) -> snapshot.selected(x, y, z) && mask.test(x, y, z), vertical,
-                        minY, maxY, BiomeService::checkInterrupted);
+                        minY, maxY, limit, BiomeService::checkInterrupted);
             }, (current, cells) -> queue(current, cells, biome, description));
         }
         return description + (vertical ? " con relleno vertical" : "") + (maskInput == null ? "" : " · máscara "

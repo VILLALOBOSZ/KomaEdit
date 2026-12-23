@@ -10,7 +10,7 @@ Este documento es el catálogo funcional oficial de KomaEdit. Cada función nuev
 - **Edificios y naturaleza:** [Árboles y rocas](#árboles-y-rocas) · [Tejados](#tejados) · [Loft entre curvas](#loft-entre-curvas)
 - **Deformar, texturizar y suavizar:** [Deformar la selección](#deformar-la-selección) · [Superficie](#superficie) · [Texturizado](#texturizado) · [Máscaras de las operaciones de región](#máscaras-de-las-operaciones-de-región) · [Suavizado](#suavizado) · [Smoothblocks: perfiles de -w](#smoothblocks-perfiles-de--w)
 - **Color e imagen:** [Color y sombreado](#color-y-sombreado) · [Imagen en bloques](#imagen-en-bloques)
-- **Generadores y terreno:** [Formas sueltas](#formas-sueltas) · [Terreno con ruido](#terreno-con-ruido) · [Campos y líneas de flujo](#campos-y-líneas-de-flujo) · [Terraformado](#terraformado)
+- **Generadores y terreno:** [Formas sueltas](#formas-sueltas) · [Terreno con ruido](#terreno-con-ruido) · [Campos y líneas de flujo](#campos-y-líneas-de-flujo) · [Terraformado](#terraformado) · [Sellos propios del mundo](#sellos-propios-del-mundo) · [Cordilleras, costas y valles](#cordilleras-costas-y-valles-por-la-trayectoria)
 - **Construir a mano, pinceles y simetría:** [Construir a mano: capacidades](#construir-a-mano-capacidades) · [Pinceles](#pinceles) · [Pincel de zona](#pincel-de-zona) · [Pincel Desplazar paleta](#pincel-desplazar-paleta) · [Pinceles de degradado](#pinceles-de-degradado) · [Pintor de pétalos](#pintor-de-pétalos) · [Pincel de colocación](#pincel-de-colocación) · [Pinceles de modelado](#pinceles-de-modelado) · [Supervarita](#supervarita) · [Simetría](#simetría)
 - **WorldEdit, paletas y selecciones:** [Máscaras y patrones en WorldEdit](#máscaras-y-patrones-en-worldedit) · [Paletas guardadas](#paletas-guardadas) · [Barras guardadas](#barras-guardadas) · [Ruidos guardados](#ruidos-guardados) · [Selección a mano: lazo y pincel](#selección-a-mano-lazo-y-pincel) · [Selecciones](#selecciones)
 - **Colocar estructuras:** [Colocar estructuras](#colocar-estructuras) · [Alineación primaria y secundaria](#alineación-primaria-y-secundaria) · [Estructuras colocables](#estructuras-colocables) · [Dispersión de estructuras](#dispersión-de-estructuras) · [Arrays a lo largo de la trayectoria](#arrays-a-lo-largo-de-la-trayectoria) · [Biblioteca de planos](#biblioteca-de-planos)
@@ -87,8 +87,8 @@ Todo el Studio vive en un único panel opaco pegado a la derecha; el resto de la
 - **Leyenda del mundo:** con el ratón quieto medio segundo sobre el mundo, arriba a la izquierda sale la lista entera de lo que hace el ratón ahí, una cosa por línea («Qué hace el ratón en el mundo»). Al moverlo se esconde.
 - **Ancho del panel:** de serie, el 38 % de la pantalla, para dejar el mundo a la vista (a 1080p con GUI 3, 243 de 640 píxeles de GUI; antes era la mitad). El borde izquierdo, con un asa a media altura, se arrastra entre 230 píxeles y el 45 % de la pantalla (470 como mucho); lo elegido se guarda en `studio.json` como parte de la pantalla, así que vale igual con otra escala de GUI. Clic derecho en el borde: el de serie.
 - **Los nombres se leen enteros:** en las galerías, las cuadrículas de herramientas y figuras y la biblioteca de planos, un nombre que no cabe en una línea va en dos (partido por palabras; los planos, tras `_` o `-`), y si ni así cabe, la cuadrícula pone menos columnas.
-- **Trayectoria** cuenta los nodos (`3 / 32 nodos`), dice si está abierta o cerrada y tiene **Añadir aquí**, **Deshacer punto**, **Cerrar / Abrir trayectoria** y **Limpiar**, la lista de nodos con sus coordenadas (un clic elige el nodo para moverlo con sus flechas) y **Usar con**: Figura, Excavar río, Hacer rampa, Plantar árbol o Unir curvas, que lleva a esa etapa o herramienta con los puntos ya puestos. «Cómo se usa» el puntero queda plegado.
-- El nombre de la receta, **Guardar** y la exportación o importación de `.krecipe` están en la etapa **Recetas**; Construir usa ese mismo nombre.
+- **Trayectoria** cuenta los nodos (`3 / 32 nodos`), dice si está abierta o cerrada y tiene **Añadir aquí**, **Deshacer punto**, **Cerrar / Abrir trayectoria** y **Limpiar**, la lista de nodos con sus coordenadas (un clic elige el nodo para moverlo con sus flechas) y **Usar con**: Figura, Trazar relieve, Excavar río, Hacer rampa, Plantar árbol o Unir curvas, que lleva a esa etapa o herramienta con los puntos ya puestos. «Cómo se usa» el puntero queda plegado.
+- El nombre de la receta, **Guardar** y la exportación o importación de `.krecipe` están en la etapa **Recetas**; Construir usa ese mismo nombre. Exportar guarda la receta tal como se ve, aunque no la hayas guardado, en `config/komaedit/packages/<nombre>.krecipe` del servidor, la misma carpeta para todos: el paquete de otro jugador con ese nombre no se toca y el tuyo sale como `<nombre>_2`. Importar tampoco pisa una receta tuya distinta con el mismo nombre: la nueva se guarda como `<nombre>_2`, y el chat dice con qué nombre quedó.
 - Los interruptores (Fusión, Kitbash, Cerrar huecos, Quitar bloques sueltos, Invertir dirección) son filas con un pulsador a la derecha. Fusión y Kitbash solo enseñan sus ajustes cuando están activados, y Alcance y Separación solo con un modo de superficie.
 
 ![Nombres de las etapas al pasar el ratón por los iconos](renders/studio/1080p_gui3_navegacion_es.png)
@@ -101,13 +101,13 @@ La etapa **Figuras** funciona como Herramientas: con una figura elegida, arriba 
 - **Familias**, como grupos de la cuadrícula: ★ Favoritas, Tubo (Perfil 2D, Trenza, Tubo erosionado, Expresión), Eslabones (Cadena, Cuentas, Anillos, Nudos, Espiral, Noodles), Pieles (Escamas, Escamas espinadas, Cuadros 3D, Armadura hex, Celdas Voronoi, Panal, Red), Orgánicas (el resto) y **Estructuras** (lo que antes era una etapa aparte). Una figura nueva sin familia asignada aparece en Orgánicas.
 - **Favoritas:** la ★ de cada botón la marca o la desmarca. **Recientes:** las últimas figuras elegidas, junto al nombre de la elegida.
 - Favoritas y recientes son de cada jugador y se guardan en su equipo en `config/komaedit/studio.json` (no viajan con recetas ni paquetes). Un archivo roto se ignora y se empieza de cero.
-- La descripción completa de cada figura sale en su tooltip; con sitio, la de la elegida se ve también bajo su nombre. En el modo compacto no hay descripciones.
+- La descripción completa de cada figura sale en su tooltip; con sitio, la de la elegida se ve también entera bajo su nombre (en las líneas que haga falta). En el modo compacto no hay descripciones.
 
 ### Tamaño, material y variaciones
 
 Con una figura elegida, la etapa **Figuras** tiene, de arriba abajo, lo que se toca de verdad:
 
-1. Su nombre (pulsarlo abre la cuadrícula), su descripción y los presets (**Compacto**, **De serie**, **Amplio**, **Robusto**, **Azar**). Si faltan puntos, encima, en amarillo: «Faltan 2 puntos: ponlos con un clic en el mundo.»
+1. Su nombre (pulsarlo abre la cuadrícula), su descripción y los presets (**Compacto**, **De serie**, **Amplio**, **Robusto**, **Azar**). Si faltan puntos, encima, en amarillo: «Faltan 2 puntos: ponlos con un clic en el mundo.» (con uno, «Falta 1 punto: ponlo con un clic en el mundo.», y el botón dice «Construir · falta 1 punto»).
 2. **Tamaño:** radio, espaciado y grosor (con el nombre que les da cada figura: «Paso de trenza», «Grosor de hebra»), y la altura en las que la tienen. En Perfil 2D, el perfil y si va hueco; en Expresión, la fórmula.
 3. **Material:** el bloque, con su biblioteca y su cuentagotas, y el interruptor **Degradado**. Con él encendido, la fila del bloque pasa a ser la **Paleta** (‹ › o la rueda); al apagarlo vuelve el bloque y al encenderlo otra vez, la misma paleta.
 4. **Variaciones** (ver [Variaciones de la figura](#variaciones-de-la-figura)). Cada una es una fila con su **dibujo**, su nombre, una frase de lo que hace y un interruptor; toda la fila la pone o la quita y el clic derecho la quita. Puesta, sus controles salen justo debajo. El título dice cuántas hay puestas.
@@ -168,8 +168,9 @@ El Studio tiene su propio historial de ajustes, aparte del de WorldEdit:
 
 El botón del reloj de la barra abre la lista de los últimos cambios en el mundo (hasta 12), la más nueva arriba: qué fue (el nombre de la operación, como en la bossbar, o «Trazo», «Pegar», «Paleta», «Bioma»…) y cuántos bloques tocó. Lo deshecho sale atenuado.
 
-- Un clic en una fila deshace (o rehace) hasta dejarla como la última hecha; **Deshacer** y **Rehacer** van paso a paso, igual que `Ctrl+Z` / `Ctrl+Y`.
+- Un clic en una fila deshace (o rehace) hasta dejarla como la última hecha (la marcada, que ya lo es, no cambia nada; un segundo clic tampoco repite el salto); **Deshacer** y **Rehacer** van paso a paso, igual que `Ctrl+Z` / `Ctrl+Y`.
 - Es el historial de WorldEdit de tu sesión, así que también salen los `//set` y demás órdenes de WorldEdit (como «WorldEdit»). El servidor lo manda con el estado del Studio cada segundo mientras la lista está abierta.
+- Una edición de KomaEdit entra en la lista **al acabar**. Mientras se coloca (o espera en la cola), una reconstrucción se levanta o se pinta un bioma, deshacer y rehacer (aquí, `Ctrl+Z`, `//undo` y `//redo`) esperan y dicen por qué: deshacer quitaría la edición de antes y, al acabar la que se coloca, WorldEdit borraría lo que se podía rehacer. Espera a que acabe, o párala con `/komaedit cancel` y después deshazla. Un trazo de pintar abierto se cierra antes, así deshacer quita justo ese trazo.
 
 ### Paleta de órdenes
 
@@ -196,11 +197,33 @@ Con un servidor anterior (sin esa red) va por el chat como antes: espera 0,35 s 
 
 **Obras grandes.** Solo se rehace sola hasta el tamaño elegido en los [ajustes del cliente](#ajustes-del-cliente) (**Vista previa en vivo hasta**, 250 000 bloques de serie; también 64 000, 1 000 000 o 4 000 000): la selección en las herramientas que trabajan sobre ella y el recuento del holograma en Figuras. Por encima, el pie lo dice en ámbar («En vivo en pausa: 300 k bloques, más que tu límite de 250 k») y el ojo pasa a ámbar; **Construir** la rehace a mano. Antes el límite era fijo (64 000 en la selección) y por encima se apagaba sin decir nada.
 
-En **Figuras**, el holograma ya sigue cada cambio (también «Pegar al terreno» al suelo o al techo, que lo calcula el cliente); tras **Construir**, si la figura sale como fantasma, cambiar la figura, su tamaño, sus variaciones o su material rehace también el fantasma (con la vista previa en vivo encendida).
+En **Figuras**, el holograma ya sigue cada cambio (también «Pegar al terreno» al suelo o al techo, que lo calcula el cliente); tras **Construir**, si la figura sale como fantasma, cambiar la figura, su tamaño, sus variaciones o su material rehace también el fantasma (con la vista previa en vivo encendida). Con **Colocar con gizmo** en **Con -v**, la figura sale como fantasma con el ojo encendido y se construye en el acto con él apagado; en **Nunca**, con el ojo encendido se enseñan sus bloques donde van a quedar y espera a **Confirmar**, que coloca justo lo que se ve y guarda su instancia (esta no se rehace sola: para eso está el holograma). Con un servidor de una versión anterior, en esos dos casos se construye en el acto.
 
 Al rehacerse en vivo, lo de antes sigue a la vista hasta que lo nuevo está listo: el fantasma, quieto donde estaba, hasta que llega el nuevo y está armado (si no llega en 3 s, el viejo se quita); la vista previa de bloques de las herramientas sobre la selección (Pintar, Retocar, Erosionar…), hasta que llega la nueva, que la sustituye de golpe (si no llega, se quita entonces). Antes la de bloques desaparecía al descartarse y no se veía nada hasta que llegaba la otra.
 
 El modo y el límite se recuerdan para todas las herramientas en `studio.json` (`"preview"` y `"liveLimit"`). Quien tenía guardado «sin vista previa» de una versión anterior (era lo de serie y se guardaba igual que si se hubiera elegido) pasa una vez a en vivo; si se vuelve a apagar, se queda apagada. Sin vista previa: el sello (que va al pincel), Materiales, Bioma, Simetría y Capacidades.
+
+### Botones sin antispam
+
+Minecraft cuenta cada orden de chat para su antispam y echa a quien no es OP si manda unas diez seguidas. Antes, los botones del Studio escribían su orden en el chat, y con once clics casi seguidos (plantar árboles, añadir puntos, probar presets) un builder sin OP salía expulsado.
+
+Ahora, con un servidor de esta versión, lo que pulsas va por un paquete propio de KomaEdit y no cuenta como chat. No hay que hacer nada para usarlo:
+
+- **Qué va por él:** todos los botones del Studio (Construir, Estimar, Guardar preset, Crear barra, los mandos de Reconstruir paso a paso, las acciones de Más ajustes, la trayectoria, los planos, Color, Compartir, Confirmar y Descartar del pie…), abrir y cerrar el Studio, las pantallas de notas y vistas, y las teclas de KomaEdit: confirmar y descartar la vista previa, repetir la última operación, pegar con el gizmo y la captura de trayectoria.
+- **Hace lo mismo que la orden:** el servidor la ejecuta como si la escribieras, con tus permisos, tus cuotas y el sitio donde hiciste clic, y contesta los mismos avisos y errores. Sin un permiso, el botón recibe la misma negativa que la orden.
+- **Solo órdenes de KomaEdit.** Las de Minecraft o de otros mods no pasan por él.
+- **Freno:** muy por encima de lo que da una mano (treinta clics seguidos pasan de sobra). Si un cliente lo inunda, lo demás se descarta con un solo aviso en el chat: «Vas demasiado deprisa con los botones: espera un momento».
+
+**Sigue yendo por el chat** lo que escribes tú y los botones del propio chat ([confirmar], [corregir], [usarla]…), que se pulsan de uno en uno. Las órdenes del propio cliente (`/kegui`, `/kedisplay`) no salen del cliente y no cuentan.
+
+**Con versiones mezcladas:**
+
+- **Cliente de esta versión con un servidor anterior:** los botones van por el chat como antes, pero el cliente lleva la cuenta del antispam. Antes de que Minecraft te eche, no manda la orden y dice cuánto esperar, en el pie del Studio o en la barra de acción: «Espera 2 s: con este servidor (KomaEdit anterior) más órdenes seguidas te echarían por spam». Salen ocho seguidas y luego algo menos de una por segundo. La cuenta va con margen para un servidor algo lento (hasta 15 ticks por segundo), no ve lo que escribes a mano y no frena a los OP ni al anfitrión de la partida, a quienes Minecraft no echa.
+- **Cliente anterior con un servidor de esta versión:** todo sigue como antes, por el chat.
+
+**Rendimiento:** en el servidor no hay nada nuevo que calcular: es la misma orden de siempre, y el freno es una cuenta por jugador.
+
+**Limitaciones:** con un servidor anterior, si se frena un cambio del [pincel que sigue al Studio](#el-pincel-sigue-al-studio), no llega al pincel hasta el siguiente cambio. Por debajo de 15 ticks por segundo y pulsando sin parar, la cuenta del cliente puede quedarse corta.
 
 ### Antes de construir
 
@@ -210,15 +233,15 @@ El modo y el límite se recuerdan para todas las herramientas en `studio.json` (
 
 ### Herramientas
 
-La etapa **Herramientas** (`1`) lleva al Studio las herramientas que antes solo tenían orden. **Construir** manda exactamente la orden que se escribiría en el chat; el servidor la analiza, comprueba los permisos y la ejecuta como siempre: el Studio no repite ninguna lógica.
+La etapa **Herramientas** (`1`) lleva al Studio las herramientas que antes solo tenían orden. **Construir** manda exactamente la orden que se escribiría en el chat (por su propio paquete, sin contar para el antispam: ver [Botones sin antispam](#botones-sin-antispam)); el servidor la analiza, comprueba los permisos y la ejecuta como siempre: el Studio no repite ninguna lógica.
 
-Son veintiuna tarjetas, cada una con un nombre que dice lo que hace y un icono propio, en cinco grupos:
+Son veintidós tarjetas, cada una con un nombre que dice lo que hace y un icono propio, en cinco grupos:
 
 | Grupo | Herramientas | Orden que manda |
 | --- | --- | --- |
 | Naturaleza | Plantar árbol, Poner roca | `tree`, `rock`; con el pincel, `pincel tree`, `pincel rock` (y `tree save`) |
 | Edificios | Poner tejado, Unir curvas, Escribir texto, Decorar (displays) | `roof`, `loft` (y `-e` para estimar), `text`, `display block\|item\|text` (y `display edit`, `display set all …`; `/kedisplay ajustes …`, del cliente) |
-| Terreno | Estampar relieve, Pintar, Hacer rampa, Excavar río, Erosionar | `pincel heightmap` o `relieve`, `pincel paint` o `pintar`, `terreno rampa`, `terreno rio\|arroyo\|canon\|barranco`, `terreno erosion` (con el pincel, `pincel zona`) |
+| Terreno | Estampar relieve, Pintar, Hacer rampa, Excavar río, Trazar relieve, Erosionar | `pincel heightmap` o `relieve` (y `sello capturar`), `pincel paint` o `pintar`, `terreno rampa`, `terreno rio\|arroyo\|canon\|barranco`, `terreno cordillera\|costa\|valle`, `terreno erosion` (con el pincel, `pincel zona`) |
 | Utilidades | Seleccionar, Retocar, Poner agua o lava, Contar materiales, Guardar barras, Reconstruir paso a paso, Medir y anotar, Calcar imagen | `sel grow\|shrink\|complement\|box\|clear` (y `sel undo`), `retocar <modo>` (con el pincel, `pincel retocar` y `pincel biome`), `fluido rellenar`, `fluido bola`, `fluido cascada`, `analyze`, `hotbar <fuente>` (lo demás de las barras va por su paquete, no por el chat), `rebuild` (y sus mandos); Medir y anotar: `/kegui regla <modo>` y `/kegui vista guardar <nombre>` (del cliente) o `nota poner …`; Calcar imagen: `/kegui referencias` (del cliente, ver [Imagen de referencia](#imagen-de-referencia)) |
 | Modos | Simetría, Construir a mano | `symmetry on <modo>`, `off`, `center …`, `worldedit on\|off`; `capability <id> on\|off`, `capability option …` |
 
@@ -228,12 +251,12 @@ Son veintiuna tarjetas, cada una con un nombre que dice lo que hace y un icono p
 - **Lo primero, qué hace:** en las tarjetas con modos (Pintar, Retocar y Medir y anotar), el modo sale antes que nada, porque decide qué paleta, qué presets y qué ajustes se ven.
 - **Miniaturas:** lo que se elige viendo sale como galería de miniaturas con el nombre debajo, dibujadas por el propio generador: las especies de árbol (con `TreeGrower`), los tipos de roca (`RockShaper`), los tipos de tejado sobre una casa de 9×7 (`RoofGenerator`) y los 80 sellos de relieve (con los colores de su categoría: nieve en las montañas, arena en las dunas, agua alrededor de las islas). Se pintan en segundo plano la primera vez y luego se reutilizan. Bajo cada una, su nombre entero: la galería pone tantas columnas como dejen caber cada nombre en dos líneas como mucho («Cuatro aguas», «Roble oscuro»). Con un panel alto (380 píxeles de contenido o más, como 1080p con GUI 2) se ven todas las opciones a la vez; si no, dos filas (una en compacto) y ‹ › para pasar de página, que empieza siempre por la elegida.
 - **Ajustes esenciales** a la vista y el resto en **Más ajustes**, plegado, con cuántos hay o cuántos has cambiado («2 cambiados»). Solo salen los ajustes que usa la opción elegida (la altura de la cúpula no sale en un tejado a dos aguas; el radio, solo con el pincel). Los números **auto** no llevan bandera: vale el de la herramienta (la altura de la especie, el radio del tipo de roca…) y se ve en gris junto a «auto».
-- **Presets** (una fila de pastillas: Joven, Viejo, Azotado, Pelado; Empinado, Con buhardillas…; el tooltip dice qué cambian). Cada preset deja la herramienta en un **estado completo y conocido**: lo que no define vuelve al de serie (el de la especie o el tipo), así que nada se queda con lo de un preset anterior («Pelado» y luego «Joven» vuelve a tener copa). Se conservan qué es (la especie, el tipo de roca o de tejado, el sello), los materiales, los textos (el del rótulo, la máscara, la paleta), la semilla, cómo se usa (pincel o selección) y los interruptores de cómo se coloca que ningún preset toca (vista previa en cada clic, reemplazar, raíces). La pastilla del preset que hay puesto sale marcada. En Retocar solo salen los del modo elegido. **Azar** (`R`) para una semilla nueva y, en árboles y rocas, los **presets guardados** del jugador (`#nombre`). En **Más ajustes**, las acciones: **Estimar** (tejado, loft, rampa, río, erosión y la superficie natural de Pintar, con `-e`), **Guardar preset** y, en simetría, **Desactivar**, **Centro aquí**, **Entre bloques** y **Centro de la selección**.
+- **Presets** (una fila de pastillas: Joven, Viejo, Azotado, Pelado; Empinado, Con buhardillas…; el tooltip dice qué cambian). Cada preset deja la herramienta en un **estado completo y conocido**: lo que no define vuelve al de serie (el de la especie o el tipo), así que nada se queda con lo de un preset anterior («Pelado» y luego «Joven» vuelve a tener copa). Se conservan qué es (la especie, el tipo de roca o de tejado, el sello), los materiales, los textos (el del rótulo, la máscara, la paleta), la semilla, cómo se usa (pincel o selección) y los interruptores de cómo se coloca que ningún preset toca (vista previa en cada clic, reemplazar, raíces). La pastilla del preset que hay puesto sale marcada. En Retocar solo salen los del modo elegido. **Azar** (`R`) para una semilla nueva y, en árboles y rocas, los **presets guardados** del jugador (`#nombre`). En **Más ajustes**, las acciones: **Estimar** (tejado, loft, rampa, río, trazar relieve, erosión y la superficie natural de Pintar, con `-e`), **Guardar preset** y, en simetría, **Desactivar**, **Centro aquí**, **Entre bloques** y **Centro de la selección**.
 - **Bloques:** cada bloque es una fila con su icono, su nombre traducido y un **cuentagotas** que pone el bloque que miras. Si no hay bloque elegido, la fila dice qué se usará («Como el tejado», «El de los muros», «De la familia del material»). Al pulsar la fila se abre la **biblioteca de bloques** (ver [Elegir bloques](#elegir-bloques)).
 - **Sobre qué trabaja:** el pie dice si usa la selección (con su tamaño), los puntos de la trayectoria, **donde haces clic** (tras un clic, «Clic en 124, 64, -38»; ver [El ratón en el mundo](#el-ratón-en-el-mundo)) o el pincel («Pincel: en cada clic»). Si falta algo, Construir sale apagado y dice qué, y una franja encima de los ajustes lo explica con **Marcar puntos** cuando lo que falta son puntos.
 - **Permisos:** al abrir la etapa (y cada segundo mientras se ve) el Studio pregunta al servidor qué nodos tiene el jugador. Una herramienta sin ningún permiso sale apagada con un candado y su ayuda dice qué nodo falta; dentro, un aviso rojo dice el nodo que pide la opción elegida (el cañón pide `terrain.canyon`, el río `terrain.river`, el pincel de Retocar `brush.zone`) y Construir queda en «Sin permiso». Es solo para enseñarlo: al construir, el servidor vuelve a comprobarlo todo. Con un servidor que no contesta (sin esta versión de KomaEdit) no se apaga nada.
 - **Validación antes de mandar:** texto vacío o con más de 16 líneas, espacios en máscaras o listas de bloques, caracteres que el chat no admite (`§` o de control: Minecraft echaría al jugador), nombres de sello, recorrido o bioma inválidos, más de 64 gotas en la erosión hidráulica o fuerza térmica de más de 2. Construir queda apagado y dice el motivo.
-- **Estampar relieve:** la [biblioteca de sellos](#biblioteca-de-sellos) en una galería con buscador (busca en las 14 categorías a la vez por nombre o descripción; Intro elige el primero), la **categoría** a la vista (‹ Montañas › …, y **★ Favoritos** en cuanto marcas alguno) y una estrella en cada miniatura (también clic derecho) para guardarlo en favoritos, que se recuerdan en `studio.json`. Debajo, radio (con el pincel), **altura** (en automático, la natural del sello para ese radio; sobre la selección, para su tamaño) y **modo**; en **Más ajustes**, la **paleta** (de serie, la de la categoría), la **variación** (60 % de serie), **Bloquear semilla** (con el pincel) y la semilla. **Azar** da otra semilla. Al pasar el ratón, el nombre y una frase salen debajo de la miniatura (sin tapar su fila), y el pie dice el sello, el modo y la semilla («Montaña · Sumar · semilla al azar», «semilla 4217 bloqueada») y qué hacen los clics. En modo compacto la galería enseña la categoría y sus páginas, sin el buscador. Un campo para un PNG propio de `config/komaedit/heightmaps/`. Con el pincel, Construir lo deja en la mano, y lo que cambies después en la tarjeta le llega solo (ver [El pincel sigue al Studio](#el-pincel-sigue-al-studio)); sobre la selección, **Estampar en la selección** pone un sello que la cubre.
+- **Estampar relieve:** la [biblioteca de sellos](#biblioteca-de-sellos) en una galería con buscador (busca en las 14 categorías a la vez por nombre o descripción; Intro elige el primero), la **categoría** a la vista (‹ Montañas › …, y **★ Favoritos** en cuanto marcas alguno) y una estrella en cada miniatura (también clic derecho) para guardarlo en favoritos, que se recuerdan en `studio.json`. La pestaña **Míos** tiene los sellos propios del servidor y **Guardar la selección como sello** (ver [Sellos propios del mundo](#sellos-propios-del-mundo)). Debajo, radio (con el pincel), **altura** (en automático, la natural del sello para ese radio; sobre la selección, para su tamaño) y **modo**; en **Más ajustes**, la **paleta** (de serie, la de la categoría), la **variación** (60 % de serie), **Bloquear semilla** (con el pincel) y la semilla. **Azar** da otra semilla. Al pasar el ratón, el nombre y una frase salen debajo de la miniatura (sin tapar su fila), y el pie dice el sello, el modo y la semilla («Montaña · Sumar · semilla al azar», «semilla 4217 bloqueada») y qué hacen los clics. En modo compacto la galería enseña la categoría y sus páginas, sin el buscador. Un campo para un PNG propio de `config/komaedit/heightmaps/`. Con el pincel, Construir lo deja en la mano, y lo que cambies después en la tarjeta le llega solo (ver [El pincel sigue al Studio](#el-pincel-sigue-al-studio)); sobre la selección, **Estampar en la selección** pone un sello que la cubre.
 - **Pintar:** ver [Pintar](#pintar-en-el-studio).
 - **Retocar:** ver [Retocar](#retocar-en-el-studio).
 - **Escribir texto:** campo de texto (`\n` parte líneas), fuente (las de serie y las del servidor, `config/komaedit/fonts/`) y tamaño a la vista; grosor, borde, orientación, alineación, espaciado, interlineado y losas y escaleras, en Más ajustes.
@@ -242,7 +265,7 @@ Son veintiuna tarjetas, cada una con un nombre que dice lo que hace y un icono p
 - **Decorar (displays):** al elegirla se abre el [editor de displays](#decorar-con-displays): un clic en un display lo elige y su gizmo se arrastra con el ratón; un clic en un bloque (o **Poner**) crea uno contra su cara. A la vista, el tipo (**Bloque**, **Objeto**, **Texto**), el bloque («El de la mano» si no eliges ninguno), la vista del objeto o el texto con su color, y el paso de mover. En **Más ajustes**, el fondo, la sombra y la alineación del texto, el paso de girar, los ejes del objeto (local), brillo, sombra en el suelo, distancia de vista, mirar a la cámara y contorno brillante, y los botones **Usar estos pasos**, **Aplicar ajustes**, **Duplicar**, **Agrupar**, **Desagrupar**, **Enderezar**, **Borrar** y **Cerrar el editor**.
 - **Simetría:** enseña el estado del servidor (activa o apagada, modo y centro, avisando si el centro está en otra dimensión) y lo sigue si se cambia por el chat. Modo (X, Z, XZ, Y, XY, ZY, XZY y Radial), brazos y espejo arriba ↔ abajo del radial, e interruptor **Reflejar WorldEdit y KomaEdit**. Construir activa con ese modo (o lo aplica si ya estaba activa).
 - **Seleccionar:** la herramienta del ratón en el mundo (**Caja**, **Lazo** o **Mano alzada**), la profundidad del lazo, el radio y la forma del pincel y si cuenta lo no sólido; **Aplicar** amplía, reduce, invierte, pasa a caja o quita la selección, y **Deshacer trazo** (en Más ajustes) vuelve atrás el último lazo, trazo u operación. Ver [Selección a mano: lazo y pincel](#selección-a-mano-lazo-y-pincel).
-- **Guardar barras:** arriba, el **Nombre** y **Guardar la que llevas**; debajo, **Tus barras** con sus nueve huecos (clic: usarla; clic derecho: copiar su código; la × la borra con un segundo clic), **Pegar código**, **Copiar todas**, **La que dejas se guarda sola** y **Volver a la barra de antes**; y al final **Crear una barra** desde una paleta, un degradado de color, la selección, un sello o un tejado (ver [Barras guardadas](#barras-guardadas)). En supervivencia, un aviso dice que cambiar solo mueve lo que llevas. Nada de esto va por el chat salvo Crear barra.
+- **Guardar barras:** arriba, el **Nombre** y **Guardar la que llevas**; debajo, **Tus barras** con sus nueve huecos (clic: usarla; clic derecho: copiar su código; la × la borra con un segundo clic), **Pegar código**, **Copiar todas**, **La que dejas se guarda sola** y **Volver a la barra de antes**; y al final **Crear una barra** desde una paleta, un degradado de color, la selección, un sello o un tejado (ver [Barras guardadas](#barras-guardadas)). En supervivencia, un aviso dice que cambiar solo mueve lo que llevas. Nada de esto va por el chat (Crear barra, por el paquete de los [botones](#botones-sin-antispam)).
 - **Construir a mano:** un interruptor por capacidad (como el menú de la `Z`), apagado con candado y «sin permiso» si falta el nodo, y un aviso si no estás en creativo. Distancia en el aire, alcance, bloques por capa y velocidad de vuelo se mandan al dejar de tocarlos (0,6 s), para no llenar el chat; Reemplazar familia y lo que sigue Extruir, al momento.
 - **Añadir una tarjeta** (para quien programa): una línea en el catálogo con su grupo y su icono; ver [docs/ARCHITECTURE.md](ARCHITECTURE.md#herramientas-del-studio-catálogo-y-categorías).
 
@@ -474,7 +497,7 @@ Hay más comparativas de los cuatro temas en `docs/renders/studio/temas/`: [Herr
 
 ### Atajos de teclado
 
-`F1` o `?` abren la chuleta dentro del Studio; abajo tiene el selector de [tema de color](#temas-de-color) y, arriba a la derecha, **Bienvenida guiada**, que vuelve a lanzar la [bienvenida](#bienvenida-guiada). Con un campo de texto abierto (nombre, fórmula, buscador, número o biblioteca de bloques) las letras se escriben y ningún atajo se dispara, y el personaje no se mueve con `W`, `A`, `S`, `D`.
+`F1` o `?` abren la chuleta dentro del Studio; abajo tiene el selector de [tema de color](#temas-de-color) y, arriba a la derecha, **Bienvenida guiada**, que vuelve a lanzar la [bienvenida](#bienvenida-guiada). Con un campo de texto abierto (nombre, fórmula, buscador, número o biblioteca de bloques) las letras se escriben y ningún atajo se dispara, y el personaje no se mueve. Con el Studio abierto el personaje se mueve, salta, se agacha y corre con las teclas de **Controles** (`W`, `A`, `S`, `D`, espacio, Mayús y Ctrl de serie; si las cambiaste, las tuyas). Con un fantasma a la vista, `Retroceso` y `Supr` lo quitan, pero `Ctrl+Retroceso` y `Ctrl+Supr` siguen cancelando el trabajo y limpiando la trayectoria.
 
 | Tecla | Acción |
 | --- | --- |
@@ -505,7 +528,10 @@ Con menos de 300 píxeles de alto escalado (854×480 con GUI 2, 1080p con GUI 4)
 
 - Las etapas encogen su alto (hasta 12 píxeles, el de su icono) y, si hace falta, el hueco entre ellas (a 1 píxel) para que las siete quepan sin desplazarse con cualquier escala de GUI.
 - Con menos de 600 píxeles de ancho escalado el panel se queda en 230 píxeles (el mínimo), para dejar al mundo al menos la mitad de la pantalla. Ahí el chat vanilla (320 píxeles) puede quedar en parte bajo el panel.
-- Los textos que no caben se recortan con «…»; el texto completo sale en el tooltip.
+- **Nada se corta.** Una fila reparte su ancho entre la etiqueta y lo que enseña: en ‹ valor ›, el sitio del valor lo fija su opción más larga, así las flechas no se mueven al recorrerlas. Si la etiqueta y el valor no caben juntos (en compacto, «Nivel del agua ‹ Arriba del todo ›» o «Muros y hastiales · El de los muros»), la fila pasa a **dos líneas**: la etiqueta arriba y el valor, con sus flechas o sus − +, en la de abajo. Igual las filas numéricas, las de bloque y, en compacto, los interruptores. Los avisos de varias palabras (dónde está el centro de la simetría, «elige un plano de la cuadrícula», el mundo que aún no mandó sus biomas) van en las líneas que haga falta, y las listas de serie que no caben en un campo salen como «deepslate,tuff +4».
+- Solo se recortan con «…», con el texto completo en el tooltip, los nombres de las barras guardadas (los pone el jugador), qué hace cada variación de la figura (dos líneas bajo su dibujo) y lo escrito en un campo de texto.
+- `StudioTextsFitTest` lo comprueba: cada tarjeta en cada modo y manera de usarse, y las demás etapas, a 854×480 con GUI 2 y 1080p con GUI 4, 3 y 2, en español e inglés, desplazando el panel de arriba abajo con **Más ajustes** abierto.
+- Cambiar el tamaño de la ventana con el Studio abierto solo recoloca el panel: lo de abrir el Studio (la captura de trayectoria, la receta en curso) se manda una vez cada vez que se muestra. Al volver de una pantalla que se abrió desde él (Referencias), se manda otra vez, porque al salir se apagó la captura.
 - Con menos de 330 píxeles de alto la chuleta se muestra en dos columnas.
 - Lo que queda desplazado bajo la barra o el pie del panel no responde a clics.
 - El reparto lo calcula `StudioLayout` sin Minecraft y sus pruebas lo comprueban a 1080p, 1440p, 4K, 720p, 1366×768 y 854×480 con todas las escalas de GUI: nada se sale del panel, nada se solapa, las siete etapas y sus grupos caben, la barra de progreso y los dos botones del pie caben, el panel no pisa el chat cuando hay sitio y de serie no pasa del 40 % de una pantalla grande. `GalleryNamesTest` comprueba que ningún nombre de galería, herramienta o figura se corta a 1080p con GUI 2, 3 y 4, 1440p con GUI 3 y 854×480 con GUI 2, en los dos idiomas.
@@ -515,12 +541,14 @@ Con menos de 300 píxeles de alto escalado (854×480 con GUI 2, 1080p con GUI 4)
 Todo el Studio (barra, etapas, contenido, pie, paleta, historial y biblioteca de bloques) es código común, sin Minecraft: `StudioView` guarda el estado y atiende el ratón y el teclado, `StudioLayout` reparte la pantalla y `StudioUi` dibuja sobre un `StudioCanvas`. En el juego, el lienzo es el `DrawContext` (`DrawContextCanvas`); en las pruebas, una imagen con la fuente de Minecraft y los iconos de los objetos del propio juego (`ImageCanvas`). Por eso las maquetas son el Studio de verdad y no un dibujo aparte:
 
 - `StudioMockupsTest` pinta las maquetas PNG con `KOMAEDIT_STUDIO_MOCKUPS=<carpeta>`. Las revisadas están en `docs/renders/studio/` (1080p con GUI 3 y 4 y 854×480 con GUI 2, en español e inglés).
+- `ClientAuditMockupsTest` pinta, con `KOMAEDIT_CLIENT_AUDIT_RENDER=<carpeta>`, las tarjetas y etapas de la auditoría del cliente desplazadas hasta lo que se cortaba; el antes y el después, lado a lado, están en `docs/renders/auditoria_cliente/`.
 - `StudioDriver` maneja el Studio como un jugador (pulsar por texto, arrastrar, rueda, escribir, teclas) y lo usan `ToolsPanelTest`, `StudioViewTest`, `CompactModeTest`, `NumberControlTest`, `CommandPaletteTest`, `FigureClarityTest` y `TaskClicksTest`, que cuenta los clics de las tareas típicas.
 - Las variaciones son `FigureVariation` (cuándo está puesta cada una, con qué se pone, qué deja al quitarla y dónde sirve) y sus dibujos, `VariationThumbnails`; «Pegar al terreno» es `SurfaceConform`, sin Minecraft, con un `Terrain` que dan el servidor, el cliente o las pruebas.
 - Las tarjetas de Herramientas están en `ToolCatalog`: cada una se registra con su categoría (el grupo de la cuadrícula) y su icono, y las pruebas la recorren sola (ver [docs/ARCHITECTURE.md](ARCHITECTURE.md#herramientas-del-studio-catálogo-y-categorías)). El interruptor «Pincel / Selección» es el ajuste `use` de la tarjeta (`ToolUse`); `ToolMigration` pasa lo guardado con las tarjetas de antes a las que las reúnen.
 - Lo que explica cada control es `ControlHelp` (qué hace y sus extremos, de `gui.komaedit.tools.<herramienta>.ends.<ajuste>` o `gui.komaedit.ends.<control>`); `ControlHelpTest` exige que cada ajuste de herramienta diga lo que hace sin repetir su etiqueta, que los números lleven sus extremos (salvo semilla, rumbo y altura absoluta) y que ninguna herramienta enseñe más de cuatro ajustes antes de Más ajustes (las galerías, los buscadores y el interruptor no cuentan).
 - La [bienvenida guiada](#bienvenida-guiada) es `WelcomeTour` (la máquina de estados, sin Minecraft ni dibujo: pasos, golpes, cuándo avanza, permisos y supervivencia), `WelcomeGuide` (la engancha a `StudioView`: le cuenta lo que se ve, prepara cada golpe y sostiene la vista previa) y `WelcomeBubble` (la burbuja, la tarjeta y el borde). Señala con **anclas con nombre** de `StudioUi` (`tool:tree`, `stamp:montana`, `preset:random`, `footer:build`, `ghost:place`, `top:history`, `history:undo`…), registradas enteras aunque el recorte las tape, para poder desplazar hasta ellas. `WelcomeTourTest` prueba la máquina (avanzar con la acción de verdad, saltar, sin permiso, en supervivencia y relanzar), `StudioWelcomeTest` la hace entera pulsando los controles del Studio (y comprueba que nada se manda sin vista previa ni sin Aplicar, que se guarda que ya se vio y que al cerrar vuelve lo de antes) y `StudioWelcomeMockupsTest` pinta sus maquetas; `StudioThemeContrastTest` mide sus textos en los cuatro temas.
 - El ratón en el mundo son modelos sin Minecraft que usa la pantalla: `StudioView.worldAction` (qué hace un clic en cada etapa), `BoxSelect` (la caja, sus caras y el doble clic), `PathDrag` (agarrar, meter y añadir puntos) y `BrushStroke` (el ritmo del pincel). El relevo de mallas del fantasma en vivo es `MeshHandover`.
+- Los [botones sin antispam](#botones-sin-antispam): `CommandRouter` (por dónde sale cada orden del cliente), `ChatSpamGuard` (la cuenta del antispam con un servidor anterior), `ButtonCommands` (qué lleva el paquete) y `ButtonCommandService` (el servidor). `ButtonClicksEndToEndTest` pulsa Plantar treinta veces en el Studio de verdad contra el antispam de Minecraft de prueba (`VanillaAntispam`), `ButtonCommandPermissionsTest` compara la negativa del botón con la de la orden con el árbol de órdenes real, y `ChatCommandsAuditTest` no deja escribir órdenes en el chat fuera de `ButtonCommandClient`. Ver [docs/ARCHITECTURE.md](ARCHITECTURE.md#órdenes-de-los-botones).
 - La vista previa en vivo, de punta a punta: `LivePreview` (cuándo manda el Studio), `LivePreviewRequestPayload` y `LivePreviewResultPayload` (su red), `LiveService` con `LiveQueue` (solo la última por jugador), `LiveRequests` (qué admite) y `LiveAnchors` (el sitio del Construir, a través de `StudioAim`) en el servidor, `PreviewHandover` (la vista previa de bloques que sigue a la vista mientras llega la nueva) y `StudioGhostLink` (qué fantasma es del Studio, en el cliente). `LivePreviewEndToEndTest` lo recorre entero con un servidor y un cliente de prueba (`LiveLoop`) que usan esas mismas piezas.
 
 ## Trayectorias y hologramas
@@ -642,16 +670,12 @@ Las figuras centradas usan tu posición como centro; el arco y la catenaria van 
 /komaedit help build               figuras, con todas las figuras clicables, y sus atajos (pillar, cloud, web…)
 /komaedit help tubes               tubos, banderas y fórmula
 /komaedit help spline              spline de ezEdits
-/komaedit help edit                doblar, degradados y jobs
-/komaedit help region              hiedra, envejecer, retocar, enredaderas, musgo y losas
+/komaedit help edit                doblar, escalar y girar el portapapeles, degradados y jobs
+/komaedit help region              sobre lo construido: hiedra, envejecer, retocar, enredaderas, musgo y losas
+/komaedit help sculpt              pinceles de modelado (esculpir, roca, soldar, fundir, rugosidad, grietas)
 /komaedit help deform              deformar, superficie, suavizar y smoothblocks
 /komaedit help texture             texturizado, vidriera e imagen en bloques
 /komaedit help generators          formas sueltas, terreno con ruido y flujo
-/komaedit help edit                doblar, escalar y girar el portapapeles, degradados y jobs
-/komaedit help sculpt              pinceles de modelado (esculpir, roca, soldar, fundir, rugosidad, grietas)
-/komaedit help region              hiedra, envejecer y retocar
-/komaedit help symmetry            modo simetría
-/komaedit help utilidades          texto, materiales, gravedad, nieve, agua y biomas
 /komaedit help roof                tejados y lofts (lonas, velas, puentes colgantes)
 /komaedit help terrain             terraformado: relieve, rampas, ríos, erosión y pintar
 /komaedit help placement           colocar, arrays y dispersión de estructuras
@@ -660,14 +684,20 @@ Las figuras centradas usan tu posición como centro; el arco y la catenaria van 
 /komaedit help brushes             pinceles y supervarita
 /komaedit help palette             paletas guardadas
 /komaedit help color               color y sombreado
+/komaedit help hotbar              barras guardadas
 /komaedit help noise               ruidos guardados
 /komaedit help sel                 selecciones guardadas y utilidades de selección
 /komaedit help capability          construir a mano (menú rápido)
 /komaedit help preview             vista previa, progreso y cancelación
 /komaedit help utilidades          texto, materiales, gravedad, nieve, agua y biomas
-/komaedit help project             proyecto, menús, quiet, permisos y recarga
+/komaedit help fluidos             agua y lava: rellenar, bola, cascadas y flujos sueltos
 /komaedit help blueprint           planos: guardar, buscar, colocar y estampar
-/komaedit help project             proyecto y menús
+/komaedit help rebuild             reconstrucción animada
+/komaedit help share               compartir paquetes
+/komaedit help display             decorar con displays
+/komaedit help view                vistas guardadas
+/komaedit help note                notas en el mundo
+/komaedit help project             proyecto, menús, quiet, permisos, recarga y bienvenida
 ```
 
 El tema también se encuentra por el nombre de cualquiera de sus órdenes y alias: `/komaedit help bioma` abre las utilidades y `/komaedit help erosion`, los tubos (la orden `/komaedit erosion` es el tubo erosionado; la erosión del terreno es `/komaedit terreno erosion`, en `help terrain`).
@@ -796,9 +826,10 @@ En los dos casos, el chat resume la vista previa en una línea: cambios, cuánto
 - Una bossbar enseña la fase de la operación: **leyendo** la selección, **calculando**, **preparando la vista previa**, **vista previa** (con la cuenta atrás), **comprobando la zona**, **en cola** (el puesto y cuándo empezará) y **colocando**, con porcentaje, bloques por segundo y tiempo restante, o **en pausa** si un administrador la paró. Aparece cuando la operación dura más de un segundo; la vista previa, la cola y la pausa, al momento. El pie del Studio enseña lo mismo («En cola: 2.º de 3 · empieza en ~1 min 10 s»).
 - Si ya colocan tantas ediciones como permite el servidor (`maxConcurrentJobs`, 4 de serie), la tuya **espera su turno** en vez de rechazarse: el chat dice el puesto y cuándo empezará, y la barra lo va actualizando. Ver [Rendimiento](#rendimiento).
 - Un cálculo que no sabe cuánto le falta enseña el tiempo que lleva, y la barra va y viene.
-- `/komaedit cancel` para todo lo tuyo que esté en marcha, en la fase que sea: lectura, cálculo, espera en la cola y colocación, y descarta la vista previa y el Build en espera. Lo ya colocado queda en una sola entrada de **//undo**: la colocación se corta siempre entre dos bloques, nunca a medias, y el chat dice cuántos bloques llegó a poner. `/komaedit job cancel` sigue parando solo la colocación.
+- `/komaedit cancel` para todo lo tuyo que esté en marcha, en la fase que sea: lectura (también la de un sello que se captura), cálculo, espera en la cola y colocación, y descarta la vista previa y el Build en espera. Lo ya colocado queda en una sola entrada de **//undo**: la colocación se corta siempre entre dos bloques, nunca a medias, y el chat dice cuántos bloques llegó a poner. `/komaedit job cancel` sigue parando solo la colocación.
 - También para el pintado de biomas (`biome` y su pincel), que la bossbar enseña como colocación.
-- Si cambias de dimensión antes de que termine una operación que lee el mundo (operaciones sobre la selección, terraformado, tejados, texto, colocación…), se descarta con un aviso y no cambia nada: lo calculado era de la foto del mundo de antes. Al desconectarte se para todo lo tuyo.
+- Si cambias de dimensión (o reapareces en otra) antes de que termine, lo que se leía o se calculaba para el mundo de antes se descarta con un aviso («…: descartado al cambiar de dimensión») y no cambia nada: operaciones sobre la selección, terraformado, tejados, texto, imágenes, figuras de la trayectoria, generadores, `loft`, la vidriera, Construir del Studio y escalar el portapapeles. Antes, las figuras y los generadores se colocaban en la dimensión nueva con las coordenadas de la anterior. El **[Construir]** que esperaba confirmación también se olvida (y al reaparecer): vuelve a pedirlo. Al desconectarte se para todo lo tuyo.
+- KomaEdit lee y coloca siempre en la dimensión donde estás. El mundo puesto con `//world` solo cuenta para las órdenes de WorldEdit.
 
 ### Estimación antes de empezar
 
@@ -889,7 +920,7 @@ A la vista en la barra de acción, en el pie del Studio (con casillas) y en la l
 - Que sigas pudiendo usar KomaEdit y, en las figuras del Studio, construir esa figura.
 - Que quepa en la altura del mundo, dentro del borde, a menos de 512 bloques de ti y en chunks cargados.
 - Que el objeto admita ese giro (por si el cliente se equivoca).
-- **El destino se lee al confirmar**, repartido entre ticks (unos 4 ms por tick): cada escritura lleva la condición de lo que había en ese momento, así que si algo cambia mientras se coloca, esa posición no se pisa. Si alguna posición cae donde no puedes construir (la protección del spawn, el borde), no se coloca nada y te dice dónde.
+- **El destino se lee al confirmar**, repartido entre ticks (unos 4 ms por tick): cada escritura lleva la condición de lo que había en ese momento, así que si algo cambia mientras se coloca, esa posición no se pisa. Si alguna posición cae donde no puedes construir (la protección del spawn, el borde), no se coloca nada y te dice dónde. Es una ayuda del fantasma, no una protección: las órdenes que colocan sin fantasma escriben como WorldEdit, que no mira la protección del spawn; lo que decide quién puede hacerlo son los permisos.
 - Que no tengas otra edición colocándose (espera o `/komaedit cancel`).
 
 **Cuándo se quita solo:** al lanzar otra orden que coloque algo (otro fantasma o una vista previa), al cambiar de dimensión, al reaparecer, al desconectarte y tras media hora sin usarlo.
@@ -946,6 +977,7 @@ Cada display nuevo sale **contra la cara del bloque que miras** (o en la que hac
   - `-f`: fondo, `#AARRGGBB`, `#RRGGBB` (con el 25 % de serie), `no` (sin fondo) o `serie` (el de Minecraft, que sigue el ajuste de fondo de texto de cada jugador).
   - `-s`: sombra en las letras; `-t`: se ve a través de los bloques; `-a`: alineación de las líneas (`izq`, `centro`, `der`); `-w`: ancho de línea en píxeles (de 10 a 2000; 200 de serie).
   - En el texto, `\n` parte la línea y `&` da formato como en los carteles de muchos servidores: `&c` rojo (los 16 colores con `&0`…`&f`), `&l` negrita, `&o` cursiva, `&n` subrayado, `&m` tachado, `&k` ilegible y `&r` quita el formato; `&&` es un `&`.
+  - Un texto que empieza por `-` se escribe con `&r` delante (`&r- Oferta -`), o se leería como una bandera. En el Studio se pone solo.
 
 Ejemplos:
 
@@ -1043,7 +1075,7 @@ Rangos: `maxPerChunk` 1–4096, `maxPerPlayer` 0–1000000, `maxDistance` 4–51
 
 ### Teclas
 
-Como las del fantasma, están en **Controles → KomaEdit** («Displays: …») **sin asignar**, y mientras no las asignes valen los atajos de serie; solo actúan con el editor abierto, sin fantasma, y casi todas con algo elegido.
+Como las del fantasma, están en **Controles → KomaEdit** («Displays: …») **sin asignar**, y mientras no las asignes valen los atajos de serie; solo actúan con el editor abierto, sin fantasma y con algo elegido. Sin nada elegido, todas siguen siendo de Minecraft: Ctrl+1…6 cambian de casilla corriendo, como siempre.
 
 | Acción | De serie |
 | --- | --- |
@@ -1179,7 +1211,7 @@ Sutiles y desactivables (en los ajustes, con su volumen): un clic al aplicar una
 - **Una línea por acción.** La vista previa: «Vista previa de Texturizar: 12 300 cambios (240 quitados) · 40×12×38 · ~4 s [Aplicar] [Descartar]», con el detalle (cuánto se pone y se quita, la muestra, el plazo) al pasar el ratón por el resumen. El final de cada edición: «Texturizar completada: 12 300 bloques · 15 cambios manuales conservados · //undo», o «cancelada», «parada en el límite de WorldEdit» o «falló» con la causa y lo que quedó colocado, en la misma línea. El Build grande en espera, también en una.
 - **Lo efímero va a la barra de acción**, no al chat: «leyendo N bloques…», «calculando fuera del hilo del servidor…», «preparando la vista previa…», «N bloques en cola», «confirmado: comprobando la zona…», «aplicando…». La bossbar sigue enseñando el progreso.
 - **Los errores dicen la causa y cómo arreglarlo.** Si escribiste algo desconocido con una propuesta («Forma 3D desconocida: helx · ¿Quisiste decir «helix»?»), el botón **[corregir]** escribe en el chat la orden con la palabra cambiada, para revisarla y mandarla. Sin selección de WorldEdit, el error lo dice y el botón **[//wand]** escribe la orden de la varita.
-- **Nunca el texto de Java.** Si una orden falla por algo que no se esperaba (un número que no cabe, un fallo del propio mod), el chat dice «Fallo inesperado de KomaEdit: avisa a un admin (el detalle está en el registro del servidor)» y el detalle va a `latest.log`; ni el nombre de la excepción ni su texto en inglés llegan al jugador.
+- **Nunca el texto de Java.** Si una orden o una edición falla por algo que no se esperaba (un número que no cabe, un fallo del propio mod), el chat dice «Fallo inesperado de KomaEdit: avisa a un admin (el detalle está en el registro del servidor)» y el detalle va a `latest.log`; ni el nombre de la excepción ni su texto en inglés llegan al jugador. Vale para las órdenes y para lo que avisa por su cuenta (la cola, la vista previa, el fantasma, los pinceles, los planos, compartir, las capacidades, el terreno, las imágenes…). El límite de bloques de WorldEdit se dice con su número («WorldEdit llegó a su límite de 50 000 bloques por operación · //limit lo sube») y la falta de selección, como tal. Lo que falla en el propio cliente (la vista previa de la figura, una imagen de referencia) dice «Fallo inesperado de KomaEdit (el detalle está en el registro del juego)».
 - `/komaedit quiet` silencia lo informativo y lo efímero de la barra de acción; los errores, los avisos, las respuestas a consultas y el final de cada edición salen siempre (ver [Mensajes](#mensajes-komaedit-quiet)).
 
 ### Rendimiento y limitaciones
@@ -1210,8 +1242,6 @@ Las figuras convierten una trayectoria tridimensional en superficies o volúmene
 - Hexarmor
 - Voronoi
 - Knots
-- DNA
-- Tendrils
 - Nubes orgánicas
 - Telarañas adaptativas
 - Perfil 2D (espacio de tubo)
@@ -1240,7 +1270,7 @@ También se acepta `net`, `red` o `malla`.
 - **Espaciado:** ancho de celda; hay un hilo por familia cada `1,2 × espaciado` bloques de perímetro, entre `3` y `24` hilos.
 - **Grosor:** diámetro de los hilos, como en el resto de figuras de alambre.
 - **Giro:** desplaza el arranque de los hilos alrededor del eje.
-- Los hilos dan una vuelta completa cada perímetro recorrido; con el motor clásico se trazan con pinceles y con el exacto salen en una sola pieza.
+- Los hilos dan una vuelta completa cada perímetro recorrido; con el motor clásico se trazan con pinceles y con el exacto salen en una sola pieza y, en un recorrido cerrado, giran un poco más o menos para que empalmen.
 
 ## Rayos ramificados
 
@@ -1365,7 +1395,7 @@ También está disponible con el comando general:
 
 - **Espacio de tubo:** cada bloque se localiza por su punto más cercano del eje. De ahí salen `x` e `y` sobre la sección, en radios (de `-1` a `1`), y `z` a lo largo del recorrido, que avanza un radio por cada radio de longitud. Las figuras se definen en ese espacio, así que crecen, giran y se estiran con el tubo.
 - **Curva Kochanek–Bartels:** la trayectoria pasa exactamente por todos los puntos. Con tensión, sesgo y continuidad a `0` equivale a un Catmull-Rom; las tangentes se corrigen por longitud de cuerda para no formar bucles con puntos desigualmente separados.
-- **Marcos sin giro espurio:** la sección se transporta con marcos de mínima rotación (doble reflexión). En trayectorias cerradas el desfase de cierre se reparte por todo el lazo para que el empalme no se note.
+- **Marcos sin giro espurio:** la sección se transporta con marcos de mínima rotación (doble reflexión). En trayectorias cerradas el desfase de cierre se reparte por todo el lazo para que el empalme no se note, y la trenza ajusta su paso para dar un número entero de vueltas.
 - **Normales:** `consistent` rueda con suavidad en las curvas; `horizontal` mantiene la cara superior mirando al cielo; `upright` alinea el eje vertical de la sección con el eje Y del mundo.
 - **Extremos** (solo trayectorias abiertas): `flat` corta en seco, `soft` afila el último radio hacia dentro, `round` añade una cúpula, `spike` un cono de dos radios y `cube` un remate cuadrado.
 - **Hueco:** la pared se obtiene por morfología (bloque dentro con algún vecino fuera a la distancia de la pared), así que queda cerrada aunque la superficie vaya en diagonal. Con extremo `flat` el tubo queda abierto como una tubería.
@@ -1377,7 +1407,7 @@ También está disponible con el comando general:
 
 | Control / bandera | Opción de receta | Efecto |
 | --- | --- | --- |
-| Radio / `<radios>` | radio + `k0`…`k5`, `p1`…`p4` | Radio base. Con varios valores (`2,10,2`, hasta 8) el grosor sigue esos fotogramas con interpolación monótona; `2,0.3:12,2` fija la posición del intermedio. Sin comillas: `2_10_2`. |
+| Radio / `<radios>` | radio + `k0`…`k7`, `p1`…`p6` | Radio base. Con varios valores (`2,10,2`, hasta 8) el grosor sigue esos fotogramas con interpolación monótona; `2,0.3:12,2` fija la posición del intermedio. Sin comillas: `2_10_2`. |
 | Lados / puntas | `sides` | Lados del polígono, puntas de la estrella, pétalos de la flor o hebras de la cuerda (Studio 2–8, comando hasta 32 con `star12`). |
 | Pared (hueco), `-hollow <n>` | `hollow`, `wall` | Grosor de pared en bloques cuando el relleno es **Hueco**. |
 | Giro, `-r <a>[,<b>]` | `angle`, `rollend` | Giro inicial de la sección; con dos valores gira de `a` a `b` a lo largo del recorrido. |
@@ -1417,7 +1447,7 @@ Ejemplos:
 
 ### Losas y escaleras en la superficie
 
-Los tubos hechos solo con bloques enteros dejan escalones en la superficie. Con **Piezas** (`-w`) los bloques del borde que la figura solo ocupa en parte se sustituyen por las piezas del perfil (losas, escaleras, capas de nieve o muros) orientadas y del mismo material, y los huecos vacíos que la figura casi llena reciben una pieza. Los perfiles, la cobertura y los materiales son los mismos en todos los comandos: [Smoothblocks: perfiles de `-w`](#smoothblocks-perfiles-de--w). Aquí, lo propio de los tubos.
+Los tubos hechos solo con bloques enteros dejan escalones en la superficie. Con **Piezas** (`-w`) los bloques del borde que la figura solo ocupa en parte se sustituyen por las piezas del perfil (losas, escaleras, capas de nieve o muros) orientadas y del mismo material, y los huecos vacíos que la figura casi llena reciben una pieza. Esas piezas de fuera solo se ponen donde hay aire: junto al suelo o a una pared, lo que ya había se queda. Los perfiles, la cobertura y los materiales son los mismos en todos los comandos: [Smoothblocks: perfiles de `-w`](#smoothblocks-perfiles-de--w). Aquí, lo propio de los tubos.
 
 - **Medición:** cada bloque de la superficie, y cada hueco vacío pegado a ella, se divide en 8 octantes. La misma función implícita que decide la figura mide qué fracción de cada octante queda dentro: el centro de cada octante y, si el bloque está a medias, cuatro muestras más en damero (con calidad `fast`, solo el centro). Para no localizar el eje en cada muestra, se localiza el centro del bloque y tres puntos a un cuarto de bloque y el resto se interpola; cerca de los extremos, en la costura de los lazos o donde el eje salta, cada muestra se localiza por separado.
 - **Elección, esquinas y material:** como en el resto de comandos (ver la sección de perfiles). La pieza sale del bloque que elige el patrón en esa posición, también con patrones aleatorios, degradados y **Patrón figura**.
@@ -1468,7 +1498,7 @@ El motor por defecto es el clásico: las recetas, instancias e instantáneas exi
 
 - **Mismas proporciones:** radio, espaciado, grosor y giro se leen con las mismas fórmulas que el motor clásico, igual que `extrusion`, `gap`, `stretch` (longitud del eslabón), `majorexponent`, `minorexponent` y `thickness`. El hilo de grosor `n` mide lo mismo que el pincel clásico (`n − 0,65` de radio).
 - **Sin huecos:** el alma de cada hilo queda cubierta en cualquier dirección y la cinta de Oscillate no se puede atravesar. Por eso hilos y cintas tienen un radio (o semigrosor) mínimo de `0,87` bloques: con grosor `1` salen algo más gruesos que en el motor clásico.
-- **Hereda el espacio de tubo:** extremos (`end`), normales (`normal`), radios por fotogramas (`k0`…`k5`, `p1`…`p4`), torsión (`twist`, `rollend`), curva Kochanek–Bartels (`tension`, `bias`, `continuity`), calidad (`quality`), losas y escaleras en la superficie (`smooth`, `coverage`) y la escala, espaciado y torsión de la sección Deformar, que se aplican al evaluar cada bloque.
+- **Hereda el espacio de tubo:** extremos (`end`), normales (`normal`), radios por fotogramas (`k0`…`k7`, `p1`…`p6`), torsión (`twist`, `rollend`), curva Kochanek–Bartels (`tension`, `bias`, `continuity`), calidad (`quality`), losas y escaleras en la superficie (`smooth`, `coverage`) y la escala, espaciado y torsión de la sección Deformar, que se aplican al evaluar cada bloque.
 - **Espaciado sin aplastar:** el espaciado de la curva de modificadores y `stretch` separan los motivos (eslabones, anillos, cuentas, nudos) o abren la hélice sin aplastar el alambre. En Chainlink `stretch` conserva su significado clásico y alarga cada eslabón.
 - **Extremos:** con `flat` el primer y el último motivo salen enteros, como en el motor clásico; las figuras continuas se cortan en el plano del extremo. `round`, `spike`, `soft` y `cube` actúan sobre la figura como en `sweep`.
 - **Lazos cerrados:** el paso se ajusta para que quepa un número entero de motivos; en Chainlink y Honeycomb el número es par para que la alternancia empalme sin costura.
@@ -1509,7 +1539,7 @@ Curva un módulo copiado con WorldEdit (un tramo de muro, puente, calzada, vía 
 
 ### Comportamiento
 
-- Se usa el portapapeles de WorldEdit (`//copy`). Su origen, el bloque donde estabas al copiar, es el que recorre la trayectoria.
+- Se usa el portapapeles de WorldEdit (`//copy`), con su `//rotate` y `//flip` pendientes ya aplicados. Su origen, el bloque donde estabas al copiar, es el que recorre la trayectoria.
 - **Repetir:** en un recorrido abierto caben tantas copias enteras como permita la longitud, centradas, sin trozos cortados. En uno cerrado, las copias se ajustan un poco para que el lazo empalme sin costura.
 - **Estirar:** una sola copia ocupa todo el recorrido.
 - Igual que las figuras de tubo, se trabaja al revés: cada bloque del mundo cercano al eje pregunta qué bloque del módulo le toca. Por fuera de las curvas el módulo se estira sin abrir huecos; por dentro se comprime y puede perder algún detalle fino.
@@ -1559,7 +1589,9 @@ Agranda, encoge o gira el portapapeles de WorldEdit sin dientes de sierra, con l
 
 - No coloca nada: cambia el portapapeles, que después se pega con `//paste`, con [`/komaedit place Clipboard`](#colocar-estructuras) o con [`bend`](#doblar-estructuras-del-portapapeles).
 - `restore` vuelve al portapapeles de antes del último escalado o giro (se guarda uno por jugador mientras sigue conectado).
-- `/komaedit clipboard` solo dice el tamaño del portapapeles.
+- `/komaedit clipboard` solo dice el tamaño del portapapeles (con su giro pendiente, sin copiarlo).
+- Si mientras se calcula cambias el portapapeles (`//copy`, `//rotate`…), el resultado se descarta y se queda el nuevo: antes lo pisaba, y `restore` devolvía el viejo.
+- Se descarta también si cambias de dimensión mientras calcula (ver [Progreso y cancelación](#progreso-y-cancelación)).
 - Permiso: `komaedit.clipboard` (paquete intermedio).
 
 ### Modos
@@ -1623,7 +1655,7 @@ El cálculo trabaja por elementos y en el orden en que trabaja el tiempo:
 2. **Perfil de los muros.** Cada columna de muro recibe una altura arruinada y pierde todo lo que tiene encima (y lo que descansaba sobre ella, como el alero o la cumbrera). La debilidad de la columna sube en el centro de los lienzos, en los extremos sueltos y junto a puertas y ventanas, y baja en esquinas, encuentros de muros, pilares y muros gruesos: la esquina se reconoce porque el muro de alrededor (unas 3 columnas) se extiende en dos direcciones. Un ruido suave a lo largo del muro reparte las brechas. El borde roto no baja más deprisa de lo que admite el material (2 bloques por columna la piedra, 3 la pizarra profunda, 1 la madera), así las brechas salen en V y las ventanas se abren hacia arriba; una de cada pocas columnas pierde un bloque más y el remate queda dentado. Nunca se abre un agujero con muro entero encima: el muro solo baja desde arriba. A intensidad 100 el centro de un lienzo conserva alrededor de un tercio de su altura y las esquinas, casi toda.
 3. **Tejados, forjados y vidrio.** Cada pieza horizontal mide su distancia de apoyo: 0 si descansa en algo firme, sin coste en vertical y uno por cada paso en diagonal (como un tejado de escaleras) o en horizontal; si el muro de debajo ha caído, la distancia crece. Se hunde a manchas grandes (ruido de unos 3,5 bloques), primero lo más lejano al apoyo (el centro de la luz y la cumbrera) y antes según el material: la lana y el vidrio enseguida, la madera pronto (a 30 quedan trozos de tejado junto a los hastiales, a 100 no queda madera en alto), la piedra tarde y la pizarra la última. Del vidrio quedan restos de panel, sobre todo abajo de cada ventana.
 4. **Derrumbe.** Lo que estaba unido al suelo y se ha quedado sin unión cae siempre, también con derrumbe 0: nada se queda flotando. Con derrumbe se mide además, capa a capa desde el suelo, la distancia en horizontal de cada bloque a una columna que baje hasta algo firme, como el andamio de Minecraft (en vertical sin coste y en diagonal con coste uno). Si supera el vano que aguanta el material, cae: con derrumbe 50 la piedra vuela 5 bloques, con 100 solo 2; la madera y el metal aguantan 2 más y la pizarra 1 más. Sostienen la obra el terreno, los bloques protegidos y lo que está fuera de la selección.
-5. **Escombro.** Lo que cae de un muro sale a uno de sus lados (dentro o fuera) y queda casi siempre pegado a su pie; lo de tejados y forjados cae debajo. Cada trozo resbala mientras el hueco de al lado esté dos bloques más bajo, así que los montones respetan el ángulo de reposo y se acumulan contra los muros y en los rincones. Se amontona con su propio material: adoquín, grava y andesita bajo la piedra, adoquín de pizarra bajo la pizarra, ladrillo bajo el ladrillo, tablones bajo la madera, y la cara de arriba se cubre de losas y de escaleras apoyadas contra lo que tienen al lado. Se pulveriza el 30 % de la piedra y todo el vidrio; la madera caída además se pudre con los años (a 100 queda poca).
+5. **Escombro.** Lo que cae de un muro sale a uno de sus lados (dentro o fuera) y queda casi siempre pegado a su pie; lo de tejados y forjados cae debajo. Cada trozo resbala mientras el hueco de al lado esté dos bloques más bajo, así que los montones respetan el ángulo de reposo y se acumulan contra los muros y en los rincones. Se amontona con su propio material: adoquín, grava y andesita bajo la piedra, adoquín de pizarra bajo la pizarra, ladrillo bajo el ladrillo, tablones bajo la madera, y la cara de arriba se cubre de losas y de escaleras apoyadas contra lo que tienen al lado. Se pulveriza el 30 % de la piedra y todo el vidrio; la madera caída además se pudre con los años (a 100 queda poca). Lo pequeño (flores, antorchas, alfombras) cae con lo que lo sostenía; una planta doble, una caña, un alga o una cadena se mantiene entera mientras llegue a algo firme. Bajo el agua, donde se pierde un bloque entra el agua.
 6. **Variantes envejecidas.** Conservan las propiedades del original (una escalera musgosa mira hacia el mismo lado). Ninguna se tira bloque a bloque: cada una tiene un gradiente con sentido (dónde le toca) que se multiplica por un ruido de baja frecuencia, de modo que salen en manchas de 3 a 5 bloques con el borde deshilachado y crecen con la intensidad:
 
 | Envejecimiento | Bloques | Dónde |
@@ -2186,7 +2218,7 @@ Ejemplos:
 | `gablet` | `holandes`, `dutch` | Holandés: cuatro aguas abajo y un hastial pequeño arriba en cada remate. | 1:1 |
 | `dome` | `cupula` | Cúpula por anillos, inscrita en la planta; la altura es el radio por la pendiente o `-h`. | 1:1 |
 | `cone` | `cono`, `torreon` | Cono redondo por anillos de escaleras. | 2:1 |
-| `spire` | `aguja`, `chapitel` | Aguja poligonal de `-lados` lados (8 por defecto); con 4 es una pirámide exacta. | 3:1 |
+| `spire` | `aguja`, `chapitel` | Aguja poligonal de `-lados` lados (8 por defecto); con 4 es una pirámide exacta. En una planta alargada va en el centro y el resto de los muros se cubre con losas. | 3:1 |
 | `pagoda` | `oriental` | Cuatro aguas con faldones cóncavos (suaves en el alero, empinados arriba) y las puntas del alero levantadas. | 1:1 |
 | `flat` | `plano`, `azotea`, `terraza` | Plano, con pretil de `-pretil` bloques en el borde. | — |
 
@@ -2206,7 +2238,7 @@ Cúpula, cono y aguja se centran en la caja de la planta; lo que de la planta qu
 | `-ventana <bloque>` | `-window` | Ventana de las buhardillas (`glass_pane` por defecto; los paneles y barrotes se unen a lo largo del muro). |
 | `-lado <n\|s\|e\|o>` | `-bajo` | Lado bajo del tejado a un agua; por defecto, el de la selección más cercano a ti. |
 | `-lados <n>` | `-sides` | Lados de la aguja (3 a 32). |
-| `-h <bloques>` | `-altura` | Altura de cúpula, cono, aguja o pagoda. |
+| `-h <bloques>` | `-altura` | Altura de cúpula, cono, aguja o pagoda: de lo alto de los muros a la cúspide, con o sin alero. |
 | `-pretil <bloques>` | `-parapet` | Altura del pretil del tejado plano (0 a 6, 1 por defecto). |
 | `-q <bloques>` | `-quiebro` | Mansarda: hasta dónde llega el faldón empinado (por defecto 1 o 2 bloques, según el fondo). Holandés: hasta dónde llegan las aguas de los remates antes del hastial pequeño (por defecto, la mitad). |
 | `-d` | `-detectar`, `-muros` | La planta sale de los muros, no de la selección. |
@@ -2234,12 +2266,12 @@ Selecciona la casa entera (o al menos lo alto de los muros, con algo de aire alr
 - **Hastiales y paredes.** El triángulo bajo cada hastial se rellena desde lo alto del muro hasta el tejado. Lo mismo bajo el escalón del holandés, en las mejillas y el frente de las buhardillas y en los tres lados altos del tejado a un agua.
 - **Buhardillas.** Cinco de ancho: muro delantero de 2 bloques sobre el muro de la casa con ventana de 2 de alto, mejillas a los lados y tejadillo a dos aguas 1:1 que entra en el faldón hasta que este lo tapa. Por dentro quedan abiertas al desván. Se omiten (y se avisa) las que caerían en una limatesa o en un tejado demasiado bajo para que quepan.
 - **Figuras redondas.** Cúpula, cono y agujas de más de 4 lados se hacen por anillos de altura constante, como los construye un constructor: arriba de cada columna una escalera mirando a la cúspide, abajo una colgada hacia fuera y bloques en medio; Minecraft pone las esquinas. Cada columna baja hasta lo alto de sus vecinas, así entre anillos no quedan rendijas.
-- **Nada se pisa.** Sin `-r` el tejado solo va donde hay aire, y la construcción es condicional: si alguien cambia un bloque mientras se coloca, se respeta.
+- **Nada se pisa.** Sin `-r` el tejado solo va donde hay aire, también con `-h` en torres pequeñas (donde el alero cuelga mucho), y la construcción es condicional: si alguien cambia un bloque mientras se coloca, se respeta.
 - Determinista: la misma selección y la misma orden dan siempre el mismo tejado.
 
 ### Rendimiento y limitaciones
 
-- La lectura del mundo va repartida entre ticks (la zona del tejado, de unos pocos bloques por debajo del alero a lo más alto que puede llegar) y el cálculo, en un worker; en el hilo del servidor solo se resuelven los materiales.
+- La lectura del mundo va repartida entre ticks (la zona del tejado, de unos pocos bloques por debajo del alero a lo más alto que puede llegar; en plantas de cientos de bloques de lado, solo las capas de abajo, y lo que quede más arriba se coloca si allí hay aire) y el cálculo, en un worker; en el hilo del servidor solo se resuelven los materiales.
 - Planta de 512 × 512 bloques como mucho y tejado de 320 bloques de alto como mucho.
 - Las plantas con bordes en diagonal (`//sel poly` inclinado) salen escalonadas: un tejado de Minecraft no tiene faldones en diagonal.
 - Las pendientes que no son 1:1, 1:2, 1:3 o 2:1 alternan escalones de distinto tamaño; es lo más fiel que se puede con bloques.
@@ -2370,7 +2402,7 @@ Una paleta admite hasta 256 entradas.
 Las herramientas que usan ruido aceptan la notación de ezEdits `Tipo(clave:valor,…)`, con nombres largos o abreviados y sin distinguir mayúsculas. Por defecto el valor va de 0 a 1.
 
 - **Tipos:** `Perlin` (`Pe`), `OpenSimplex2` (`Si`), `OpenSimplex2S` (`Sm`), `Value` (`Va`), `ValueCubic` (`VC`), `White` (`Wh`), `Cellular` (`Ce`), `Shard` (`Sh`) y `Gabor` (`Gb`).
-- **Básicos:** `Seed` (`s`, `-1` = semilla del contexto), `Frequency` (`f`), `Inverted` (`i`), escalas `x`, `y` y `z`, y `ValueMapping` (`m`): `Default`, `None` (valor crudo de −1 a 1) u `Override` (`OR`) con `l`, `u`, `Mn` y `Mx`.
+- **Básicos:** `Seed` (`s`, `-1` = semilla del contexto), `Frequency` (`f`), `Inverted` (`i`), escalas `x`, `y` y `z`, y `ValueMapping` (`m`): `Default`, `None` (valor crudo de −1 a 1) u `Override` (`OR`) con `l`, `u`, `Mn` y `Mx` (`Mn` no puede ser mayor que `Mx`).
 - **Celular:** `cJ` (jitter), `cD` (`e`, `sq`, `man`, `h`, las de Minkowski `m1`, `m4` y `m99`, y `r`, redondeada) y `cR`: `cell`, `distance`, `distance2`, `add`, `sub`, `mul`, `div`, `sq`, `inv`, `log`, `exp`, `2sq`, `2inv`, `2log`, `2exp`, `edge`, `rounded` (`r`, mínimo suave de las distancias: celdas con las esquinas redondeadas) y `noiseLookup` (`n`): cada celda toma el valor de otro ruido, `cN` (`Pe`, `Si`, `Sm`, `Va`, `VC`, `Wh` o `Ce`, Perlin por defecto), muestreado en su punto con la frecuencia `cF` en celdas (0,1 por defecto: las celdas vecinas se parecen).
 - **Shard:** celdas planas, cada una con su propia inclinación, como las caras de un cristal roto. `h` (nitidez, de 0 a 1, 0,5 por defecto) decide si se cortan en seco o se funden con las vecinas. Admite los mismos fractales que el resto.
 - **Fractal:** `fT` (`N`, `F`, `R`, `P`), `fO` (octavas), `fL` (lacunaridad), `fG` (ganancia), `fW` (fuerza ponderada) y `fP` (ping-pong).
@@ -2404,7 +2436,7 @@ Alias: los modos de antes, `deinfest`, `persist` (`persistir`), `waterlog` y `wa
 - `persist` activa o desactiva la persistencia de las hojas para que no se caigan.
 - `waterlog` anega o seca todo lo que admita agua (escaleras, losas, vallas…).
 - `wax` encera o desencera el cobre, incluidas escaleras, losas, puertas, trampillas, rejillas y bombillas. El mineral, el bloque de cobre en bruto y el pararrayos no tienen versión encerada y se dejan igual.
-- `wax` también encera o desencera los carteles, normales y colgantes, como ezEdits: un cartel encerado ya no se puede editar. Los carteles guardan la cera en sus datos (`is_waxed`), no en el estado del bloque, así que se cambian aparte con una edición de WorldEdit: el chat dice cuántos, y se deshacen con su propio `//undo` (el cobre va en otro).
+- `wax` también encera o desencera los carteles, normales y colgantes, como ezEdits: un cartel encerado ya no se puede editar. Los carteles guardan la cera en sus datos (`is_waxed`), no en el estado del bloque, y van en la misma edición que el cobre: la misma vista previa (con `-v` no se encera nada hasta confirmar) y un solo `//undo`. Lo que alguien escriba en un cartel mientras la vista previa espera se conserva.
 - La selección se lee repartiendo el trabajo entre ticks, se calcula en un worker y se escribe por lotes. Cada bloque solo se cambia si sigue igual que al leerlo, así no se pisa lo que alguien construya mientras tanto. Se deshace con `//undo`.
 
 ### Limitaciones
@@ -2521,6 +2553,13 @@ Banderas:
 /komaedit surface rockify 3 -w SlabsAndStairs
 ```
 
+### Rendimiento y limitaciones
+
+- Se lee la selección más un margen de `radio + radioSuave × iteraciones + 2` bloques (como mucho 32), así el borde de la selección ve lo que hay al otro lado. Solo se escribe dentro de la selección; amplíala si quieres que la superficie crezca hacia fuera.
+- `-t` es más lento: comprueba cada cambio con sus 26 vecinos, en dos pasadas.
+- `-m` admite cualquier máscara de WorldEdit; lo que no la cumple no se toca, tampoco con `-w` (no se convierte en losas ni escaleras). La máscara global (`//gmask`) se respeta al escribir.
+- Radio de 0 a 32; suavizado de radio 0–8 y 0–16 iteraciones.
+
 ## Texturizado
 
 ### Objetivo y acceso
@@ -2539,7 +2578,7 @@ Los argumentos van por posición y las banderas en cualquier sitio. Un argumento
 
 ### Comportamiento
 
-- **Paleta**: cualquier paleta de [Paletas con nombre](#paletas-con-nombre) (`##Grayscale`, `-##Magma(1:8)`, `stone,andesite,cobblestone`…) o una [guardada](#paletas-guardadas) (`#nombre`), con al menos dos bloques; cada entrada es un bloque o un patrón de WorldEdit sin comas (`oak_stairs[facing=east]`, `#clipboard`). Cada modo da a cada bloque un valor de 0 a 1 y se coloca el bloque de esa posición de la paleta: 0 es el principio y 1 el final.
+- **Paleta**: cualquier paleta de [Paletas con nombre](#paletas-con-nombre) (`##Grayscale`, `-##Magma(1:8)`, `stone,andesite,cobblestone`…) o una [guardada](#paletas-guardadas) (`#nombre`), con al menos dos bloques; cada entrada es un bloque o un patrón de WorldEdit sin comas ni `#` (`oak_stairs[facing=east]`, `50%stone`); un `#nombre` siempre es una paleta guardada, así que `#clipboard` y los demás patrones de WorldEdit con `#` no van en la paleta. Cada modo da a cada bloque un valor de 0 a 1 y se coloca el bloque de esa posición de la paleta: 0 es el principio y 1 el final.
 - **Convención**: lo ocluido, cóncavo, poco iluminado o de cara a la luz va hacia el **principio** de la paleta. `##Grayscale` empieza en negro, así que las grietas salen oscuras con `ambient`; para que las caras iluminadas salgan claras con `pointlight` o `sunlight` usa `-##Grayscale`.
 - **Superficie**: `ambient`, `curvature`, `pointlight`, `sunlight`, `blocklight` y `flow` solo cambian los bloques con alguna cara al aire (el interior no se ve). `axisgradient`, `noise` y `cells` cambian todos los bloques de la máscara. Si la selección no tiene superficie (por ejemplo, solo el interior de un muro) avisa de que hay que ampliarla para que incluya aire; la lectura ya coge un margen alrededor.
 - **Máscara**: qué bloques se texturizan. Ver [Máscaras de las operaciones de región](#máscaras-de-las-operaciones-de-región).
@@ -2678,10 +2717,9 @@ Ejemplos:
 
 ### Rendimiento y limitaciones
 
-- Se lee la selección más un margen de `radio + radioSuave × iteraciones + 2` bloques (como mucho 32), así el borde de la selección ve lo que hay al otro lado. Solo se escribe dentro de la selección; amplíala si quieres que la superficie crezca hacia fuera.
-- `-t` es más lento: comprueba cada cambio con sus 26 vecinos, en dos pasadas.
-- `-m` usa una lista de bloques y etiquetas, no la sintaxis completa de máscaras de WorldEdit. La máscara global (`//gmask`) se respeta al escribir.
-- Radio de 0 a 32; suavizado de radio 0–8 y 0–16 iteraciones.
+- Capas de 1 a 16, longitud de 1 a 512 y calidad de 1 a 10. El cálculo va en un worker; los colores repetidos se calculan una vez.
+- Error medio del degradado #E8D44D → #5A2FB2 en 24 pasos sobre negro: 0,163 con una capa, 0,016 con tres y 0,005 con cinco; con tres capas y `-b`, 0,003.
+- El color real depende del brillo, la niebla y el paquete de texturas; se calcula con las texturas de vanilla y la mezcla alfa estándar. Lo que haya en el sitio de la vidriera se sustituye.
 
 ## Color y sombreado
 
@@ -3033,9 +3071,6 @@ El holograma de las figuras dibuja cada pieza con su forma: losas y escaleras po
 - No hay niveles de agua como pieza.
 - En tubos huecos no se añaden piezas fuera ni se abre la pared; en tubos, los materiales fijos no se guardan en la receta del Studio.
 - Si junto a la obra ya había escaleras en el mundo, Minecraft puede doblar las del borde hacia ellas.
-- Capas de 1 a 16, longitud de 1 a 512 y calidad de 1 a 10. El cálculo va en un worker; los colores repetidos se calculan una vez.
-- Error medio del degradado #E8D44D → #5A2FB2 en 24 pasos sobre negro: 0,163 con una capa, 0,016 con tres y 0,005 con cinco; con tres capas y `-b`, 0,003.
-- El color real depende del brillo, la niebla y el paquete de texturas; se calcula con las texturas de vanilla y la mezcla alfa estándar. Lo que haya en el sitio de la vidriera se sustituye.
 
 ## Formas sueltas
 
@@ -3196,7 +3231,7 @@ El arte generativo de los «flow fields», como `//ezflowfield` y `//ezflowline`
 
 ### Comportamiento
 
-- **Campo de flujo:** las líneas salen de puntos al azar de la selección (o de los bloques que cumplen `-m`). En cada paso avanzan `velocidad` bloques en la dirección del campo, mezclada con la anterior según la inercia y con la gravedad sumada. Una línea se corta al salir de la selección (más el borde `-b`) o al agotar sus iteraciones.
+- **Campo de flujo:** las líneas salen de puntos al azar de la selección (o de los bloques que cumplen `-m`). En cada paso avanzan `velocidad` bloques en la dirección del campo, mezclada con la anterior según la inercia y con la gravedad sumada. Una línea se corta al salir de la selección (más el borde `-b`) o al agotar sus iteraciones. Salen todas las que pidas aunque la selección sea fina o en diagonal.
 - Cada paso suma su fuerza a los bloques que pisa (una vez por línea) y al final la suma de cada bloque, multiplicada por la escala de paleta, elige la entrada: con escala 1, por donde pasa una línea va la primera entrada, por donde se cruzan dos la segunda, y así. Con escala 0,5 hacen falta dos pasadas por entrada. Las fuerzas negativas de `-p` restan, y donde la suma no es positiva no se coloca nada.
 - Por defecto el flujo es **plano**: las partículas se mueven en horizontal (la gravedad puede moverlas en vertical) y el ruido se muestrea en 3D, así que cada altura tiene su propio dibujo. La dirección da dos vueltas completas en el rango del ruido.
 - `-t` hace el flujo **3D**: la dirección sale de tres muestras del ruido desfasadas.
@@ -3233,7 +3268,7 @@ El arte generativo de los «flow fields», como `//ezflowfield` y `//ezflowline`
 | `-c <puntos>` | flowline | Crea una selección convexa de WorldEdit con esos puntos repartidos a lo largo de las líneas. |
 | `-l <líneas>` | flowline | Número de líneas (1, hasta 32). |
 | `-r <azar>` | flowline | Cuánto difieren las líneas: desplaza el ruido de cada una hasta r bloques y tuerce su arranque hasta r/2 grados (50). |
-| `-s` | flowline | Pega las líneas a las superficies: cada paso sube o baja hasta 8 bloques hasta el suelo y pinta su bloque de arriba. |
+| `-s` | flowline | Pega las líneas a las superficies: cada paso sube o baja hasta 8 bloques hasta el suelo y pinta su bloque de arriba. La línea acaba donde acaban los chunks cargados (el chat lo dice). |
 
 Ejemplos:
 
@@ -3250,7 +3285,7 @@ Ejemplos:
 
 ### Rendimiento y limitaciones
 
-- El campo de flujo se calcula en un worker: 600 líneas de 64 pasos tardan unos 45 ms. Topes: 200 000 líneas, 4 096 iteraciones y 60 millones de pasos en total.
+- El campo de flujo se calcula en un worker: 600 líneas de 64 pasos tardan unos 45 ms. Topes: 200 000 líneas, 4 096 iteraciones y 60 millones de pasos en total; si los rastros pasan del límite de bloques, se para en ese momento y lo dice.
 - Sin `-h` ni `-m` no se lee el mundo. Con ellos primero se lee la selección repartida entre ticks y cada bloque solo se cambia si sigue igual que al leerlo.
 - La línea de flujo son pocos miles de bloques como mucho (longitud × líneas ≤ 16 384), así que se calcula en el hilo del servidor y puede leer el mundo para `-s` sin foto previa.
 - Como en noisegen, la paleta del campo solo admite bloques (también las guardadas, `#nombre`).
@@ -3321,7 +3356,7 @@ Cambiar estado, Extruir y Arrastrar actúan una vez por pulsación; Reemplazar, 
 
 - Las propiedades se recorren en este orden: `facing`, `half`, `type`, `shape`, `axis`, `rotation`, `open`, `hinge`, `face`, `attachment`, `hanging`, `north`, `east`, `south`, `west`, `up`, `down`, `layers`, `waterlogged`, `lit`, `persistent`… y después las demás del bloque.
 - La propiedad elegida se recuerda; si el bloque apuntado no la tiene, se usa la primera suya. El mensaje de la barra dice cuál es y cuántas tiene el bloque (`propiedad 2/4: half = top`).
-- No se retocan las mitades de los bloques de dos partes (`half` de puertas y plantas altas, `part` de camas): cambiar una sola dejaría la otra huérfana.
+- No se retocan las mitades de los bloques de dos partes (`half` de puertas y plantas altas, `part` de camas): cambiar una sola dejaría la otra huérfana. Por lo mismo una cama no gira (`facing`) y un cofre no cambia de `type` ni, si es doble, de dirección: la otra mitad no los sigue. Las puertas sí, porque Minecraft copia el cambio a su otra mitad.
 - Con actualizaciones, un vecino puede volver a corregir el bloque (por ejemplo la forma de una escalera); con Sin actualizaciones se queda como lo dejes.
 
 ### Reemplazar
@@ -3337,7 +3372,7 @@ Cambiar estado, Extruir y Arrastrar actúan una vez por pulsación; Reemplazar, 
 - Como mucho los bloques por capa elegidos (`/komaedit capability extrude <n>` o la rueda; 256 de serie) y nunca más que `maxLayerBlocks` del servidor. Si la capa era mayor, el mensaje lo dice.
 - Encoger quita la capa al descubierto; un bloque anegado deja su agua.
 - Una copia anegada solo queda anegada si va a parar a agua.
-- Cada extrusión o encogido es un solo `//undo`. Se copia el estado del bloque, no su contenido: un cofre o un cartel salen vacíos.
+- Cada extrusión o encogido de más de un bloque es un solo `//undo` (el de un bloque, como colocarlo a mano, no entra en el historial y el chat no lo ofrece). Se copia el estado del bloque, no su contenido: un cofre o un cartel salen vacíos.
 
 ### Arrastrar
 
@@ -3345,7 +3380,7 @@ Cambiar estado, Extruir y Arrastrar actúan una vez por pulsación; Reemplazar, 
 - El final es el punto del eje más cercano a la línea de tu mirada, así que se puede estirar hacia el aire o hacia atrás, a través del propio origen. Si miras casi a lo largo del eje se usa la distancia al bloque mirado (o tu alcance).
 - Mientras el origen está fijado se ve en amarillo y lo que ocupará el estirado, en azul. La barra recuerda «Arrastre: elige el final».
 - Las copias solo van a posiciones libres; lo que haya en medio se respeta. Como mucho `maxSmearLength` bloques de largo y `maxLayerBlocks` en total; el final tiene que estar a menos de `maxReach` de tus ojos.
-- Cada arrastre es un solo `//undo`. Cambiar de dimensión, desactivar Arrastrar o el clic izquierdo sueltan el origen.
+- Cada arrastre de más de un bloque es un solo `//undo`. Cambiar de dimensión, desactivar Arrastrar o el clic izquierdo sueltan el origen.
 
 ### Colocar en el aire y alcance largo
 
@@ -3359,7 +3394,7 @@ Coloca y rompe con una `EditSession` de WorldEdit sin los efectos «vecinos» ni
 
 ### Velocidad de vuelo y modo de juego
 
-- La velocidad de vuelo va de ×0,5 a ×20 en el menú (botones o rueda sobre la fila) o con `option flyspeed <x>`; el servidor la limita con `maxFlySpeed`. Se guarda y se vuelve a aplicar al entrar; si ya no tienes el permiso, vuelve a la normal.
+- La velocidad de vuelo va de ×0,5 a ×20 en el menú (botones o rueda sobre la fila) o con `option flyspeed <x>`; el servidor la limita con `maxFlySpeed`. Se guarda y se vuelve a aplicar al entrar y al reaparecer. Si te quitan el permiso vuelve a la normal en un par de segundos, y si te lo devuelven, a la que tenías.
 - Los botones de modo de juego cambian entre supervivencia, creativo, aventura y espectador.
 
 ### Permisos y comprobaciones del servidor
@@ -3416,25 +3451,28 @@ Las capacidades no pasan por `BlockItem.place` ni por el paquete de uso de bloqu
 
 ### Objetivo y acceso
 
-Herramientas de paisaje como las de goBrush, Axiom (Elevation, Slope) o Arceon (`//river`): un pincel de relieve con sellos en escala de grises, rampas, ríos y cañones a lo largo de la trayectoria y erosión física de la selección. Todas trabajan sobre el **mapa de alturas** de la zona (el bloque de suelo más alto de cada columna) y lo vuelven a pasar a bloques con una **paleta de superficie** por pendiente y altura.
+Herramientas de paisaje como las de goBrush, Axiom (Elevation, Slope) o Arceon (`//river`): un pincel de relieve con sellos en escala de grises (también los que [se capturan del mundo](#sellos-propios-del-mundo)), rampas, ríos y cañones, [cordilleras, costas y valles](#cordilleras-costas-y-valles-por-la-trayectoria) a lo largo de la trayectoria y erosión física de la selección. Todas trabajan sobre el **mapa de alturas** de la zona (el bloque de suelo más alto de cada columna) y lo vuelven a pasar a bloques con una **paleta de superficie** por pendiente y altura.
 
 ```text
 /komaedit pincel heightmap <sello> [radio] [altura] [sumar|restar|maximo|aplanar|suavizar] [paleta|auto] [-i intensidad] [-r mirada|azar|grados] [-x variación] [-s semilla] [-k] [-m máscara] [-c neutro] [-p]
 /komaedit terreno rampa [plano|cono] [ancho] [transición] [paleta] [-t talud] [-u] [-m máscara] [-e]
 /komaedit terreno rio|arroyo|canon|barranco [ancho] [profundidad] [paleta] [-o orilla] [-w laderas] [-t transición] [-f agua|lava|seco] [-n nivel] [-z suavizado] [-y] [-k] [-m máscara] [-e]
+/komaedit terreno cordillera|costa|valle [ancho] [altura] [modo] [paleta] [-p perfil] [-x variación] [-s semilla] [-h sellos] [-r erosión] [-l lado] [-f agua|seco] [-m máscara] [-e]
 /komaedit terreno erosion hidraulica|termica|completa [iteraciones] [fuerza] [paleta] [-a ángulo] [-s semilla] [-m máscara] [-e]
 /komaedit pintar [paleta] natural [-m máscara] [-e]
 /komaedit relieve <sello> [altura] [modo] [paleta] [-i intensidad] [-r giro] [-x variación] [-s semilla] [-m máscara] [-c neutro]
 /komaedit terreno sellos [categoría] | sellos exportar <sello> | paletas
+/komaedit sello capturar [nombre] [descripción…] [-w] [-c categoría] [-r] | sello [lista] | describir | borrar
 ```
 
 - Alias: `/komaedit terrain` con `ramp`, `river`, `stream`, `canyon`, `gully`, `erode` (`hydraulic`, `thermal`, `full`), `stamps` y `palettes`; el pincel también es `relieve` o `sello` (`hm`), y el de pintura, `pincel paint` o `pintar`. `cañon`, `río` y `erosión` con tilde también valen. `/komaedit relieve` también es `relief`, y `/komaedit pintar`, `paint`.
 - `/komaedit terreno pintar <paleta>` (y `terrain paint`) sigue funcionando: es `/komaedit pintar <paleta> natural` (ver [Pintar](#pintar)), y la primera vez lo dice.
 - **Todo de las dos maneras:** el sello también se estampa sobre la selección (`relieve`, ver [Pincel de relieve](#pincel-de-relieve-sellos)), la pintura también pinta la selección (`pintar`) y la erosión también va como pincel (`/komaedit pincel zona <radio> terreno erosion …`, ver [Pincel de zona](#pincel-de-zona)).
-- Permisos: `komaedit.build` o los finos `komaedit.build.brush.heightmap`, `komaedit.build.brush.paint`, `komaedit.build.terrain.ramp`, `.terrain.river` (río y arroyo), `.terrain.canyon` (cañón y barranco), `.terrain.paint` (paquete intermedio) y `.terrain.erode.hydraulic` y `.terrain.erode.thermal` (avanzado; la completa pide los dos).
-- **En el Studio:** grupo Terreno de la etapa [Herramientas](#herramientas): Estampar relieve con la galería de miniaturas, Pintar (con la superficie natural como modo), Hacer rampa, Excavar río y Erosionar, con **Estimar** (`-e`) y el interruptor [Pincel o selección](#pincel-o-selección).
+- Permisos: `komaedit.build` o los finos `komaedit.build.brush.heightmap`, `komaedit.build.brush.paint`, `komaedit.build.terrain.ramp`, `.terrain.river` (río y arroyo), `.terrain.canyon` (cañón y barranco), `.terrain.range`, `.terrain.coast`, `.terrain.valley`, `.terrain.paint` (paquete intermedio) y `.terrain.erode.hydraulic` y `.terrain.erode.thermal` (avanzado; la completa pide los dos). Capturar sellos del mundo: `komaedit.stamps.capture` (intermedio).
+- **En el Studio:** grupo Terreno de la etapa [Herramientas](#herramientas): Estampar relieve con la galería de miniaturas (y sus sellos propios en «Míos»), Pintar (con la superficie natural como modo), Hacer rampa, Excavar río, Trazar relieve y Erosionar, con **Estimar** (`-e`) y el interruptor [Pincel o selección](#pincel-o-selección).
 - **Todo en un worker y un solo //undo:** el pincel va por el camino de los pinceles (captura repartida entre ticks, cálculo fuera del hilo del servidor, `-p` para vista previa) y las órdenes por el motor de las operaciones de región: lectura repartida entre ticks, cálculo en un worker, la estimación de `/komaedit estimate` (bloques, chunks, caja, memoria y tiempo, con la [confirmación de Build grandes](#confirmación-de-build-grandes) por encima del umbral) y escritura por lotes solo donde el bloque no haya cambiado mientras tanto. `-e` solo estima, sin construir.
 - **Máscara `-m`:** decide qué columnas se tocan mirando su **bloque de superficie**. En las órdenes es una máscara de WorldEdit (`grass_block,dirt`, `!stone`, `#existing`…, ver [Máscaras de las operaciones de región](#máscaras-de-las-operaciones-de-región)); en el pincel, la de los pinceles: una lista (`#fullblock`, `grass_block,sand`, `!sand`) o cualquier máscara de WorldEdit, como en el resto de pinceles. Así se erosiona solo la hierba o se talla un río sin tocar un camino de piedra.
+- **Lo que no se toca:** la **bedrock** (el fondo del mundo y el techo del Nether): un cráter o un río hondo en un mundo plano llegan como mucho hasta ella, sin abrir agujeros al vacío. Tampoco las columnas cuyo suelo llega hasta lo más alto de lo leído (un cortado más alto que la zona del pincel o de la trayectoria): no se sabe dónde acaba y bajarlas dejaría una muesca con lo de encima colgando.
 
 ### Paleta de superficie
 
@@ -3466,7 +3504,7 @@ A un preajuste se le pueden cambiar partes con `clave:bloques@valor` separados p
 
 Cada clic estampa un **sello**: una forma de relieve (una imagen en escala de grises donde el blanco es lo más alto) escalada a un cuadrado de lado `2·radio` alrededor del bloque que miras. Es la manera fácil de hacer terreno sin saber de herramientas: se elige una forma en la [biblioteca](#biblioteca-de-sellos), se pulsa y sale una montaña, un cañón o una isla con su erosión, sus cauces y su paleta.
 
-- **Modos de mezcla:** `sumar` (de serie) añade la forma del sello; `restar` la quita; `maximo` sube el terreno hasta la forma del sello puesta a la altura del clic **sin hundir lo que ya esté más alto** (dos montañas que se pisan no se apilan; repasar no sube más); `aplanar` deja el terreno **a la altura del sello** (puesto a la altura del clic), suba o baje, con la huella fundida en el borde; `suavizar` suaviza lo que hay bajo el sello con su forma como fuerza, para fundir bordes y costuras. El clic izquierdo hace lo contrario (sumar ↔ restar; máximo resta) y la F cambia de modo. Alias: `elevar`/`subir`, `bajar`/`hundir`, `máximo`/`tope`, `llano`/`ajustar`, `alisar`/`fundir`.
+- **Modos de mezcla:** `sumar` (de serie) añade la forma del sello; `restar` la quita; `maximo` sube el terreno hasta la forma del sello puesta a la altura del clic **sin hundir lo que ya esté más alto** (dos montañas que se pisan no se apilan; repasar no sube más); `aplanar` deja el terreno **a la altura del sello** (puesto a la altura del clic), suba o baje, con la huella fundida en el borde: donde el sello vale su gris neutro, a la altura del clic (lo transparente de la imagen no se toca); `suavizar` suaviza lo que hay bajo el sello con su forma como fuerza, para fundir bordes y costuras. El clic izquierdo hace lo contrario (sumar ↔ restar; máximo resta) y la F cambia de modo. Alias: `elevar`/`subir`, `bajar`/`hundir`, `máximo`/`tope`, `llano`/`ajustar`, `alisar`/`fundir`.
 - **Altura:** `[altura]` son los bloques que sube lo más alto del sello (hasta 96). Sin escribirla, la **altura natural** del sello para ese radio: una colina sale con un tercio del radio, un pico casi con el radio entero (la proporción de cada sello está en la [hoja de contacto](#biblioteca-de-sellos)). En un PNG propio, la mitad del radio.
 - **Paleta:** sin paleta o con `auto`, la de la **categoría** del sello (`alpino` en montañas y cordilleras, `pradera` en colinas, `mesa` en mesetas y cañones, `costa` en acantilados, `rocoso` en cráteres y rocas, `ceniza` en volcanes, `desierto` en dunas, `isla`, `bancal`, `glaciar` y `conservar` en los de detalle). Cualquier otra se escribe como siempre.
 - **Variación en cada clic:** como la semilla de Axiom. De la **semilla** del pincel y el número de clic salen a la vez un **giro** de hasta ±25°, una **escala** de ±20 %, un **espejo** (uno de cada dos) y un **ruido fino** de ±30 % que mueve las crestas, todo multiplicado por `-x` (60 % de serie; `-x 0` estampa siempre lo mismo). Así diez clics del mismo sello no dejan diez copias. El ruido fino multiplica el relieve, así que el borde sigue en cero.
@@ -3476,7 +3514,7 @@ Cada clic estampa un **sello**: una forma de relieve (una imagen en escala de gr
 - **Giro (`-r`):** `mirada` (por defecto: la parte de arriba de la imagen apunta hacia donde miras), `azar` o unos grados fijos (0 = la parte de arriba al norte). Los sellos con orientación (acantilado, cañón ciego, circo, duna, valle…) la toman del giro: «hacia ti» es hacia donde estás al pulsar.
 - **Intensidad (`-i`):** el porcentaje de la forma en cada clic (100 por defecto); con sumar, repasar acumula.
 - **Gris neutro (`-c`):** el gris que no cambia nada. Por debajo, el sello hunde aunque el modo sea sumar: así funcionan los cañones, la dolina o el valle (neutro 1), los cráteres (0,35) y los de detalle (0,5, suben y bajan). Va en el propio PNG y `-c` lo cambia.
-- **Sellos propios:** cualquier imagen en `config/komaedit/heightmaps/` con los formatos de `/komaedit image` (PNG, JPG o GIF; mejor PNG en grises de 16 bits, que no deja escalones; en color se toma el brillo y la transparencia deja el terreno como está), de hasta 1024×1024 y 8 MB. Se usa por su nombre sin `.png`; uno con el nombre de uno de serie lo sustituye. La carpeta se crea con un `LEEME.txt` que lo explica; los de serie ya no se copian allí (van dentro del mod). `/komaedit terreno sellos exportar <sello>` deja allí una copia en 16 bits de uno de serie para retocarlo (permiso de administración `komaedit.admin.stamps.export`; no pisa nada). Las plantillas que escribía la 1.8 con los 20 sellos de entonces, si siguen sin tocar, se ignoran y vale el sello nuevo del mismo nombre; si las retocaste, mandan las tuyas.
+- **Sellos propios:** se capturan del mundo con `/komaedit sello capturar` o **Guardar la selección como sello** (ver [Sellos propios del mundo](#sellos-propios-del-mundo)), o vale cualquier imagen en `config/komaedit/heightmaps/` con los formatos de `/komaedit image` (PNG, JPG o GIF; mejor PNG en grises de 16 bits, que no deja escalones; en color se toma el brillo y la transparencia deja el terreno como está), de hasta 1024×1024 y 8 MB. Se usa por su nombre sin `.png`; uno con el nombre de uno de serie lo sustituye. La carpeta se crea con un `LEEME.txt` que lo explica; los de serie ya no se copian allí (van dentro del mod). `/komaedit terreno sellos exportar <sello>` deja allí una copia en 16 bits de uno de serie para retocarlo (permiso de administración `komaedit.admin.stamps.export`; no pisa nada). Las plantillas que escribía la 1.8 con los 20 sellos de entonces, si siguen sin tocar, se ignoran y vale el sello nuevo del mismo nombre; si las retocaste, mandan las tuyas.
 - `/komaedit terreno sellos` lista los de serie por categoría y los PNG propios; `sellos <categoría>` (`montanas`, `cordilleras`, `colinas`, `mesetas`, `acantilados`, `canones`, `crateres`, `volcanes`, `dunas`, `islas`, `terrazas`, `glaciar`, `rocas`, `detalle`) los explica uno por uno. Pulsar uno lo deja escrito en el chat.
 
 ```text
@@ -3548,6 +3586,46 @@ Lo mismo que el pincel de relieve, sin radio: el sello se estira hasta cubrir la
 /komaedit relieve isla 18 sumar isla -s 7
 ```
 
+### Sellos propios del mundo
+
+```text
+/komaedit sello capturar [nombre] [descripción…] [-w] [-c categoría] [-r]
+/komaedit sello [lista]
+/komaedit sello describir <nombre> <texto>
+/komaedit sello borrar <nombre>
+```
+
+Un trozo de terreno que te gusta se guarda como **sello propio** sin salir del juego: se selecciona (la caja del Studio o `//pos1` y `//pos2`) y se captura. Después se usa como cualquier sello, por su nombre: en el pincel de relieve, sobre la selección, como huella de pintar o como detalle de [Trazar relieve](#cordilleras-costas-y-valles-por-la-trayectoria), y sale en la galería del Studio, en la pestaña **Míos**.
+
+- **Qué se lee:** la altura del suelo de cada columna de la selección (si no es una caja, solo las de dentro de su forma), desde el mapa de alturas sin hojas hacia abajo y **sin troncos, hojas, plantas, nieve en capa ni lo suelto**. El agua no cuenta (se lee el fondo, así una cala sale con su forma bajo el agua); con `-w` cuenta como suelo (la superficie de un lago). La selección tiene que ir de 8 × 8 a 512 × 512 columnas; la altura da igual (se lee toda la columna), menos donde hay techo.
+- **En el Nether** (y en cualquier dimensión con techo) sí cuenta la altura de la selección: se lee el suelo de la caverna que hay a esa altura, no el techo de bedrock. Una loma más alta que la selección sale entera; una pared de roca que llega hasta el techo se corta a la altura de la selección. Si la selección llega hasta el techo (`//expand vert`), se lee el suelo de la primera caverna por debajo. Para capturar algo construido encima del techo, la selección tiene que estar entera por encima de él.
+- **Sin escalones:** el mundo da alturas enteras; tal cual, al estamparlo más grande o más alto cada escalón de un bloque saldría como una terraza. Se suaviza con la condición de no apartarse más de medio bloque de lo leído: las cuestas quedan como rampas lisas y los cortados siguen siendo cortados. Se guarda en un **PNG de 16 bits** (con el gris neutro en medio, más de 80 niveles por bloque en un relieve de 384 de alto).
+- **Nivel base:** la mediana de la franja del borde (lo que rodea al relieve). Lo que sube por encima levanta y lo que queda por debajo hunde, **en su proporción real**: un valle capturado entre montes sube y hunde como era. El borde baja suave hasta el nivel base, así no deja un escalón cuadrado al estamparlo; una selección alargada se centra en un cuadrado con margen neutro.
+- **Altura natural:** la de verdad. Sin `[altura]`, el pincel lo estampa con las proporciones del sitio para el radio que elijas; la orden sobre la selección, para su tamaño.
+- **Categoría:** la de su miniatura y su paleta automática, según lo que había arriba (agua: islas; nieve: glaciar; arena roja o terracota: mesetas; arena: dunas; basalto o piedra negra: volcanes; si no, montañas cuando es alto para su ancho, y rocas o colinas cuando no). `-c montanas` (o cualquier categoría de la [biblioteca](#biblioteca-de-sellos)) la elige.
+- **Nombre y descripción:** letras, números, `-` y `_` (sin nombre, `mio_1`, `mio_2`…). Lo que va detrás del nombre es la descripción, con sus mayúsculas, hasta 160 caracteres; `sello describir` la cambia. No puede llamarse como uno de serie. `-r` sustituye uno propio con ese nombre.
+- **Por servidor, con autor:** los sellos propios son de todo el servidor, en `config/komaedit/heightmaps/` (el PNG y un `<nombre>.json` con el autor, la descripción, el tamaño, las alturas, la categoría y de dónde salió), los mismos que los PNG que se dejan a mano, que también salen en «Míos» sin autor. Los borra o cambia quien los capturó o un administrador.
+- **Topes:** 200 en el servidor y 40 por jugador (`komaedit.limit.stamps` se los salta); 512 × 512 columnas por sello.
+- **En el juego:** la lectura va repartida entre ticks con el presupuesto común (un chunk sin cargar, como mucho, por tick: se carga y sigue en el siguiente); el cálculo y el guardado, en un hilo aparte, sin cortar lo que tengas calculando ni que lo que lances después corte la captura. `/komaedit cancel` la para sin guardar nada. Un sello se guarda entero (PNG y JSON) o no se guarda. Listar, borrar, describir y sugerir los nombres va en ese mismo hilo: una carpeta con cien sellos no para el servidor. Al terminar, el chat dice el tamaño y la altura con **[usar]** (lo pone en el pincel) y **[describir]**, y el catálogo nuevo llega a todos los que tienen el Studio.
+
+**En el Studio:** en **Estampar relieve**, la pestaña **Míos** de la galería (justo antes de las categorías) enseña los sellos propios con su miniatura (pintada con los colores de su categoría, como los de serie), su nombre y, al pasar el ratón, su descripción, su autor y su tamaño; se buscan con el buscador (también por autor) y se marcan como favoritos igual que los de serie. Arriba, **Guardar la selección como sello**: abre el nombre con uno libre ya escrito y **Guardar** (o Intro) lo captura; en cuanto llega, queda elegido. Sin selección o sin permiso el botón sale apagado y dice por qué. Sin sellos propios, la pestaña explica cómo hacer el primero.
+
+![«Míos»: los sellos propios del servidor, con su autor y su tamaño](renders/studio/1080p_gui3_sello_mios_es.png)
+
+![Guardar la selección como sello: el nombre ya propuesto](renders/studio/1080p_gui3_sello_capturar_es.png)
+
+![Un trozo de mundo capturado y estampado al doble de tamaño: tal cual, con escalones; capturado por KomaEdit, liso](renders/terreno/sello_capturado_escalones.png)
+
+- **Compartir:** viajan en los [paquetes](#compartir-entre-servidores) como `sello:<nombre>` (con `.kpack`, que el PNG no suele caber en un código de texto). Al llegar, el PNG se lee entero con sus límites y se vuelve a escribir; se conserva el autor y lo puede borrar quien lo importó. Uno con el nombre de uno de serie se guarda como `<nombre>_propio`.
+- **Permisos:** `komaedit.stamps.capture` (intermedio) para capturar y borrar o describir los propios; `komaedit.admin.stamps` (admin) para los de otros; `komaedit.limit.stamps` (admin) sin topes. Para usarlos basta con el del pincel de relieve.
+
+```text
+/komaedit sello capturar valle_norte El valle del río, visto desde la torre
+/komaedit sello capturar cala -w -c islas
+/komaedit pincel heightmap valle_norte 30
+/komaedit share export sello:valle_norte -f
+```
+
 ### Pincel de pintura
 
 Recolorea la **superficie** con un degradado de la paleta **sin cambiar ninguna altura**, arrastrando como un pincel de dibujo: lo que hasta ahora solo se podía hacer sobre una selección (texturizado, `shade`, `terreno pintar`) ahora se pinta a mano. Pensado para empezar sin saber nada: `/komaedit pincel pintar` y mantener el clic derecho sobre una ladera pinta hierba en lo llano y piedra en lo empinado.
@@ -3596,9 +3674,9 @@ Recolorea la **superficie** con un degradado de la paleta **sin cambiar ninguna 
 /komaedit pincel pintar bosque -b grass_block,dirt,coarse_dirt -d 2
 ```
 
-- **En el Studio:** tarjeta **Pintar** del grupo Terreno, junto a Estampar relieve (ver [Pintar en el Studio](#pintar-en-el-studio)), con el interruptor en **Pincel**; con **Selección** pinta la selección entera con los mismos ajustes (`/komaedit pintar`). A la vista: la paleta con la **muestra de su degradado** (sus bloques en celdas, con la misma trama que pone el pincel; «Propia» deja escribir cualquier paleta), la **huella** con su miniatura (el círculo, el cuadrado y los sellos como mancha de luz), el degradado, el radio, la fuerza, la semilla con **Azar** (`R`). En **Más ajustes**: **Bloquear semilla**, espaciado, dureza, variación, las pendientes o alturas de cada extremo (según el modo), el tamaño de las manchas, capas, solo la superficie, escaleras y losas, cualquier bloque, solo estos bloques, máscara y vista previa en cada clic. Presets: **Ladera** (lo de serie), **Cumbres**, **Manchas** y **Desierto**. **Al pincel** deja el pincel en la mano y [lo sigue](#el-pincel-sigue-al-studio); con el Studio abierto, se pinta ahí mismo manteniendo el clic en el mundo (ver [El ratón en el mundo](#el-ratón-en-el-mundo)).
+- **En el Studio:** tarjeta **Pintar** del grupo Terreno, junto a Estampar relieve (ver [Pintar en el Studio](#pintar-en-el-studio)), con el interruptor en **Pincel**; con **Selección** pinta la selección entera con los mismos ajustes (`/komaedit pintar`). A la vista: la paleta con la **muestra de su degradado** (sus bloques en celdas, con la misma trama que pone el pincel; «Propia» deja escribir cualquier paleta), la **huella** con su miniatura (el círculo, el cuadrado y los sellos como mancha de luz), el degradado, el radio, la fuerza, la semilla con **Azar** (`R`). En **Más ajustes**: **Bloquear semilla**, espaciado, dureza, variación, las pendientes o alturas de cada extremo (según el modo; las dos alturas puestas o las dos en auto: con una sola, la tarjeta avisa de que no cuenta), el tamaño de las manchas, capas, solo la superficie, escaleras y losas, cualquier bloque, solo estos bloques, máscara y vista previa en cada clic. Presets: **Ladera** (lo de serie), **Cumbres**, **Manchas** y **Desierto**. **Al pincel** deja el pincel en la mano y [lo sigue](#el-pincel-sigue-al-studio); con el Studio abierto, se pinta ahí mismo manteniendo el clic en el mundo (ver [El ratón en el mundo](#el-ratón-en-el-mundo)).
 - **Un trazo, un //undo:** todo lo que se pinta mientras se mantiene el clic es una sola edición del historial de WorldEdit (se cierra al soltar el botón). Lo que cambies a mano mientras tanto no se pisa: cada bloque se escribe solo si sigue como estaba en la foto.
-- **Rendimiento:** la paleta (con sus losas y escaleras y lo que pone sobre cada estado), la huella medida, las máscaras sencillas y los ruidos se preparan una vez al configurar el pincel (o al cambiarlo desde el Studio): ningún clic lee del disco. Minecraft repite el clic derecho cada 4 ticks; entre medias el servidor mira cada tick hacia dónde apuntas y lo confirma con la siguiente repetición, así el trazo es suave y acaba donde sueltas. Los toques se calculan en tandas (hasta 24, o lo que quepa en 1,5 millones de bloques leídos): foto repartida entre ticks (4 ms por tick), cálculo en un worker propio que no cancela ni espera a otros pinceles y escritura con 4 ms por tick; cada tanda empieza cuando la anterior está escrita, para que los toques nuevos vean lo pintado. En el worker, un toque cuesta unos 0,4 ms con radio 8 y unos 2 ms con radio 16 (`PaintStrokeBenchmarkTest`).
+- **Rendimiento:** la paleta (con sus losas y escaleras y lo que pone sobre cada estado), la huella medida, las máscaras sencillas y los ruidos se preparan una vez al configurar el pincel (o al cambiarlo desde el Studio): ningún clic lee del disco. Minecraft repite el clic derecho cada 4 ticks; entre medias el servidor mira cada tick hacia dónde apuntas y lo confirma con la siguiente repetición, así el trazo es suave y acaba donde sueltas. Pulsar otra vez da un toque suelto, sin línea desde el anterior (si aún se estaba pintando, van en el mismo `//undo`). Al llegar al límite de bloques o a `//limit`, el trazo se para hasta que sueltas y vuelves a pulsar. Los toques se calculan en tandas (hasta 24, o lo que quepa en 1,5 millones de bloques leídos): foto repartida entre ticks (4 ms por tick), cálculo en un worker propio que no cancela ni espera a otros pinceles y escritura con 4 ms por tick; cada tanda empieza cuando la anterior está escrita, para que los toques nuevos vean lo pintado. En el worker, un toque cuesta unos 0,4 ms con radio 8 y unos 2 ms con radio 16 (`PaintStrokeBenchmarkTest`).
 - **Limitaciones:** un trazo pinta como mucho el límite de operación del servidor (al llegar, el chat lo dice y lo pintado se queda); el límite de WorldEdit (`//limit`) también lo para. Con la semilla bloqueada y poca fuerza, repasar puede quedarse a medio camino del tono (la trama es la misma en cada pasada): sube la fuerza o libera la semilla. Los clientes sin KomaEdit también arrastran (el clic derecho se repite igual), pero sin la F.
 
 ![Una colina pintada con cada modo](renders/paint/colina_modos.png)
@@ -3649,6 +3727,93 @@ Tallan un cauce a lo largo de la trayectoria (curva suave por sus puntos; tambi�
 /komaedit terreno barranco 2 6 -t 12
 ```
 
+### Cordilleras, costas y valles por la trayectoria
+
+```text
+/komaedit terreno cordillera [ancho] [altura] [sumar|maximo|aplanar] [paleta|auto] [-p campana|plano|sube|baja] [-x variación] [-s semilla] [-h sellos] [-r erosión] [-m máscara] [-e]
+/komaedit terreno costa [ancho] [altura] [sumar|maximo|aplanar] [paleta|auto] [-l auto|izquierda|derecha] [-f agua|seco] [-p perfil] [-x] [-s] [-h] [-r] [-m] [-e]
+/komaedit terreno valle [ancho] [hondura] [sumar|maximo|aplanar] [v|u|canon] [paleta|auto] [-f agua|seco] [-p perfil] [-x] [-s] [-h] [-r] [-m] [-e]
+```
+
+Un relieve grande que sigue la [trayectoria](#trayectorias-y-hologramas) (la curva suave por sus puntos, abierta o cerrada) o, sin trayectoria, los puntos de la selección (de `//pos1` a `//pos2`), como el río:
+
+- **Cordillera** (`range`, `sierra`): una cresta que serpentea alrededor de la curva, con **cumbres y collados** (las cumbres son pirámides algo más altas y afiladas que la ladera), **ramales** grandes que bajan a los lados con valles entre ellos, **costillas y barrancos** por toda la ladera que siempre bajan de la cresta al pie, y un **pie** ancho y tendido que llega a cero sin escalón y se funde con el terreno. Una vertiente es más tendida que la otra y cambian de lado a lo largo, así que la sección no es una tienda simétrica. La caída del pie lleva ruido (las curvas de nivel serpentean en lugar de dar anillos paralelos) y hay **lomas sueltas** de tamaños distintos. Sobre terreno irregular, el pie se suma a los bultos que había, no los alisa. Baja al acercarse a los extremos.
+- **Costa** (`coast`, `acantilado`): tierra alta con **acantilado** a un lado de la línea:
+  - La **altura cambia**: cabos altos y tramos bajos que bajan hasta las **calas**, y la orilla entra y sale por su cuenta en lugar de ir paralela a la línea.
+  - El cortado tiene tramos verticales y tramos de ladera empinada, con **barranqueras** que bajan por él.
+  - Arriba, la tierra llega al borde a su nivel o algo más baja: no hay pretil.
+  - Al pie, **rocas y canchal**, y una **playa** pequeña en cada cala.
+  - **Farallones** de tamaños distintos: agujas, torres anchas, un arco caído (dos pilares juntos) o cascotes.
+  - Al otro lado, el fondo del mar baja.
+  - La tierra va donde el terreno ya es más alto (`-l auto`, de serie) o a la `izquierda` o `derecha`, mirando en el sentido de los puntos.
+  - Con agua (de serie), el **mar** se llena al nivel del agua que ya hubiera o, si no hay, a un bloque por debajo del suelo de la línea. Nunca pasa del punto más bajo del borde de lo cambiado, por donde se escaparía, así que llena justo lo que queda encerrado. Si así no cabe mar, el chat lo dice («sin mar: por el borde se escaparía»), o dice qué parte se ha llenado, y el fondo queda seco para llenarlo con [Agua y lava](#agua-y-lava).
+- **Valle** (`valley`): un cauce que sigue la curva, cuyo fondo **siempre baja** en el sentido del agua (hacia el extremo más bajo, como el río). Tiene **valles laterales** que llegan colgados y apuntan aguas arriba, y en los extremos se abre en un **embudo o circo** que se funde con el terreno, sin pared cortada. Con `-f agua`, un **río** por el fondo con el tallado de [Ríos y cañones](#ríos-y-cañones). La sección puede ser:
+  - `v` (de río, de serie): las laderas llevan **barrancos dendríticos**, con espaciado, largo, hondura y rumbo distintos, que se tuercen al subir y se abren en ramas.
+  - `u` (glaciar): fondo ancho y paredes empinadas que suben a **hombros y crestas** de altura cambiante, con la pendiente variando a lo largo, **conos de derrubios** al pie de cada canal y valles colgados anchos.
+  - `canon`: paredes a escalones como estratos.
+
+**Ajustes:**
+
+- `[ancho]`: de un pie al otro (en la costa, hasta dónde llegan la tierra alta y el fondo del mar), de 8 a 256 bloques. De serie, 100 en la cordillera, 70 en la costa y 80 en el valle.
+- `[altura]`: lo que suben las cumbres o el acantilado sobre el terreno (en el valle, la hondura), de 2 a 160. De serie 40, 24 y 24.
+- **Perfil a lo largo** (`-p`): `campana` (de serie en la cordillera: sube desde los extremos y es más alta por el medio), `plano` (de serie en lo demás: igual en todo el recorrido, solo se redondean los extremos), `sube` o `baja` hacia el final. Con una trayectoria cerrada (un anillo de montañas, un foso) no hay extremos.
+- **Variación** (`-x`, de 0 a 100, 65 de serie): cuánto varían las cumbres y los collados, cuánto serpentea la cresta, los ramales y valles laterales, las calas y los barrancos. Con 0 sale una forma regular. La **semilla** (`-s`) la fija; sin ella, una al azar que el chat dice para repetirla.
+- **Sellos** (`-h`): de dónde sale el detalle fino de las laderas. De cada sello solo se toma lo fino (el relieve menos su versión desenfocada: cárcavas, crestas, derrubios), repartido a lo largo de la línea con giro y espejo al azar y mezclado entre vecinos con pesos suaves, así **nunca se ve la forma redonda de un sello ni una costura**. Vale una categoría (`cordilleras`, `rocas`…), sellos sueltos separados por comas (`sierra,macizo`, también propios) o `ninguno` (solo ruido). En `auto`, los de cada relieve: cordilleras, acantilados, cañones o glaciares.
+- **Modo:** los del [pincel de relieve](#pincel-de-relieve-sellos). `sumar` (de serie en la cordillera y la costa) sigue las subidas y bajadas del terreno; `maximo` (de serie en el valle) no apila sobre lo que ya está más alto (en el valle, no rellena lo que ya está más hondo) y entra poco a poco en la falda, así no deja escalón; `aplanar` deja el terreno a la altura de la forma puesta sobre el nivel de la zona (el terreno desenfocado).
+- **Erosión** (`-r`, de 0 a 100, 40 de serie): al final, la [erosión hidráulica](#erosión-física) y una pasada térmica corta, solo donde la forma cambia de verdad (más de bloque y medio). Lleva un margen por el que corren las gotas, que se funde con lo de alrededor, y lo que arrastran no se amontona en el borde. Va por manchas y cada surco tiene su propia hondura, para que una ladera lisa no se llene de surcos paralelos a la misma distancia. En el valle solo retoca sus barrancos.
+- **Paleta:** en `auto`, la de los sellos elegidos o la de cada relieve: `alpino` (hierba, roca y nieve en lo alto) en la cordillera, `costa` (arena, grava y piedra al pie y en el fondo) en el acantilado, y `pradera`, `glaciar` o `mesa` en el valle según la sección. Pinta por pendiente y altura como el resto del terraformado, pero solo lo que cambia de naturaleza: las paredes, lo que sube mucho y el lecho.
+  - Lo que apenas cambia de altura, y lo que queda tendido (el pie de una sierra, el fondo y las laderas suaves de un valle), **conserva su suelo**.
+  - La frontera entre lo repintado y lo conservado va tramada por manchas y bloque a bloque, así no queda una costura recta ni una franja de otro color.
+
+**En el Studio:** tarjeta **Trazar relieve** del grupo Terreno, también en **Usar con** de la etapa [Trayectoria](#trayectorias-y-hologramas). A la vista: **Cordillera, Costa o Valle**, el ancho, la altura (o la hondura) y, según el relieve, la sección del valle o a qué lado queda la tierra de la costa. En **Más ajustes**: el perfil a lo largo, la variación, la semilla, los sellos, el modo, la erosión, el agua, la paleta, la máscara y **Estimar**. Presets **Sierra alta**, **Estribaciones**, **Acantilados**, **Valle glaciar** y **Cañón**. Sin trayectoria ni selección, la tarjeta dice «Marca por dónde va: dos puntos o más» con **Marcar puntos**, y el botón queda en «Faltan puntos».
+
+**Vista previa, confirmación y deshacer:** como el resto del terraformado: `-v` (o «previsualizar siempre») enseña la vista previa del motor común; por encima del umbral pide confirmación; `-e` solo estima; un solo `//undo` lo quita todo; `/komaedit cancel` lo para. La lectura de la zona va repartida entre ticks y el cálculo en un worker.
+
+```text
+/komaedit terreno cordillera
+/komaedit terreno cordillera 140 60 -s 7
+/komaedit terreno cordillera 90 18 -x 45 -r 70 pradera
+/komaedit terreno costa 60 30 -l izquierda
+/komaedit terreno valle 100 32 u
+/komaedit terreno valle 70 36 canon -f agua
+/komaedit terreno cordillera 120 50 -h volcanes ceniza
+```
+
+![Cordillera por una curva suave sobre llano](renders/terreno/cordillera_curva_suave_perspectiva.png)
+
+![La misma, desde arriba: la cresta seguida con sus cumbres, los ramales y las costillas que bajan al pie](renders/terreno/cordillera_curva_suave_arriba.png)
+
+![Curva cerrada: dentro de la curva las dos laderas se juntan en un macizo, sin costura](renders/terreno/cordillera_curva_cerrada_perspectiva.png)
+
+![Recorrido largo sobre terreno irregular](renders/terreno/cordillera_recorrido_largo_arriba.png)
+
+![Sobre terreno irregular: el pie se suma a las lomas que había y conserva su suelo](renders/terreno/cordillera_irregular_perspectiva.png)
+
+![Trayectoria cerrada: un anillo de montañas](renders/terreno/cordillera_cerrada_perspectiva.png)
+
+![Costa junto al mar: cabos altos y tramos bajos hasta las calas, farallones de tamaños distintos y rocas al pie](renders/terreno/costa_curva_suave_perspectiva.png)
+
+![Acantilado sobre terreno irregular, con la tierra a la izquierda: el mar llena solo lo que queda encerrado](renders/terreno/costa_irregular_perspectiva.png)
+
+![Valle en V con río sobre una ladera irregular: barrancos ramificados, embudo en la cabecera y el suelo de antes en lo tendido](renders/terreno/valle_v_irregular_perspectiva.png)
+
+![Valle glaciar en U por una curva cerrada: las paredes suben a hombros y crestas de altura distinta](renders/terreno/valle_u_curva_cerrada_perspectiva.png)
+
+![Cañón escalonado con río sobre llano](renders/terreno/canon_llano_perspectiva.png)
+
+![La tarjeta Trazar relieve con la trayectoria marcada](renders/studio/1080p_gui3_relieve_cordillera_es.png)
+
+![Sin trayectoria ni selección: qué falta y Marcar puntos](renders/studio/1080p_gui3_relieve_sin_trayectoria_es.png)
+
+- **Permisos:** `komaedit.build.terrain.range`, `komaedit.build.terrain.coast` y `komaedit.build.terrain.valley` (paquete intermedio), o `komaedit.build`.
+- **Rendimiento:** el cálculo es un campo de distancias a los tramos de la curva (no a sus puntos, que dejarían muescas) más el ruido y el detalle de los sellos: una cordillera de 300 bloques de largo y 110 de ancho tarda unos dos segundos en un worker con la erosión y la paleta incluidas, y una de 600 unos cuatro. El servidor no se para: lo que más se nota es leer la zona, repartido entre ticks, y colocar, por la cola de siempre.
+- **Limitaciones:**
+  - Lee la caja que rodea la curva con el alcance de la forma: algo más que medio ancho a cada lado y, de alto, de 16 bloques por debajo del punto más bajo a un margen por encima del más alto.
+  - Pasa por el límite de volumen de las operaciones de región (16 millones de bloques leídos): una cordillera muy larga o muy en diagonal se hace por tramos.
+  - Un relieve a lo largo de la línea no sabe del terreno de fuera de esa caja: en una ladera muy empinada conviene `maximo`.
+  - El mapa de alturas es de una sola capa, sin voladizos: los arcos de los farallones son dos pilares, sin hueco por debajo.
+  - En la costa, el agua solo se pone donde no se escaparía. Sobre terreno irregular abierto el mar puede quedar como un brazo encerrado junto al acantilado, o no caber, y el chat lo avisa.
+
 ### Erosión física
 
 Erosiona la selección de WorldEdit (con su forma: cilindros, polígonos…) sobre su mapa de alturas. Es mucho más realista que el pincel `erosion` de `/komaedit sculpt`, que solo media alturas vecinas y sigue disponible.
@@ -3692,7 +3857,8 @@ Con **`natural`** repinta la superficie de la selección (la de arriba y las cap
 - El mapa de alturas es de una sola capa: no hay voladizos ni cuevas en el resultado, y las cuevas bajo la superficie ni se rellenan ni se vacían. Lo que no es suelo (hojas, troncos, plantas, cristal, losas) no cuenta como superficie: al bajar una columna se quita lo que quedaría flotando y al subirla se entierra.
 - El agua y la lava se colocan como bloques fuente; en cada escalón del nivel hay un pequeño salto de agua.
 - Las órdenes `terreno` admiten la [vista previa](#vista-previa-progreso-y-cancelación) del motor común con `-v` (o «previsualizar siempre»), con su barra de progreso y `/komaedit cancel`; el pincel tiene la suya con `-p`. `-e` da solo la estimación y todo se deshace con //undo.
-- Renders de antes y después en `docs/renders/terreno/`; se regeneran con `KOMAEDIT_RENDER_DIR=<carpeta> ./gradlew test --tests "*TerrainRenderDump"`.
+- Renders de antes y después en `docs/renders/terreno/`; se regeneran con `KOMAEDIT_RENDER_DIR=<carpeta> ./gradlew test --tests "*TerrainRenderDump"`, y los de la cordillera, la costa, el valle y los sellos capturados con `KOMAEDIT_LANDFORM_RENDER=<carpeta> ./gradlew test --tests "*LandformRenderDump"` (`KOMAEDIT_LANDFORM_ONLY=costa` para uno solo).
+- Capturar un sello lee una columna por bloque de la selección (hasta 512 × 512) con el presupuesto común por tick, unas pocas columnas por microsegundo, y carga como mucho un chunk por tick; el cálculo (suavizado, borde y PNG de 16 bits) tarda unas décimas de segundo en un worker.
 
 ## Pinceles
 
@@ -3740,6 +3906,7 @@ Los pinceles de ezEdits (`//ezbrush`) dentro del sistema de brochas de KomaEdit:
 - **Ruido:** `-n` acepta el [ruido configurable](#ruido-configurable) y los [ruidos guardados](#ruidos-guardados), y `-z` multiplica las coordenadas antes de muestrearlo. Sin `-n` el ruido es blanco por bloque: cada bloque tira su propio dado.
 - **Piezas (`-w`):** con `-w` los pinceles de paleta también pintan losas y escaleras, cambiándolas por la losa o escalera del material de la paleta (la misma que usa el modo [losas y escaleras](#losas-y-escaleras-en-la-superficie): por nombre o del color más parecido) y conservando su forma, orientación y anegado. Sin `-w` las piezas no se tocan.
 - Lo que no es un cubo entero (flores, vallas, antorchas, carteles…) nunca se pinta.
+- **Puntos por dimensión:** los puntos que marca un pincel (la dirección del degradado, el trazo de `gradientstroke` y `array`, el primer clic de `ViewDiff`) son de la dimensión donde se marcaron: en otra se empieza de cero y al volver siguen ahí.
 - Con KomaEdit solo en el servidor (cliente vanilla) el pincel responde al clic derecho y al izquierdo sobre bloques al alcance; la F y el clic izquierdo a distancia necesitan el mod en el cliente.
 
 ### Rendimiento y limitaciones
@@ -4127,7 +4294,7 @@ Herramienta de selección avanzada (la Superwand de ezEdits) que escribe directa
 | Mayús + F | Desplaza todos los puntos una posición en la lista (el primero pasa al final). |
 
 - La selección se reconstruye con el **selector que tengas en WorldEdit** (`//sel cuboid`, `sphere`, `cyl`, `poly`, `convex`…): el primer punto es el primario y los demás, secundarios. Con `//sel convex` o `//sel poly` no hay límite práctico de puntos (256).
-- Si cambias la selección por otro camino (`//pos1`, la varita de WorldEdit), la supervarita vuelve a leerla antes del siguiente clic.
+- Si cambias la selección por otro camino (`//pos1`, la varita de WorldEdit), la supervarita vuelve a leerla antes del siguiente clic. De un cilindro y de un elipsoide toma el centro y una esquina, así que conserva su alto y sus dos radios.
 - Cada cambio marca los puntos con partículas y avisa a WorldEditCUI.
 
 ### Parámetros y ejemplos
@@ -4329,7 +4496,8 @@ Alias: `/komaedit paleta`.
 
 - `save` guarda la paleta ya desplegada: si guardas `#hielo,stone` y luego borras `#hielo`, la nueva sigue igual. `-f` sustituye una que ya exista.
 - `fetch world` lee bloques en fila desde el bloque al que miras (o el que pisas) hacia donde miras o hacia `-d`; `fetch selection` lee una selección de 1×1×N de pos1 a pos2; `fetch hotbar` toma los bloques de la barra rápida. Con largo 0 (por defecto) lee hasta encontrar aire. Solo guarda las propiedades que no son las de por defecto.
-- `place` pone la paleta en fila delante de ti; se deshace con `//undo`.
+- `place` pone la paleta en fila delante de ti; con `-v` (o «previsualizar siempre») la enseña y espera a `/komaedit confirm`. Se deshace con `//undo`. Hacia arriba o hacia abajo, lo que se sale del mundo no se coloca.
+- Si `palettes.json` lo guardó una versión más nueva de KomaEdit (tras volver de una prerelease a la estable), sus paletas se usan, pero `save` y `delete` se niegan hasta actualizar: reescribirlo con esta versión quitaría lo que no entiende. Lo mismo con los ruidos, las selecciones y los presets de árboles y rocas.
 - `swap` cambia, dentro de la selección, el bloque n del origen por el n del destino. `-a` no toca el aire del origen, `-s` estira el destino para cubrir todo el origen (sin él, lo que sobra del origen se queda igual), `-f` encaja el origen solo por tipo y `-b` copia las propiedades del bloque original sobre el nuevo cuando las admite. Va por el motor de operaciones sobre la selección: lectura repartida, cálculo en un worker y un solo `//undo`.
 - `print` muestra la paleta (`-v` con id completo y estados); al pulsarla se copia.
 - `encode` da un código `kp1:…` que se copia al pulsarlo; `decode` lo convierte otra vez en bloques. El formato es propio de KomaEdit y admite bloques de mods (los de Minecraft van sin `minecraft:` para acortarlo).
@@ -4431,6 +4599,8 @@ Un administrador puede dar `komaedit.admin.hotbar.give` para poner las barras co
 
 Como en Axiom: en creativo, al cambiar de barra, la que dejas se guarda en la que estabas usando, así que al volver la encuentras como la dejaste (con el bloque que cogiste con la rueda del ratón, por ejemplo). Si no estabas usando ninguna, no se guarda nada. Se apaga con `/komaedit hotbar autosave off` y se enciende con `on`. En supervivencia no se guarda sola: ahí la barra guardada es un orden de objetos, no lo que llevas.
 
+Solo se guarda si lo que llevas viene de esa barra: la pusiste entera en creativo (o la acabas de guardar tú) y desde entonces no has salido de creativo ni te has quedado con los nueve huecos vacíos (`/clear`, morir). Si no, la guardada se queda como estaba; para cambiarla a propósito, `/komaedit hotbar save <nombre> -f`. Tampoco se guarda sola una barra a la que le faltan objetos que no existen aquí. Al salir del servidor se guardan los cambios de la que llevas, y al volver sigues con ella.
+
 `/komaedit hotbar undo` vuelve a la barra de antes del último cambio (solo en creativo, un paso, y se pierde al salir del servidor).
 
 ### Crear barras desde otras cosas
@@ -4446,7 +4616,7 @@ En todas, `-l` la pone ya en tu barra y `-f` sustituye una que se llame igual. U
 
 ### Compartir
 
-- `export [nombre]` da un código `kh1:…` que se copia al pulsarlo; sin nombre (o con `all`), el de todas. Lleva los objetos con sus componentes, comprimido. Si la orden de importar cabe en el chat (256 letras; una barra de bloques sin componentes suele caber), también sale **[copiar orden]**.
+- `export [nombre]` da un código `kh1:…` que se copia al pulsarlo; sin nombre (o con `all`), el de todas. Lleva los objetos con sus componentes, comprimido. Si la orden de importar cabe en el chat (256 letras; una barra de bloques sin componentes suele caber), también sale **[copiar orden]**. Un código con más de 128 niveles anidados (dieciséis bolsas una dentro de otra son unos 60) se rechaza.
 - `import <código> [nombre] [-f]` las guarda. Si ya tienes una con ese nombre, la nueva se llama `nombre_2` (con `-f`, la sustituye). Los objetos que no existen en este servidor se quitan y se avisa. Un código que no cabe en el chat se importa con **Pegar código** del menú o del Studio (hasta 32 000 letras).
 - El formato es propio de KomaEdit, como el `kp1:` de las paletas: no es el de Axiom.
 
@@ -4540,7 +4710,7 @@ Seleccionar con el ratón como en Axiom: rodeando con un **lazo** lo que se ve o
 | `/komaedit sel undo` | Deshace el último trazo: un lazo, un trazo del pincel o una de estas operaciones (también `quitar` y `caja`). Guarda los 16 últimos, con 4 millones de bloques entre todos. No deshace ediciones del mundo (eso es `Ctrl+Z`). Alias `deshacer`. |
 | `/komaedit sel grow <bloques> [sphere\|cube\|octahedron] [-s] [-n]` | Amplía de 1 a 16 bloques. Sin `-s`, en todas direcciones con el aire incluido, paso a paso con la forma (cubo de serie, octaedro, o esfera redondeada). Con `-s`, **por la superficie**: columna a columna en la dirección hacia la que mira la selección (arriba en un terreno, de lado en una fachada), con el bloque que se ve en cada columna nueva (el más cercano al de la columna de al lado, como mucho 8 más arriba o más abajo: bajo un árbol sigue el suelo, no la copa) y tantos hacia dentro como tenía la de al lado. `-n`: lo no sólido cuenta como suelo. Alias `ampliar`. |
 | `/komaedit sel shrink <bloques> [forma] [-s] [-n]` | Reduce: sin `-s` se va todo lo que tiene al lado algo sin seleccionar (una selección de una capa desaparece entera); con `-s` se quitan enteras las columnas cercanas al borde. Alias `reducir`. |
-| `/komaedit sel complement [-s] [-n]` | Invierte: lo que no estaba dentro de su caja; con `-s`, las columnas de su rectángulo que no estaban, con su bloque visible y el grosor más repetido. Alias `complemento`. (`sel invert` sigue siendo invertir el orden de los puntos.) |
+| `/komaedit sel complement [-s] [-n]` | Invierte: lo que no estaba dentro de su caja; con `-s`, las columnas de su rectángulo que no estaban, con su bloque visible y el grosor más repetido. Los chunks sin cargar no cuentan, y con dos zonas muy separadas (miles de bloques) puede pedir que lo hagas por partes. Alias `complemento`. (`sel invert` sigue siendo invertir el orden de los puntos.) |
 | `/komaedit sel box` | Cambia la selección por la caja que la contiene, una selección de WorldEdit de siempre. Alias `caja`. |
 | `/komaedit sel clear` | Quita la selección (`sel undo` la recupera). Alias `quitar`. |
 
@@ -4616,7 +4786,7 @@ Alias: `/komaedit seleccion`. Para una catenaria como trayectoria (puntos P) est
 
 ### Rendimiento y limitaciones
 
-- `encapsulate` revisa hasta 1 000 000 de bloques en el hilo del servidor; `encapsulatenear` admite un radio de hasta 48.
+- `encapsulate` revisa hasta 1 000 000 de bloques; `encapsulatenear` admite un radio de hasta 48. Si la zona está cargada, responde al momento. Si le falta algún chunk, no lo carga de golpe: lee la zona por tramos, como las operaciones de región, y ajusta la selección al acabar (con la barra de progreso y `/komaedit cancel`). Así no sirven las máscaras de bioma ni `#current` (ver [Máscaras de las operaciones de región](#máscaras-de-las-operaciones-de-región)).
 - Las selecciones se guardan en `<mundo>/komaedit/players/<uuid>/selections/selections.json`.
 
 ## Colocar estructuras
@@ -4653,7 +4823,7 @@ Cada colocación pasa por esta cadena, en este orden:
 6. **Desplazamientos** de la estructura (`RO`, `WO`, `OJ`).
 
 - Se trabaja al revés: cada bloque del mundo de la caja orientada pregunta qué bloque de la estructura le toca. Ni con giros libres ni al ampliar quedan agujeros. Con giros de 90° y escala 1, el portapapeles se copia exacto.
-- Las escaleras, troncos, vallas y demás bloques con dirección se giran con la orientación de cada colocación (con giros libres, a la dirección más cercana); las simetrías invierten escaleras, losas y cofres.
+- Los bloques con dirección se giran con la orientación de cada colocación. Con giros de 90° y volteos (también con `-r`, `-f` y las alineaciones a los ejes) es la misma transformación que el [gizmo](#colocar-con-gizmo) y la [simetría](#simetría): escaleras con su esquina, troncos, puertas con su bisagra y su mitad, raíles (rectos, en curva y en rampa), cofres dobles, losas, palancas y campanas de techo, carteles de 16 pasos… Con giros libres, a la dirección más cercana (los raíles y las bisagras se quedan como estaban).
 - El aire de la estructura no se coloca salvo con `-a` (al revés que `//paste -a`). Donde se solapan colocaciones gana la última, pero su aire nunca borra un bloque que otra acaba de poner.
 - Se coloca de abajo arriba, en una sola edición deshacible con `//undo`. El cálculo va en un worker; si hace falta leer el mundo (superficies, normales, `-b`), la lectura se reparte entre ticks y, dentro de lo leído, cada bloque solo se cambia si sigue igual que al leerlo.
 - La semilla (`-i`) fija todo lo aleatorio: con la misma semilla y el mismo mundo sale lo mismo. Sin `-i` se elige una al azar y `scatter` la dice al empezar.
@@ -4664,12 +4834,12 @@ Cada colocación pasa por esta cadena, en este orden:
 | --- | --- |
 | `-s <ancho,alto,fondo>` | Dimensiones de la caja en bloques (un número solo vale para los tres). |
 | `-o <mín,máx>` | Escala aleatoria por colocación. Por defecto `1,1`. |
-| `-k <dirección>` y `-c <grados>` | Orientación: gira la estructura `-c` grados alrededor de `-k` (por defecto `y` y `0`). |
+| `-k <dirección>` y `-c <grados>` | Orientación: gira la estructura `-c` grados alrededor de `-k` (por defecto `y` y `0`), en el sentido de `//rotate`: positivo es horario mirando desde la punta del eje (con `y`, de este a sur). |
 | `-f <ejes>` | Simetrías aleatorias en `X`, `Y`, `Z`, `XY`, `XZ`, `YZ` o `XYZ`. |
 | `-r <eje>` | Giros aleatorios de 90° alrededor de `X`, `Y` o `Z`. |
 | `-a` | Coloca también el aire de la estructura. |
 | `-j <ajuste>` y `-x` | Ajuste de direcciones y perturbación de la secundaria (ver **Alineación primaria y secundaria**). |
-| `-w <perfil>` | Piezas en la superficie con un perfil de smoothblocks (`Slabs`, `SlabsAndStairs`, `SlabsAndStairs2D`, `Layers`, `SSW`), su cobertura `C:` y materiales fijos (`SlabsAndStairs(C:0.7,Slab:oak)`); ver [Smoothblocks: perfiles de `-w`](#smoothblocks-perfiles-de--w). Con estructuras, la pieza sale de cada bloque de la estructura; los materiales fijos también valen al pegar el portapapeles. |
+| `-w <perfil>` | Piezas en la superficie con un perfil de smoothblocks (`Slabs`, `SlabsAndStairs`, `SlabsAndStairs2D`, `Layers`, `SSW`), su cobertura `C:` y materiales fijos (`SlabsAndStairs(C:0.7,Slab:oak)`); ver [Smoothblocks: perfiles de `-w`](#smoothblocks-perfiles-de--w). Las piezas que asoman de la figura solo se ponen donde hay aire. Con estructuras, la pieza sale de cada bloque de la estructura; los materiales fijos también valen al pegar el portapapeles. |
 | `-i <semilla>` | Semilla de todo lo aleatorio; `-1` (por defecto) elige una nueva. |
 
 Ejemplos:
@@ -4740,7 +4910,7 @@ Por defecto, la primaria es `Constant` (+y) y la secundaria `Constant` (+x, el e
 | `Orthogonal(Angle:<grados>)` | `O(A:…)` | Perpendicular a la trayectoria: 0° arriba, 90° izquierda, 180° abajo, 270° derecha (solo `array`). |
 | `<peso>%<modo>,…` | | Mezcla: suma de las direcciones con sus pesos, por ejemplo `10%C,2%R`. |
 
-- **Direcciones** (en `Constant`, `-k` y `-d`): ejes (`x`, `-z`), puntos cardinales (`north`, `east`, `up`, `down`, también `norte`, `este`, `arriba`…), vectores `(1,2,0)`, direcciones relativas a ti (`aim`, `forward`, `back`, `left`, `right`) y sumas con factores: `east-z+(0,0.5,0)`, `2*up+aim`. Con un `=` final, el chat propone la dirección ya calculada (`C(D:east-z+(0,0.5,0)=` → `C(D:(1,0.5,-1)`); al ejecutar, el `=` se ignora.
+- **Direcciones** (en `Constant`, `-k` y `-d`): ejes (`x`, `-z`), puntos cardinales (`north`, `east`, `up`, `down`, también `norte`, `este`, `arriba`…), vectores `(1,2,0)`, direcciones relativas a ti (`aim`, `forward`, `back`, `left`, `right`) y sumas con factores: `east-z+(0,0.5,0)`, `2*up+aim`. Con un `=` final, el chat propone la dirección ya calculada (`C(D:east-z+(0,0.5,0)=` → `C(D:(1,0.5,-1)`); al ejecutar, el `=` se ignora. Admite 1000 letras y 64 niveles de paréntesis o signos seguidos.
 - **Las relativas a ti** se toman al lanzar la orden; en los [pinceles de colocación](#pincel-de-colocación), al configurar el pincel (con `-mirada clic`, en cada clic).
 - **Expression:** las sentencias van separadas por `;` y asignan `rx`, `ry` o `rz` (las que falten valen 0; el resto de asignaciones son variables auxiliares). Usa el compilador de fórmulas de KomaEdit (sin bucles, con `noise`). `Space` es `WORLD` (la posición en el mundo, por defecto), `LOCAL` o `NORMALIZED`: en `place`, 0; en `scatter`, relativa al centro de la región (normalizada a [-1, 1]); en `array`, `z` es la distancia recorrida (normalizada, de 0 a 1).
 - **SurfaceNormal** necesita leer el mundo: en `scatter` es la normal de cada superficie; en `place`, la del suelo bajo tus pies; en `array`, la de la superficie que encuentra `-b` (sin `-b`, arriba).
@@ -4778,8 +4948,8 @@ Lo que se coloca es el primer argumento de `place`, `array` y `scatter`, con la 
 
 | Estructura | Abreviatura | Qué es |
 | --- | --- | --- |
-| `Clipboard(Origin:…,PasteMethod:…,FillBias:…,Rotation:…)` | `Cl` | Tu portapapeles de WorldEdit (`//copy`). |
-| `Schematic(Filename:<regex>,Format:…,Origin:…,PasteMethod:…,Rotation:…)` | `Sc(N:…)` | Schematics de la carpeta de WorldEdit cuyo nombre casa con la expresión regular. |
+| `Clipboard(Origin:…,PasteMethod:…,FillBias:…,Rotation:…)` | `Cl` | Tu portapapeles de WorldEdit (`//copy`), con su `//rotate` y `//flip` pendientes ya aplicados, como `//paste`. |
+| `Schematic(Filename:<regex>,Format:…,Origin:…,PasteMethod:…,Rotation:…)` | `Sc(N:…)` | Schematics de la carpeta de WorldEdit cuyo nombre casa con la expresión regular (`.schem`, `.schematic`, `.litematic` y estructuras `.nbt`). Una expresión que cuesta demasiado de comprobar (repeticiones anidadas como `((\w+)+)+`) se rechaza: «simplifícala». |
 | `Shape(Shape:<forma>,Pattern:<patrón>)` | `Sh(S:…,P:…)` | Una forma pintada con un patrón de WorldEdit. |
 | `Expression(Expression:=<fórmula>,Palette:<paleta>)` | `Ex(E:…,P:…)` | Una fórmula que decide forma y material. |
 | `TexturedShape(Shape:<forma>,TexturingShape:<forma>,Palette:<paleta>)` | `TS(S:…,T:…,P:…)` | Una forma pintada por otra forma o fórmula. |
@@ -4788,8 +4958,8 @@ Lo que se coloca es el primer argumento de `place`, `array` y `scatter`, con la 
 
 ### Comportamiento
 
-- **Clipboard y Schematic:** `Origin` es `INHERENT` (el punto desde el que se copió, por defecto) o `CENTER` (el centro de la caja). `PasteMethod` es `FAST` (vecino más cercano: con giros de 90° es como `//paste`) o `SMOOTHED`, que mira 27 puntos por bloque y coloca el bloque mayoritario cuando la parte llena, multiplicada por `FillBias` (1 por defecto), llega a la mitad: bordes más limpios con giros libres y, con `FillBias` alto, láminas finas que no se rompen. `Rotation` gira la estructura alrededor de su vertical antes que nada.
-- **Schematic:** `Filename` es una expresión regular (`arbol_.*` casa con `arbol_1`, `arbol_2`…) sobre el nombre con o sin extensión; admite subcarpetas (`bosque/roble_.*`) y `%p` es tu UUID, para las carpetas por jugador. Cada colocación elige uno al azar de los que casan (hasta 32). `Format` fuerza un formato (`sponge.3`, `mcedit`…); sin él se detecta.
+- **Clipboard y Schematic:** `Origin` es `INHERENT` (el punto desde el que se copió, por defecto) o `CENTER` (el centro de la caja). `PasteMethod` es `FAST` (vecino más cercano: con giros de 90° es como `//paste`) o `SMOOTHED`, que mira 27 puntos por bloque y coloca el bloque mayoritario cuando la parte llena, multiplicada por `FillBias` (1 por defecto), llega a la mitad: bordes más limpios con giros libres y, con `FillBias` alto, láminas finas que no se rompen. `Rotation` gira la estructura alrededor de su vertical antes que nada, en el sentido de `//rotate` (positivo: de este a sur), igual que el pincel con `-p` y `pincel stamp -r`. Con un `//rotate` pendiente, el tamaño se comprueba antes de girarlo (girar copia el portapapeles entero): un portapapeles demasiado grande para el pincel se rechaza sin copiarlo.
+- **Schematic:** `Filename` es una expresión regular (`arbol_.*` casa con `arbol_1`, `arbol_2`…) sobre el nombre con o sin extensión; admite subcarpetas (`bosque/roble_.*`) y `%p` es tu UUID, para las carpetas por jugador. Cada colocación elige uno al azar de los que casan (hasta 32). `Format` fuerza un formato (`sponge.3`, `mcedit`, `litematic`, `nbt`…); sin él se detecta. Cada archivo se lee y se prepara una vez (y otra si cambia): antes, cada clic de un pincel con `Sc(N:…)` volvía a leer del disco y a descomprimir cada archivo que casaba (hasta 32).
 - **Shape:** formas `Cone`, `Crystal(Sides:6,Extrusion:0.5)`, `Cuboid`, `Curl`, `Cylinder`, `Ellipsoid`, `Fur(Strands:18)`, `Heart`, `Jellybean`, `Leaf`, `Lemon`, `Onion`, `Polygon(Sides:6)`, `Pyramid(Sides:4)`, `Supersphere(Exponent:4)`, `Tetrahedron`, `Torus(Thickness:0.5)` o una fórmula propia `=…` (dentro donde vale más que 0). Las geométricas llenan su caja; las orgánicas (corazón, limón, hoja, rizo…) conservan sus proporciones centradas. El pelo cambia en cada colocación.
 - **Expression:** `x`, `y`, `z` van de -1 a 1 y `seed` es un entero distinto en cada colocación. Hasta 0 es aire, entre 0 y 1 elige el bloque de la paleta y de 1 en adelante el último.
 - **TexturedShape:** `S` decide qué se coloca y `T` reparte la paleta con la misma regla que `Expression` (una forma con nombre usa el primer bloque fuera y el último dentro).
@@ -5079,7 +5249,7 @@ Antes `biome` (`bioma`), que sigue valiendo; el pincel es también `/komaedit pi
 - **`-m`**: solo las celdas con algún bloque que acepte la máscara (`-m grass_block` cambia el bioma donde hay hierba). Sin máscara no se lee el mundo.
 - **Pincel:** el **clic derecho** pinta una esfera del radio (8 por defecto, hasta 32) alrededor del bloque mirado; el **clic izquierdo** toma el bioma del bloque mirado (cuentagotas) y lo deja en el pincel.
 - **Deshacer y clientes:** el cambio se escribe con WorldEdit (`setBiome`) repartido entre ticks y queda en **una sola entrada de `//undo`**; al terminar, WorldEdit reenvía los biomas de los chunks tocados a los jugadores, así que se ve el color nuevo de la hierba, las hojas y el agua **sin volver a entrar**. Al deshacer pasa lo mismo.
-- Rendimiento: el límite de bloques por operación cuenta celdas (cada celda es una escritura). Con `-v` una zona de 100×100 son unas 60 000 celdas en un mundo de 384 de alto. Los chunks deben estar cargados (WorldEdit los carga si hace falta). La bossbar enseña el avance y `/komaedit cancel` lo para (lo ya pintado se deshace con `//undo`).
+- Rendimiento: el límite de bloques por operación cuenta celdas (cada celda es una escritura), con un máximo de 16 000 000 aunque no tengas límite; si la zona pasa, lo dice antes de calcularla y en cuántos trozos partirla. Con `-v` una zona de 100×100 son unas 60 000 celdas en un mundo de 384 de alto. Los chunks sin cargar los carga WorldEdit según pinta; cada tanda se guarda y se manda a los jugadores antes de que se descarguen. La bossbar enseña el avance y `/komaedit cancel` lo para (lo ya pintado se deshace con `//undo`).
 - Limitaciones: la hierba, las hojas y el agua cambian de color en cuanto el cliente recibe el bioma; la nieve, el hielo y la vegetación de cada bioma no aparecen solos (usa `retocar nieve`). Las máscaras de bioma de WorldEdit (`$plains`) no sirven en `-m`.
 
 ## Vistas, regla y notas
@@ -5112,7 +5282,7 @@ Tres utilidades de Axiom que se usan a diario en obra: guardar dónde está la c
 - **La lista** (`/kegui vistas`, `/kegui vista` o su tecla): primero las tuyas, con la fija marcada con ★, y luego las del equipo con su autor. Cada una dice a cuántos bloques está o en qué dimensión. Botones: **Ir**, **Fijar**/**Soltar**, **Compartir** y **Borrar** (en las del equipo, **Quitar** si es tuya o puedes gestionarlas). Arriba, el nombre y **Guardar aquí**, y **Volver**.
 - **Saltar.** El cliente propone adónde ir y **el servidor lo comprueba todo** antes de llevarte: el permiso `komaedit.view.teleport`, que estés en creativo o espectador (si `creativeOnly`, de serie; `komaedit.view.anymode` se lo salta), que la dimensión exista y, si es otra, `komaedit.view.dimension`; que el sitio esté dentro del borde del mundo y de su altura (hasta 256 bloques por encima del techo, para vistas desde el cielo, y 16 por debajo del suelo), la distancia máxima si el servidor pone una y una espera mínima entre saltos (400 ms de serie). En creativo te deja volando, porque las vistas suelen estar en el aire. Si no se puede, la barra de acción dice por qué. Sin KomaEdit en el servidor no se salta: lo dice y no manda nada.
 - **Vista fija.** Una por dimensión (fijar otra suelta la anterior). Su tecla (**Vista fija (ir y volver)**, sin asignar de serie) o `/kegui vista fija`: la primera vez te lleva a la vista y apunta dónde estabas; si sigues en ella (a 3 bloques o menos), la siguiente te devuelve; si te has movido lejos, vuelve a llevarte a la vista. Sirve para comparar la obra desde el mismo punto mientras trabajas.
-- **Volver.** `/kegui vista volver` o su tecla deshace el último salto (se recuerdan los 16 últimos mientras estás conectado). Los saltos de la vista fija y de volver no se apuntan, así no se vuelve en círculo.
+- **Volver.** `/kegui vista volver` o su tecla deshace el último salto (se recuerdan los 16 últimos mientras estás conectado). Los saltos de la vista fija y de volver no se apuntan, así no se vuelve en círculo. Si el servidor no deja el salto (te falta un permiso, o el sitio ya no vale), no se gasta: puedes volver a intentarlo.
 - **Compartir con el equipo.** **Compartir** en la lista manda una vista tuya; `/komaedit vista compartir <nombre>` comparte la de donde estás. El servidor la guarda en `<mundo>/komaedit/views.json` con tu nombre y la fecha, y la ven todos los que tienen `komaedit.view.shared`, en su lista y con `/komaedit vista lista`. Un nombre por mundo: si ya lo usa otro jugador, compártela con otro nombre (quien tiene `komaedit.admin.views` puede reemplazarla). La tuya se reemplaza al volver a compartirla.
 
 ```text
@@ -5135,6 +5305,8 @@ Solo del cliente: mide con clics sobre el mundo y no manda nada al servidor, as�
 | Ctrl + clic | Cambia de modo: recorrido → círculo → caja. |
 | Ctrl + C | Copia las medidas al portapapeles (también `/kegui regla copiar`). |
 | Supr | Quita todos los puntos (también `/kegui regla borrar`). |
+
+El fantasma, los displays y las imágenes de referencia van antes que la regla: con ella puesta se siguen agarrando sus flechas y piezas con el clic izquierdo, Ctrl+C con un display elegido copia el display (y no las medidas) y Supr con un fantasma lo quita (y no borra los puntos). Lo mismo con un pincel en la mano o una capacidad puesta: un clic en una flecha del gizmo o en un display es del gizmo o del display, nunca rompe el bloque de detrás.
 
 Se mide como se cuenta al construir: **de centro a centro de bloque** (del bloque al de al lado hay 1) y **las cajas cuentan los bloques de los dos extremos** (de 0 a 11 son 12).
 
@@ -5438,6 +5610,7 @@ Líneas encima de la imagen, en los dos modos, para contar bloques al calcar.
   - un mundo de un jugador, por el nombre de su carpeta;
   - un servidor, por su dirección (un Realm, por su nombre).
   - Al volver a ese mundo o servidor salen como las dejaste. Se guarda un segundo después de cada cambio y al salir.
+  - Si el archivo se daña, el original se aparta al lado como `<clave>.broken-N.json` y se sigue con las referencias que se entiendan.
 - **Visible** (en la lista) oculta solo esa, sin quitarla.
 - **Ctrl+I**, `/kegui referencias alternar` o **A la vista** (arriba en la lista) enseñan u ocultan todas sin tocar cada una; la barra de acción dice cuántas hay.
 - **Quitar** la cierra en este mundo; el archivo sigue en la carpeta.
@@ -5482,15 +5655,19 @@ Una biblioteca de planos como los Blueprints de Axiom: guarda lo que copias con 
 /komaedit blueprint tags <plano> [etiquetas]
 /komaedit blueprint share <plano>
 /komaedit blueprint delete <plano>
+/komaedit blueprint export <plano|portapapeles|seleccion> [litematic|nbt|schem] [nombre] [-servidor]
+/komaedit blueprint import [archivo] [región]
 /komaedit pincel stamp <planos|#etiqueta> [radio] [banderas]
 ```
 
-Alias: `planos`, `plano` y `blueprints` para la orden; `guardar`, `lista`, `buscar`, `ver`, `cargar`, `colocar`, `etiquetas`, `compartir` y `borrar` para las subórdenes; `estampar` para el pincel. En el Studio, la etapa **Planos** (tecla `0`). Ayuda: `/komaedit help blueprint`.
+Alias: `planos`, `plano` y `blueprints` para la orden; `guardar`, `lista`, `buscar`, `ver`, `cargar`, `colocar`, `etiquetas`, `compartir`, `borrar`, `exportar` e `importar` para las subórdenes; `estampar` para el pincel. En el Studio, la etapa **Planos** (tecla `5`). Ayuda: `/komaedit help blueprint`.
+
+Los planos entran y salen también como **`.litematic`** (Litematica), **estructuras `.nbt`** (las del bloque de estructura) y **`.schem`** de WorldEdit: ver [Importar y exportar: Litematica y estructuras](#importar-y-exportar-litematica-y-estructuras).
 
 ### Guardar
 
 - `save` guarda el **portapapeles de WorldEdit** (`//copy`) con su giro (`//rotate`, `//flip`) ya aplicado, como `//schem save`.
-- **Nombre:** de 1 a 32 letras, números, `_` o `-`, sin mayúsculas. Guardar otra vez con el mismo nombre reemplaza el plano y conserva su fecha de creación.
+- **Nombre:** de 1 a 32 letras, números, `_` o `-`, sin mayúsculas. Guardar otra vez con el mismo nombre reemplaza el plano y conserva su fecha de creación. Los nombres de dispositivo de Windows (`con`, `nul`, `aux`, `prn`, `com1`…`com9`, `lpt1`…`lpt9`) no valen para guardar, en ningún sistema, para que el mundo se pueda abrir también en Windows; vale lo mismo para recorridos, recetas, instancias, paletas y presets. Uno que ya exista se sigue leyendo y borrando.
 - **Etiquetas:** hasta 8, separadas por espacios o comas, con o sin `#` (`rocas musgo`, `#ruinas,#piedra`). Se guardan sin mayúsculas ni tildes: `Árboles` queda `arboles`. `tags <plano> [etiquetas]` las cambia (sin etiquetas, las quita).
 - Junto al esquema se guardan el **autor**, las fechas, el **tamaño** (ancho × alto × fondo), el **número de bloques** que no son aire, las etiquetas y la huella de la miniatura.
 - **Miniatura:** un PNG isométrico de 128×128 pintado en el servidor por código, sin Minecraft cliente: se mira desde el sureste y desde arriba, la cara de arriba sale más clara que la sur y la este, lo lejano un poco más oscuro, las aristas de los bloques se marcan cuando cada bloque ocupa 3 píxeles o más y el fondo es transparente. Se encuadra en la silueta de lo que no es aire, así que el aire de alrededor del portapapeles no la empequeñece. Los colores son los **colores medios de textura** de la tabla del mod (la misma de smoothblocks, `/komaedit image` y `/komaedit color`), con el color de mapa para los bloques de mods; el agua, el césped, la hierba alta y el nenúfar, que Minecraft tiñe según el bioma, llevan un color fijo, y la barrera, la luz y el vacío de estructura no se pintan.
@@ -5563,21 +5740,77 @@ Comportamiento:
 - Cada clic vuelve a leer la lista: los planos nuevos de una etiqueta entran solos. Un nombre o una etiqueta que no existe da error al ponerlo en la mano.
 - Cada pasada es **una entrada de `//undo`**; con `-p`, antes se ve en el holograma.
 
+### Importar y exportar: Litematica y estructuras
+
+**Objetivo.** Entre builders casi todo se comparte en `.litematic`, y los datapacks y el bloque de estructura usan las estructuras `.nbt` de Minecraft. KomaEdit los lee y los escribe él mismo (sin Litematica instalado ni código suyo), así que un plano sale para Litematica y un `.litematic` entra en la biblioteca sin pasar por otro programa.
+
+**Acceso.**
+
+- **Exportar** un plano, el portapapeles o la selección: `/komaedit blueprint export <plano|portapapeles|seleccion> [formato] [nombre] [-servidor]`, o el botón **Exportar** de la tarjeta del plano elegido en el Studio, con el formato al lado (`‹ .litematic ›`).
+- **Importar** desde el Studio: **Importar archivo…** (etapa Planos) enseña los esquemas de tu carpeta `schematics`; un clic sube el elegido. Desde el servidor: deja el archivo en `config/komaedit/imports/` y usa `/komaedit blueprint import <archivo> [región]` (sin archivo, la lista con un botón por esquema). `/komaedit share import archivo <archivo>` hace lo mismo.
+- Permisos: exportar un plano pide `komaedit.blueprint.load`; el portapapeles o la selección, `komaedit.blueprint.save`. Importar pide `komaedit.share.import` y `komaedit.blueprint.save`, como un paquete. Escribir en el disco del servidor (`-servidor`) pide `komaedit.share.file`.
+
+**Formatos.** No hay que saber de qué formato es un archivo: al importar se deduce por lo que hay dentro, y al exportar se escribe `.litematic` si no se pide otro.
+
+| Formato | Extensión | Lee | Escribe | Notas |
+| --- | --- | --- | --- | --- |
+| Litematica | `.litematic` | versiones 1 a 7, una región o varias | versión 7 (la de Litematica para Minecraft 1.20.5 y siguientes), una región | con nombre, autor, descripción (las etiquetas del plano), tamaño, bloques, fechas y miniatura |
+| Estructura de Minecraft | `.nbt` | `palette` y `palettes` (la primera variante) | todos los bloques de la caja, también el aire | el bloque de estructura carga hasta 48 de lado; más grande, `/place template` |
+| WorldEdit | `.schem` | Sponge 1, 2 y 3 | Sponge 3 | el de los planos |
+| MCEdit | `.schematic` | al importar, con WorldEdit | no | de antes de 1.13 |
+
+**Exportar.**
+
+- **Formato** (`litematic`, `litematica`, `nbt`, `estructura`, `schem`): detrás de lo que se exporta, en cualquier orden con el nombre. En el Studio va a la vista junto a **Exportar** (`‹ .litematic ›`): un clic o la rueda lo cambian (`litematic` → `nbt` → `schem`).
+- **Nombre**: el del plano, `portapapeles` o `seleccion` si no se escribe otro. Se limpia como un nombre de plano (`Puente Norte` no vale: una palabra; `puente_norte` sí).
+- **Adónde**: si tu cliente tiene KomaEdit, el archivo **baja a tu carpeta `schematics`** (la de Litematica: `.minecraft/schematics`), en trozos de 16 KiB y como mucho 32 KiB por tick, sin pisar uno que ya exista (`torre.litematic`, `torre-2.litematic`…). El cliente solo guarda lo que tú pediste: cada exportación (con el botón del Studio o escribiendo la orden) deja bajar **un** archivo durante 2 minutos, y lo que llega sin pedirlo se descarta sin escribir nada ni avisar. Sin KomaEdit en el cliente, o con `-servidor`, se escribe en `config/komaedit/exports/` del servidor (hace falta `komaedit.share.file` y `allowFiles` en `share.json`). El chat dice cuándo ha llegado y dónde está.
+- **Lo que lleva**: los bloques con sus estados, los datos de bloque (cofres con su contenido, carteles con su texto…) y las entidades. El portapapeles sale con su giro (`//rotate`, `//flip`) aplicado, como `//schem save`; la selección, con sus entidades y el origen en su esquina. La selección tiene que estar cargada entera (acércate si está lejos: exportar no genera terreno) y no pasar de 4096 bloques de lado ni de 16 millones de bloques de caja, tampoco sin límites de planos.
+- **Origen**: en un `.litematic` la región va desplazada respecto al origen como en el portapapeles, así que Litematica la coloca como haría `//paste`. Una estructura `.nbt` siempre tiene el origen en su esquina.
+- **Miniatura** de Litematica (`PreviewImageData`): la del plano, o una isométrica de 140×140 pintada como las de la biblioteca para el portapapeles y la selección.
+- Exportar cuenta como una exportación de paquetes para `exportsPerHour` de `share.json`; el tamaño del plano, como al guardar (`maxVolume` y `maxSide` de `blueprints.json`, salvo `komaedit.limit.blueprints`). Un archivo de más de 16 MiB no se manda.
+
+**Importar.**
+
+- Antes de guardar nada sale la ventana **Importar** (o la lista del chat) con el nombre del plano, lo que choca con uno tuyo y lo que se cambia; luego **Importar**, **Con otro nombre**, **Reemplazar** o **Cancelar**, como un paquete (ver [Compartir entre servidores](#compartir-entre-servidores)).
+- **Nombre** del plano: el del archivo, sin extensión, en minúsculas, sin tildes y con `_` en los espacios (`Casa Pequeña (v2).litematic` → `casa_pequena_v2`). **Autor**: el que dice el archivo, o tú.
+- **Varias regiones**: un `.litematic` con varias se junta en un plano con cada región en su sitio. Donde se pisan, el aire de una no borra lo de otra y gana la última por orden alfabético. La ventana dice cuántas regiones hay y sus nombres; para quedarte con una, `/komaedit blueprint import <archivo> <región>` (sin distinguir mayúsculas; la región puede llevar espacios, como `Unnamed 1`). Las regiones con tamaño negativo (seleccionadas «hacia atrás» en Litematica) se colocan donde tocan.
+- **Versiones anteriores**: un archivo de otra versión de Minecraft pasa por el **DataFixer de Minecraft**, el mismo que pone al día los mundos: estados de bloque (`grass` → `short_grass`…), datos de bloque (carteles de antes de 1.20, objetos de antes de 1.20.5) y entidades. Uno de una versión más nueva entra con un aviso y lo que no exista se cambia.
+- **Bloques que faltan**: los de mods que no están, o de otra versión, se cambian por el más parecido por su nombre y se avisa, como con los planos de otro servidor. Si son muchos se enseñan los primeros 40 y cuántos más hay.
+- **Datos de bloque y entidades**: se conservan con las reglas de los planos que llegan de otros: cofres con sus objetos (sin nombres, encantamientos ni libros escritos), carteles con su texto (sin clics) y las entidades de decorado (cuadros, marcos, soportes, vagonetas y barcas), cada una en su sitio. Lo demás se quita y se avisa.
+- Los ticks pendientes (`PendingBlockTicks`, `PendingFluidTicks`) no se importan: el portapapeles de WorldEdit no los guarda.
+- Cada archivo cuenta como una importación para `importsPerHour` de `share.json`; uno que se sube desde el Studio cuenta desde que empieza a subir, aunque luego se cancele.
+
+**Lo que se comprueba.** Los archivos llegan de otros jugadores, así que antes de importar nada se miran el tamaño del archivo y lo que ocupa al descomprimirlo, el anidamiento de sus datos, el tamaño de cada región y de la caja entera, la paleta, el número de bloques con datos y de entidades, y que los bloques cuadren con su tamaño y con su paleta. Lo que no pasa se rechaza con un mensaje que dice qué falla («Los bloques de la región «casa» no cuadran con su tamaño», «El esquema mide 5000 bloques de lado; el máximo es 4096»…). Solo se lee de `config/komaedit/imports/` y de lo que sube el propio jugador, que llega en trozos con su huella y a un ritmo máximo; el servidor junta pocas subidas a la vez entre todos los jugadores y con un tope de memoria. En el cliente solo se escribe en `schematics` y solo lo que el jugador pidió. Después cuentan los límites de `blueprints.json` y de `share.json` de siempre.
+
+**En WorldEdit.** Los `.litematic` y las `.nbt` de la carpeta de schematics de WorldEdit (`config/worldedit/schematics`) valen también en `//schem load`, en `//schem save <nombre> litematic` (o `nbt`), en la estructura `Schematic(N:…)` de la colocación y en la máscara `#schemblocks`.
+
+**Rendimiento y limitaciones.**
+
+- Leer, convertir y escribir va en el hilo de los planos («KomaEdit planos» en el servidor, «KomaEdit esquemas» en el cliente); en el del servidor solo se leen el portapapeles o la selección y se mandan los trozos. Colocar un plano importado va por el camino de siempre (fantasma, vista previa, presupuesto por tick).
+- Subir o bajar un archivo de 1 MiB tarda unos 2 s; los planos normales ocupan mucho menos.
+- La región de un archivo subido desde el Studio no se elige: entran todas juntas. Para una sola, el archivo en `config/komaedit/imports/` y `/komaedit blueprint import <archivo> <región>`.
+- Al exportar a `.litematic` sale siempre una región; al exportar a `.nbt` se pierde el desplazamiento del origen.
+- Nada de esto se ha probado aún dentro de Minecraft ni con Litematica abierto: las pruebas son de JUnit (ida y vuelta en los formatos, empaquetado, regiones, versiones antiguas y archivos rotos o hechos a mala idea).
+
 ### Etapa Planos del Studio
 
-La etapa **Planos** (`5`) es la biblioteca con miniaturas. El plano elegido se coloca con un **clic en el mundo** (en ese bloque, con su fantasma), con el botón del pie, **Colocar plano** (en el último clic o, sin clic, en tu posición, con vista previa), o con `B`. Tras **Estampar**, el clic en el mundo pinta con el pincel de estampar y los cambios de la etapa (otro plano, otro radio) le llegan solos.
+La etapa **Planos** (`5`) es la biblioteca con miniaturas. El plano elegido se coloca con un **clic en el mundo** (en ese bloque, con su fantasma), con el botón del pie, **Colocar plano** (en el último clic o, sin clic, en tu posición, con vista previa), o con `B`. El plano elegido es el que dice el pie, aunque el buscador lo esconda. Tras **Estampar**, el clic en el mundo pinta con el pincel de estampar y los cambios de la etapa (otro plano, otro radio) le llegan solos.
 
 ![Etapa Planos](renders/studio/1080p_gui3_planos_es.png)
 
 - **Buscador** (clic o `/` en la etapa): lo mismo que `search`. `Esc` lo borra y `Intro` elige el primero. A su lado, **Mostrar**: Todos, Míos o Servidor (un clic o la rueda).
 - **Etiquetas:** una fila de pastillas con las más usadas que caben: un clic filtra por la etiqueta y otro la quita.
 - **Plano elegido**, en una tarjeta de alto fijo encima de la cuadrícula (así no salta al elegir; si sus botones no caben en una fila, la tarjeta tiene dos): nombre, tamaño, bloques y autor, y los botones **Estampar** (el pincel en la mano con ese plano), **Radio** (auto, o el del pincel, con un clic o la rueda), **Cargar** (al portapapeles), **Al servidor** (lo copia a los planos del servidor; en los tuyos, si puedes) y **Compartir** (un código para llevarlo a otro servidor, ver [Compartir entre servidores](#compartir-entre-servidores)). Sin plano elegido y con una sola etiqueta activa sale **Estampar #etiqueta**, para estamparla entera. Sin permiso, el botón sale apagado y lo dice al pasar el ratón.
+- **Exportar** y, al lado, el formato (`‹ .litematic ›`), en la tarjeta del plano elegido: lo baja a tu carpeta `schematics` (la de Litematica). Un clic o la rueda sobre el formato lo cambian (`.litematic`, `.nbt`, `.schem`).
 - **Pegar código de otro servidor**, debajo de la tarjeta: importa lo que tengas copiado (planos, paletas, presets…), enseñando antes qué trae.
+- **Importar archivo…**, debajo: abre la lista **De tu carpeta schematics** con sus esquemas (`.litematic`, `.nbt`, `.schem` y `.schematic`, hasta tres carpetas por debajo), los más nuevos primero, con su tamaño. Un clic sube el archivo y sale la ventana **Importar** con lo que trae. Si la carpeta está vacía, la lista dice dónde está (`.minecraft/schematics`, donde guarda Litematica) y qué dejar ahí. En un servidor sin esta versión de KomaEdit el botón sale apagado y dice cómo hacerlo con la carpeta `config/komaedit/imports`.
+
+![Importar archivo en la etapa Planos](renders/studio/1080p_gui3_planos_importar_es.png)
 - **Cuadrícula** de miniaturas con el nombre (en dos líneas, partido tras `_` o `-`, si no cabe en una) y el tamaño debajo, tantas columnas como quepan (como poco dos); los compartidos llevan una estrella dorada. Un clic elige el plano.
 - La biblioteca se pide al abrir la etapa. Sin planos, **Guardar el portapapeles…** abre el chat con `/komaedit blueprint save ` escrito.
 - En el modo compacto no salen las pastillas de etiquetas y la tarjeta del plano elegido enseña el nombre y el tamaño en una sola línea (el resto, en su tooltip).
 - Las miniaturas se piden solo para las tarjetas que se ven y llegan **en trozos de 4 KiB**, como mucho 16 KiB por tick y jugador, para no atascar la conexión. El cliente las guarda por su huella (SHA-256): no se vuelven a pedir mientras el plano no cambie, caben 256 en memoria y se borran al salir del servidor.
-- La etapa se dibuja con el código común del Studio (ver [Cómo está hecho](#cómo-está-hecho)); sus maquetas son `docs/renders/studio/1080p_gui3_planos_es.png` y `854_gui2_planos_es.png`.
+- La etapa se dibuja con el código común del Studio (ver [Cómo está hecho](#cómo-está-hecho)); sus maquetas son `docs/renders/studio/1080p_gui3_planos_es.png`, `1080p_gui3_planos_importar_es.png` y `854_gui2_planos_es.png`.
 
 ### Permisos y límites
 
@@ -5705,10 +5938,15 @@ Cada posición se escribe solo si sigue como se dejó: al vaciar, si sigue como 
 
 ### Reinicios y caídas
 
-Una obra no se queda a medias por un reinicio. Antes de vaciar nada, la reconstrucción guarda en `<mundo>/komaedit/rebuilds/<id>.bin` lo que tiene que quedar y lo que había (con sus datos), y lo borra al terminar o cancelar.
+Una obra no se queda a medias por un reinicio. Antes de vaciar nada, la reconstrucción guarda en `<mundo>/komaedit/rebuilds/<id>.bin` lo que tiene que quedar y lo que había (con sus datos), y lo borra al terminar o cancelar. Al lado van dos archivos más, que también se borran al acabar:
 
-- **Al parar el servidor** (`/stop`, cerrar el mundo), cada reconstrucción en marcha **termina al momento**, sin animación ni presupuesto, antes de que se guarde el mundo; la que se estaba cancelando termina de deshacerse. Lo que aún leía u ordenaba se olvida (no había tocado nada).
-- **Si el servidor se cae** sin pararse, en el primer tick tras arrancar (cuando WorldEdit ya tiene sus registros) se encuentra el archivo y la obra se termina sola, repartida entre ticks, antes de que nadie pueda empezar otra: cada chunk está como se guardó por última vez (con la obra entera, vaciada o a medio levantar), así que se mira posición a posición: si tiene lo que debe quedar, nada; si está vacía o tiene lo de antes, se pone la obra; si tiene otra cosa, alguien la cambió y se deja. Si se estaba cancelando (queda una marca `<id>.restore`), se deja como estaba antes en vez de acabarla. Quien la lanzó recibe un aviso al terminar si está conectado, y queda en `latest.log`.
+- `<id>.taken`: cada bloque con datos (un cofre, un barril, un cartel) tal como estaba **al quitarlo**, apuntado en el disco antes de quitarlo del mundo. Así, si alguien saca objetos de un cofre (o una tolva lo llena) entre la lectura y el vaciado y el servidor se cae antes de volver a ponerlo, el cofre vuelve con lo que llevaba al quitarse: ni se duplican los objetos sacados ni se pierden los metidos.
+- `<id>.restore`: se estaba cancelando. Se escribe al pulsar cancelar, antes de deshacer nada.
+
+Qué pasa en cada caso:
+
+- **Al parar el servidor** (`/stop`, cerrar el mundo), cada reconstrucción en marcha **termina al momento**, sin animación ni presupuesto, antes de que se guarde el mundo; la que se estaba cancelando termina de deshacerse. Lo que aún leía u ordenaba se olvida (no había tocado nada); si ordenar una obra enorme tarda más que la espera al parar (30 s), el archivo que se escriba después se borra solo y la obra no se levanta en el próximo arranque.
+- **Si el servidor se cae** sin pararse, en el primer tick tras arrancar (cuando WorldEdit ya tiene sus registros) se encuentra el archivo y la obra se termina sola, repartida entre ticks, antes de que nadie pueda empezar otra: cada chunk está como se guardó por última vez (con la obra entera, vaciada o a medio levantar), así que se mira posición a posición: si tiene lo que debe quedar, nada; si está vacía o tiene lo de antes, se pone la obra; si tiene otra cosa, alguien la cambió y se deja. Los bloques con datos vuelven como se apuntaron al quitarlos. Si se estaba cancelando (queda la marca `<id>.restore`), se deja como estaba antes en vez de acabarla. Quien la lanzó recibe un aviso al terminar si está conectado, y queda en `latest.log`.
 - Si una reconstrucción falla a medias en el juego, se termina igual, sin animación, con lo guardado.
 - Lo recuperado tras una caída no deja `//undo` (la sesión de WorldEdit no sobrevive al reinicio). Un archivo de una dimensión que ya no existe se queda en disco y se avisa en `latest.log`.
 
@@ -5770,7 +6008,7 @@ Alias: `compartir` para la orden; `exportar`, `importar`, `file`, `archivos`, `a
 
 ### Exportar
 
-- **Qué:** `tipo:nombre`, con los tipos `paleta` (`palette`), `ruido` (`noise`), `arbol` (`tree`), `roca` (`rock`), `escultura` (`sculpt`, los presets de `/komaedit sculpt preset`), `receta` (`recipe`) y `plano` (`blueprint`; también los compartidos, `plano:servidor/torre`). `tipo:*` mete todos los de ese tipo y se pueden juntar varios: `/ke share export paleta:rocas arbol:abeto plano:torre -n "Casas de Villa"`.
+- **Qué:** `tipo:nombre`, con los tipos `paleta` (`palette`), `ruido` (`noise`), `arbol` (`tree`), `roca` (`rock`), `escultura` (`sculpt`, los presets de `/komaedit sculpt preset`), `receta` (`recipe`), `plano` (`blueprint`; también los compartidos, `plano:servidor/torre`) y `sello` (`stamp`, los [sellos propios](#sellos-propios-del-mundo) del servidor). `tipo:*` mete todos los de ese tipo y se pueden juntar varios: `/ke share export paleta:rocas arbol:abeto plano:torre -n "Casas de Villa"`.
 - **`-n`** pone nombre al paquete (si no, el de la única cosa que lleva o «Paquete de <jugador>»); **`-f`** lo guarda como archivo aunque quepa en un código.
 - **La respuesta**, en el chat: **[Copiar código]** lo copia al portapapeles, y una línea dice si cabe en el chat o hay que pegarlo en el Studio. Si el código pasa de `maxCodeChars` (32 000 caracteres), va a un archivo (hace falta `komaedit.share.file`).
 - `/komaedit share` sin más lista lo que tienes guardado de cada tipo, con un botón por cosa y **[todos]**.
@@ -5778,7 +6016,7 @@ Alias: `compartir` para la orden; `exportar`, `importar`, `file`, `archivos`, `a
 
 ### Importar
 
-1. `/komaedit share import <código>`, o `import archivo <nombre>` para un `.kpack` de `config/komaedit/imports/` (vale también un `.txt` con un código pegado de Discord). `/komaedit share files` lista esos archivos con un botón cada uno.
+1. `/komaedit share import <código>`, o `import archivo <nombre>` para un `.kpack` de `config/komaedit/imports/` (vale también un `.txt` con un código pegado de Discord, y un `.litematic`, una estructura `.nbt` o un `.schem`, que entran como un plano: ver [Importar y exportar: Litematica y estructuras](#importar-y-exportar-litematica-y-estructuras)). `/komaedit share files` lista esos archivos con un botón cada uno. Los nombres pueden llevar espacios, tildes, paréntesis y corchetes, como los que guarda Litematica; sin extensión se prueban `.kpack`, `.litematic`, `.nbt`, `.schem`, `.schematic` y `.txt`.
 2. **Antes de guardar nada** dice qué trae, de quién y de qué versión de KomaEdit, cada cosa con su estado: **+** nueva, **!** choca con algo que ya tienes (mismo tipo y nombre, o repetida en el paquete), **×** no se puede importar (con el motivo: te falta el permiso, datos que no valen…) y **?** un tipo de una versión más nueva del mod. Debajo de cada una, lo que hubo que cambiar para este servidor (bloques que faltan, biomas…).
 3. Lo que choca: **[Importar con otro nombre]** (`torre` → `torre_2`), **[Reemplazar]** o **[Saltar]** (se queda lo tuyo); sin choques, **[Importar]**. **[Cancelar]** no guarda nada. La importación pendiente caduca a los 10 minutos.
 4. Cada cosa se guarda donde va (paletas con tus paletas, planos en tu biblioteca…) y se dice qué pasó con cada una. Los planos se leen con WorldEdit y se les pinta la miniatura en el hilo de los planos; el aviso llega al terminar.
@@ -5804,15 +6042,23 @@ Un paquete es solo datos: nada de lo que trae se ejecuta, y cada cosa se revisa 
 - **Bloques:** los que no existen en este servidor (de un mod que no está o de otra versión) pasan al **más parecido por su nombre**: primero el mismo nombre en Minecraft y después la misma forma (escalera, losa, muro, tronco…) con más palabras en común (`biomesoplenty:fir_stairs` → `oak_stairs`, `create:andesite_casing` → `andesite`); si no se parece a nada, aire. Las propiedades que el nuevo bloque no tiene se quitan. Los bloques de órdenes, de estructura y de puzle pasan a aire siempre.
 - **Fórmulas:** la de las recetas con la figura Expresión pasa por el compilador de la figura, que solo conoce números, las variables de la figura y funciones matemáticas (ver [Figura Expresión](#figura-expresión)). Las expresiones de WorldEdit (`=…`) no se aceptan en patrones ni máscaras.
 - **Presets:** se leen con el mismo lector que su orden; uno que apunte a otro preset (`#base`) no entra.
-- **Planos:** el esquema se revisa entero antes de que lo lea WorldEdit: que el tamaño y los datos cuadren, los bloques que faltan y, fuera, todo lo que hace algo al colocarlo. Los bloques de órdenes, los generadores de criaturas, las bóvedas, los portales del End y los bloques con datos de otros mods llegan vacíos; los carteles, sin clics, selectores ni lecturas de datos (el texto y su color sí); los cofres, sin tabla de botín, y sus objetos, sin componentes (sin nombre, encantamientos ni libros escritos); de las entidades solo viajan las de decorado (cuadros, marcos, soportes de armadura, vagonetas y barcas), sin pasajeros, etiquetas ni atributos. Los biomas que no existen pasan a llanura.
+- **Esquemas de otros formatos:** un plano que llega como `.litematic`, `.nbt` o `.schem` de otra versión se convierte al esquema de los planos y se pone al día con el DataFixer de Minecraft **antes** de revisarlo, así que se revisa lo mismo que se va a colocar. Al leerlo se cortan el tamaño descomprimido, el anidamiento, las regiones, la paleta, los datos de bloque y las entidades. Los carteles pierden también las líneas de antes de 1.20 (`Text1`…`Text4`).
+  - Un `.schem` de una versión más nueva de Minecraft, que pasa tal cual, cumple los mismos topes de tamaño, paleta, bloques con datos y entidades.
+  - Un `.schematic` de MCEdit se mide antes de que WorldEdit lo convierta: si dice medir más de lo que cabe o sus bloques no cuadran con su tamaño, se rechaza.
+  - Un esquema que no trae tantos bloques como dice no llega a reservar memoria para ellos.
+- **Planos:** el esquema se revisa entero antes de que lo lea WorldEdit: que el tamaño y los datos cuadren, los bloques que faltan y, fuera, todo lo que hace algo al colocarlo. Los bloques de órdenes, los generadores de criaturas, las bóvedas, los portales del End y los bloques con datos de otros mods llegan vacíos; los carteles, sin clics, selectores ni lecturas de datos (el texto y su color sí); los cofres, sin tabla de botín, y sus objetos, sin componentes (sin nombre, encantamientos ni libros escritos), también los que no dicen su cantidad, que Minecraft lee como uno; de las entidades solo viajan las de decorado (cuadros, marcos, soportes de armadura, vagonetas y barcas), sin pasajeros, etiquetas ni atributos. Los biomas que no existen pasan a llanura.
 - **Versiones:** un tipo que esta versión no conoce (de una más nueva) se salta sin estropear el resto; un paquete con un formato más nuevo que el del mod pide actualizarlo.
+- **Sellos:** el PNG se lee sin descomprimir sus textos (un PNG diminuto podía traer gigas de texto comprimido). El gris neutro se toma del texto sin comprimir `komaedit-neutral`, el que escribe KomaEdit.
+- **Datos de bloque:** cuentan según el **bloque que hay en su posición**, no según el tipo que dice el archivo: Minecraft hace lo mismo al leerlos. Un cartel que se declara cofre, o un generador que se declara barril, llega vacío.
+- **Recetas:** el nombre de un parámetro avanzado admite 32 letras, las que caben en el catálogo que recibe el Studio; con más, la receta no entra.
+- **Datos anidados:** unos ajustes con miles de niveles se rechazan con «datos demasiado anidados».
 
 ### Permisos y límites de los paquetes
 
 | Nodo | Paquete | Qué da |
 | --- | --- | --- |
 | `komaedit.share.export` | intermedio (o `komaedit.use`) | Exportar lo propio a un código. |
-| `komaedit.share.import` | intermedio | Importar. Es propio: no lo da `komaedit.use`. Además hace falta el de guardar cada tipo (`komaedit.palette.save`, `komaedit.noise.save`, `komaedit.build.tree`, `komaedit.build.rock`, `komaedit.build.brush.sculpt`, `komaedit.recipe` o `komaedit.blueprint.save`); lo que no se puede guardar sale como «te falta el permiso». |
+| `komaedit.share.import` | intermedio | Importar. Es propio: no lo da `komaedit.use`. Además hace falta el de guardar cada tipo (`komaedit.palette.save`, `komaedit.noise.save`, `komaedit.build.tree`, `komaedit.build.rock`, `komaedit.build.brush.sculpt`, `komaedit.recipe`, `komaedit.blueprint.save` o `komaedit.stamps.capture`); lo que no se puede guardar sale como «te falta el permiso». |
 | `komaedit.share.file` | avanzado | Exportar a un archivo de `config/komaedit/exports/` (escribe en el disco del servidor). |
 | `komaedit.limit.share` | admin | Sin el límite de importaciones y exportaciones por hora. |
 
@@ -5843,12 +6089,12 @@ Para quien quiera escribir herramientas que lean o hagan paquetes:
 - **Código:** `kpack1:` y, en Base64 apto para URL sin relleno, los bytes del JSON comprimidos con Deflate sin cabecera y con un diccionario fijo de palabras frecuentes (`ShareCodec.DICTIONARY`, que no cambia nunca: otro diccionario sería `kpack2:`).
 - **Archivo `.kpack`:** un ZIP con `pack.json` (el mismo JSON) y los adjuntos en `blobs/<n>.bin`.
 - **JSON**, con claves cortas para que el código ocupe poco: `{"f": 1, "n": "nombre", "a": "autor", "m": "versión del mod", "t": fecha en ms, "i": [{"k": "palette", "n": "rocas", "v": 1, "d": {…}, "b": adjunto}]}`. `f` es la versión del formato; `v`, la de los datos de cada tipo; `b`, el esquema de un plano (en Base64 dentro del código, la ruta del adjunto en el archivo).
-- **Datos de cada tipo:** paleta `{"e": "stone;andesite"}` (sin `minecraft:`); ruido, árbol y roca `{"t": "<el texto guardado>"}`; escultura y receta, el mismo JSON que se guarda en disco; plano `{"size": [x, y, z], "blocks": n, "tags": […], "author": "…"}` y el esquema `sponge.3` como adjunto.
+- **Datos de cada tipo:** paleta `{"e": "stone;andesite"}` (sin `minecraft:`); ruido, árbol y roca `{"t": "<el texto guardado>"}`; escultura y receta, el mismo JSON que se guarda en disco; plano `{"size": [x, y, z], "blocks": n, "tags": […], "author": "…"}` y el esquema `sponge.3` como adjunto. Al importar, el adjunto de un plano puede ser también un `.litematic` (con `"region": "<nombre>"` para quedarse con una), una estructura `.nbt` o un `.schem` de otra versión.
 - Cada versión escribe su formato y sigue leyendo los anteriores (una prueba lee un código de la primera versión en cada build).
 
 ### Rendimiento y limitaciones
 
-- Leer, revisar y montar los paquetes va en su propio hilo («KomaEdit paquetes»); en el del servidor solo se miran los permisos y se guarda lo aceptado.
+- Leer, revisar y montar los paquetes va en su propio hilo («KomaEdit paquetes»); en el del servidor solo se miran los permisos y se guarda lo aceptado, menos los sellos: tardan unas décimas de segundo cada uno y se guardan también en ese hilo (el resultado sale cuando acaban).
 - El chat de Minecraft no deja escribir más de 256 caracteres: un código más largo se pega en el Studio o se guarda como `.txt` en `config/komaedit/imports/` (en un servidor, eso lo hace quien tenga acceso a sus archivos).
 - Los bloques que faltan se cambian por su nombre, no por cómo se ven: un bloque de un mod con un nombre raro puede acabar en aire. El aviso de cada cosa dice qué se cambió por qué.
 - Los planos llegan sin lo descrito arriba: cofres con sus objetos pero sin nombres ni encantamientos, carteles con su texto pero sin clics y sin criaturas.
@@ -5859,6 +6105,7 @@ Para quien quiera escribir herramientas que lean o hagan paquetes:
 - Las recetas guardan parámetros reutilizables de forma persistente dentro del mundo. Cada jugador guarda como mucho 64 (las que enseña el Studio): para guardar otra hay que borrar alguna; sustituir una ya guardada siempre vale.
 - Las instancias conservan receta, trayectoria, estados colocados y checksum; permiten actualizar o retirar una construcción sin borrar bloques modificados manualmente.
 - Seleccionar una instancia vuelve a cargar sus puntos en el editor antes de actualizarla.
+- Cada instancia recuerda la dimensión donde se construyó: actualizarla o retirarla desde otra se rechaza y dice en cuál está. Las guardadas antes de esta versión no la llevan: si sus bloques no están donde estás, se avisa la primera vez y, al repetirlo, se hace igual (al actualizarla ya queda apuntada).
 - Los paquetes exportables conservan configuraciones compartibles en `config/komaedit/packages/`; en otro servidor se dejan en `config/komaedit/imports/` y se importan con `/komaedit share import archivo` (ver [Compartir entre servidores](#compartir-entre-servidores)), que es también la forma de pasar recetas, paletas, presets y planos juntos.
 - Las recetas e instancias guardan figuras procedurales (parámetros y trayectoria); para guardar y compartir bloques ya construidos están los [planos](#biblioteca-de-planos).
 - Los datos se aíslan por mundo y UUID de jugador para evitar contaminación entre proyectos.
@@ -5888,7 +6135,8 @@ El proyecto persistente evita perder recetas e instancias al desconectarse y per
 - Los jobs activos escriben progreso como máximo una vez por segundo para no convertir el disco en un cuello de botella.
 - Tras un cierre inesperado, los jobs `RUNNING` pasan a `INTERRUPTED`; no se reanudan automáticamente porque el mundo pudo cambiar mientras el servidor estaba apagado.
 - Un job que termina o se cancela borra su archivo: en `jobs` solo quedan los que una caída dejó a medias, y `project status` cuenta esos. Los terminados que dejaron versiones anteriores se borran la próxima vez que entra el jugador; un archivo ilegible se queda en disco y se avisa en `latest.log`.
-- Las operaciones ya confirmadas siguen usando el historial de WorldEdit para `//undo`; la bitácora persistente es de diagnóstico, no una sustitución del historial.
+- Las operaciones ya confirmadas siguen usando el historial de WorldEdit para `//undo`; la bitácora persistente es de diagnóstico, no una sustitución del historial. Mientras una edición tuya se coloca, `//undo` y `//redo` esperan (ver [Historial del mundo](#historial-del-mundo)).
+- Un archivo de una versión más nueva del mod no se reescribe: las paletas, ruidos, selecciones y presets guardados se usan pero no se cambian; las notas, las vistas compartidas, las barras y las referencias ilegibles se apartan como `*.broken-N.json`.
 - Los backups son manuales y por jugador. Los administradores deben incluir la carpeta `komaedit` del mundo en su estrategia normal de respaldo.
 - Una receta o instancia que no se pueda leer (dañada, o de una versión que usaba una figura ya retirada) se omite del catálogo y se registra en `latest.log` con su nombre de archivo; el archivo se queda en disco y el resto del proyecto sigue funcionando.
 
@@ -5937,20 +6185,47 @@ Los operadores poseen acceso total. Para otros jugadores, KomaEdit consulta perm
 - Las órdenes se ocultan del autocompletado a quien no puede usar ninguno de sus modos; si solo puede usar algunos, el resto da «Te falta el permiso …».
 - Las máscaras y patrones de WorldEdit (`#palette`, `#near`…) no piden permiso propio.
 - La tabla completa con su equivalente de ezEdits está en `docs/EZEDITS_PARITY.md`.
+- Sin un gestor de permisos que diga otra cosa, WorldEdit-Fabric contesta por su cuenta a los nodos que no conoce. Con `cheat-mode`, con `creative-enable` (a quien esté en creativo) o a quien esté en la lista de operadores con cualquier nivel, también a los de KomaEdit, los de administración incluidos. KomaEdit, por sí solo, solo trata como operador a los de nivel 2 o más. En un servidor con jugadores en creativo, deja esas opciones de WorldEdit apagadas o usa LuckPerms.
 
 ### Lo que llega del cliente
 
 El Studio, el gizmo, los displays, las barras, las vistas y el lazo hablan con el servidor por paquetes, y un cliente modificado puede mandarlos a su antojo. El servidor comprueba cada uno como la orden equivalente:
 
-- **Permisos:** reemplazar, borrar o pintar la selección desde el editor pide `komaedit.build`, no `komaedit.select`.
+- **Acceso:** cada paquete pide acceso a KomaEdit (`komaedit.use` o un paquete de permisos), como las órdenes, que cuelgan de `/komaedit`. Si a alguien se le quita `komaedit.use`, tampoco puede seguir usando por paquete las capacidades, los displays, el lazo, las vistas, las barras, el pincel ni Pegar código.
+- **Permisos:**
+  - Reemplazar, borrar o pintar la selección desde el editor pide `komaedit.build`, no `komaedit.select`.
+  - Cortar por el paquete del editor copia y además borra la selección: pide `komaedit.clipboard` y `komaedit.build`.
+  - Cada clic con un pincel pide el permiso de ese pincel (`komaedit.build.brush.<pincel>`), no solo al ponerlo en la mano: si se lo quitan, deja de funcionar al momento.
+- **Botones del Studio:** su paquete solo lleva órdenes de KomaEdit, y el servidor las ejecuta como si el jugador las escribiera, con sus permisos y sus cuotas: no deja hacer nada que la orden no deje (ver [Botones sin antispam](#botones-sin-antispam)).
+- **Órdenes largas:** por los botones y por la vista previa en vivo llegan órdenes de hasta 8 192 caracteres (por el chat, de 256). Una que agota la pila al leerse no se ejecuta y se avisa al jugador: «la orden está demasiado anidada». Pasa, por ejemplo, con una máscara de WorldEdit con miles de `!` o una expresión con miles de paréntesis. Lo mismo al repetirla, al recalcular su vista previa o en cada clic del pincel de zona.
 - **Zonas:** la selección mágica no lee bloques de chunks sin cargar (no los carga ni los genera); el gizmo, los displays y el lazo ya miraban la distancia, el borde y lo cargado.
-- **Límites:** la pintura rápida del editor se para en `maxBlocksPerOperation` como cualquier edición y no acumula más de 1 024 pasadas en espera.
+- **Límites:**
+  - La pintura rápida del editor se para en `maxBlocksPerOperation` como cualquier edición y no acumula más de 1 024 pasadas en espera.
+  - Copiar y cortar por el paquete del editor (ningún botón los usa hoy, pero un cliente modificado los puede mandar) no pasan de `maxBlocksPerOperation`, lo mismo que se podría pegar después. Con `komaedit.limit.unrestricted`, tampoco de 16 millones de bloques. Además, toda la selección tiene que estar cargada («acércate para copiarla»).
 - **Frenos por jugador** a lo que cuesta en el servidor: unas cuantas peticiones seguidas y unas pocas por segundo; a mano no se nota y las de más se ignoran sin aviso.
   - Barras guardadas: guardar, borrar, importar, exportar, sincronizar y deshacer (cambiar de barra ya tenía su espera).
   - Vistas: compartir una y pedir el catálogo.
   - Pincel de selección: empezar un trazo.
   - Acciones de recetas e instancias.
-- **Miniaturas de planos:** pedir una que ya se está leyendo o enviando no la vuelve a leer, y hay como mucho 1 024 lecturas pendientes por jugador.
+  - Lo pesado del editor: deshacer, rehacer, copiar, cortar, pegar, el área mágica y reemplazar, borrar o pintar la selección. Admite 16 seguidas (un salto del historial del Studio son hasta 12) y 2 por segundo después; se avisa en la barra de acción.
+  - El estado de las herramientas del Studio: 10 seguidas y 4 por segundo, más de lo que pide el Studio con el historial abierto.
+  - Órdenes de los botones del Studio y de las teclas de KomaEdit; aquí sí se avisa, una vez al cortar.
+- **Miniaturas de planos y de sellos propios:** pedir una que ya se está leyendo o enviando no la vuelve a leer. Hay como mucho 1 024 lecturas pendientes por jugador en los planos y 512 en los sellos.
+- **Capacidades:** un punto de clic que no es un número va al centro del bloque.
+
+### Lo que manda el servidor
+
+Con KomaEdit en el cliente, el servidor le manda vistas previas, fantasmas, miniaturas, guías y notas. El cliente no se fía de lo que llega: un servidor malicioso no puede escribir donde quiera, llenar la memoria del cliente ni colgarlo.
+
+- **Archivos:** solo baja lo que se pidió al exportar (una descarga por exportación y como mucho 2 minutos), a la carpeta `schematics` y sin pisar otro archivo. El nombre no puede salir de la carpeta, ni ser un dispositivo de Windows (`con`, `nul`, `com1`…, también `com¹`, `com²` y `com³`).
+- **Portapapeles:** el código de una barra solo se copia justo después de pulsar **Exportar** (como mucho 30 segundos y una vez por petición). El de **Compartir** ya funcionaba así.
+- **Memoria:**
+  - Una vista previa o un fantasma a medias no guarda más de 64 MiB; el más grande que manda KomaEdit ocupa unos 30.
+  - Un plan no pasa de 131 072 secciones de 16³.
+  - El cliente guarda como mucho 8 192 notas.
+  - Los giros del fantasma solo se recuerdan para los estados de bloque que existen.
+- **Miniaturas:** solo se aceptan las que pidió el Studio, y solo si el PNG mide como mucho 512 de lado. Se mira antes de decodificarlo.
+- **Guías:** una guía de alineación sin sus tres ejes, o con números que no lo son, no se dibuja. La guía radial no pasa de los brazos que admite la simetría (16).
 
 ### Configuración
 
@@ -5967,7 +6242,7 @@ El Studio, el gizmo, los displays, las barras, las vistas y el lazo hablan con e
 - `arraySnapRadius`: `96` de forma predeterminada (como ezEdits); rango válido `1–256`. Hasta dónde busca superficie `-b` en `array` y su pincel.
 - `previewTimeoutSeconds`: `90` de forma predeterminada; rango válido `10–3600`. Segundos que una [vista previa](#vista-previa-progreso-y-cancelación) espera a `/komaedit confirm` antes de caducar.
 - `previewMaxDisplays`: `1500` de forma predeterminada; rango válido `0–10000`. Block displays como mucho por vista previa; por encima se enseña la superficie o una muestra, y con `0` solo la caja.
-- `rootPermissionGrantsAll`: `false` de forma predeterminada. Si se activa, `komaedit.use` concede todos los subpermisos como compatibilidad con instalaciones antiguas.
+- `rootPermissionGrantsAll`: `false` de forma predeterminada. Si se activa, `komaedit.use` (o el antiguo `moxia.use`) concede todos los subpermisos como compatibilidad con instalaciones antiguas. Un paquete de permisos no: da acceso a `/komaedit`, pero solo lo que trae.
 
 Los campos que falten (un `config.json` de una versión anterior, como el de la 1.4.0, que no tiene los de la vista previa, `arraySnapRadius` ni los del presupuesto por tick y el plan) toman su valor por defecto; el archivo no se reescribe. Una configuración inválida se rechaza completa y el servidor utiliza límites seguros. Los cambios se aplican con `/komaedit reload` (permiso `komaedit.admin.reload`) o al reiniciar.
 
@@ -6017,22 +6292,26 @@ KomaEdit está pensado para usarse en un servidor con gente: una edición enorme
 - Todo lo que KomaEdit hace en el hilo del servidor sale de un mismo presupuesto: `tickBudgetMillis` (**6 ms** de serie) por tick, entre todos los jugadores y todas las fases. Antes cada parte tenía el suyo (la colocación 12 ms, la lectura 4, los pinceles 5, la vista previa 4…) y podían sumarse.
 - **Baja solo si el servidor va justo.** KomaEdit mide lo que duran los ticks y a qué ritmo llegan: si el servidor ya gasta casi todo el tick por su cuenta, usa solo lo que sobre hasta 45 ms; si va por debajo de 20 TPS, solo el mínimo (`tickBudgetMinMillis`, **1 ms**). Cuando el servidor se recupera, en un segundo o dos vuelve al presupuesto entero.
 - Se trabaja por tiempo, no por número de bloques: el mismo presupuesto da más bloques por tick en un mundo sencillo y menos donde cada bloque cuesta más (luz, vecinos, entidades de bloque).
-- Lo interactivo (pinceles, vista previa, fantasma, pintura) va primero, pero si hay ediciones pesadas en marcha usa como mucho la mitad del presupuesto.
+- Lo interactivo (pinceles, vista previa, fantasma, pintura) va primero, pero si hay ediciones pesadas en marcha usa como mucho la mitad del presupuesto. **Va por turnos**: cada tick empieza por otro servicio y, dentro de cada uno, por otro jugador. Antes iban siempre en el mismo orden, y preparar el fantasma de un objeto enorme (o la vista previa de un millón de bloques) se comía esa mitad durante segundos: la foto de los pinceles, la pintura y los lazos de los demás se paraban.
+- Comprobar la zona al confirmar una vista previa también sale de ese presupuesto (antes eran 60 000 lecturas del mundo por vista previa y tick, fuera de él).
 - Un servidor con poca gente puede subir `tickBudgetMillis` (por ejemplo a 15) para que las ediciones vayan más rápido; uno muy cargado, bajarlo. Se aplica con `/komaedit reload`.
 
 ### Cola justa
 
 - Lo pesado (leer una selección, colocar, pintar biomas) se reparte **por turnos entre jugadores** en cada tick: cada uno recibe su parte, lo que uno no gasta pasa a los demás y el primero del turno cambia cada tick. Una edición de 20 millones de bloques no bloquea la de 2 000 de otro jugador: las dos avanzan en cada tick y la pequeña acaba en unos ticks.
 - Como mucho `maxConcurrentJobs` ediciones **colocan** a la vez; las demás esperan en la cola por orden de llegada, con su puesto y el tiempo estimado en la barra y en `/komaedit job status`. El tiempo sale del ritmo medido de la cola (las que colocan se lo reparten a partes iguales).
+- **Las pequeñas no esperan**: una edición de 50 000 bloques o menos empieza al momento aunque los sitios estén ocupados, y no ocupa sitio. Antes, con cuatro ediciones de millones de bloques colocando, el retoque de 10 bloques de otro jugador esperaba minutos.
 - `/komaedit cancel` saca tu edición de la cola o la para en cualquier fase.
 
 ### Colocar sin picos
 
 - WorldEdit no escribe en el mundo al hacer `setBlock`: lo guarda en un búfer de la sesión hasta vaciarla, y en su modo rápido (el de serie) deja la luz, los vecinos y el envío a los clientes para después. Hasta ahora KomaEdit no vaciaba ese búfer mientras colocaba, así que **toda la edición caía en el tick final**: con un millón de bloques, varios segundos con el servidor parado, y hasta el final nadie veía nada.
-- Ahora la colocación va **por ventanas**: escribe un tramo, lo pasa al mundo (agrupado por chunk y sección, como hace WorldEdit) y aplica su luz, vecinos y envío a los clientes, repartido entre ticks si hace falta; luego el siguiente. El tamaño de cada ventana se ajusta a lo que cuesta de verdad cada bloque, para que quepa en el tick. Los bloques aparecen poco a poco y ningún tick pasa del presupuesto.
+- Ahora la colocación va **por ventanas**: escribe un tramo, lo pasa al mundo (agrupado por chunk y sección, como hace WorldEdit) y aplica su luz y el envío a los clientes, repartido entre ticks si hace falta; luego el siguiente. El tamaño de cada ventana se ajusta a lo que cuesta de verdad cada bloque, para que quepa en el tick. Los bloques aparecen poco a poco y ningún tick pasa del presupuesto.
 - Se respetan los ajustes de WorldEdit de cada jugador (`//perf`, `//fast`, `//reorder`): lo que cambia es cuándo se aplican, no cuáles.
 - Sigue siendo **una sola entrada de //undo** aunque dure cientos de ticks, y cancelar deja exactamente lo colocado hasta ahí.
+- **Los vecinos se avisan al final**, con la obra entera ya en el mundo, como hace WorldEdit: hasta entonces las vallas no se unen, el agua no corre y las plantas sin suelo no saltan. Avisar entre ventana y ventana estropeaba lo que aún no se había escrito: pegar sobre un prado con vista previa dejaba un hueco donde había una planta de las ventanas siguientes («cambios manuales conservados») y `//undo` no devolvía las plantas. Va tick a tick con el mismo presupuesto (la barra dice «rematando: uniones y vecinos») y cuesta entre todo un 3–5 % más de ticks que antes (320 000 bloques, medido en un servidor). `/komaedit cancel` deja de colocar al momento y remata igual lo ya puesto: si es mucho, `//undo` espera esos ticks.
 - De paso se arregla la captura de las instancias del Studio (Construir): leía el mundo cuando lo escrito aún estaba en el búfer y apuntaba el bloque de antes; ahora lee lo colocado.
+- La pintura rápida del editor y el pincel de pintura vacían también por tramos lo que escriben: lo pintado aparece mientras se pinta. Antes la pintura rápida lo aplicaba todo (luz, vecinos y envío) en el tick de soltar el botón, y el pincel de pintura, cada tanda de golpe.
 
 ### Memoria
 
@@ -6052,6 +6331,12 @@ KomaEdit está pensado para usarse en un servidor con gente: una edición enorme
 - `/komaedit jobs pause <jugador>` (alias `pausar`) para sus lecturas, colocaciones y pintados de biomas sin perder nada: termina la ventana que estaba vaciando (para que nada quede sin luz ni sin enviar) y deja de leer y escribir; una edición en pausa no ocupa sitio en la cola. Los cálculos en hilos aparte siguen, y lo que salga espera en la cola hasta reanudar. `resume <jugador>` (alias `reanudar`) sigue donde iba.
 - `/komaedit jobs cancel <jugador>` (alias `cancelar`) hace lo mismo que su `/komaedit cancel`: lo para todo y lo ya colocado queda en su //undo.
 - El jugador recibe un aviso cuando un administrador pausa, reanuda o cancela lo suyo.
+
+### Desconexiones y paradas
+
+- Fabric avisa de que un jugador se ha ido desde el hilo de red. KomaEdit lo pasa al hilo del servidor antes de cerrar lo suyo: antes, salir del juego mientras se colocaba tu edición la cerraba desde otro hilo a la vez que el tick la seguía colocando, y podía **tumbar el servidor** («Accessing PalettedContainer from multiple threads» o `ConcurrentModificationException`).
+- Al parar el servidor, lo de cada jugador conectado se cierra **antes de guardar los mundos** (lo colocado hasta ahí queda en su //undo), y también la cola, la pintura y los biomas de quien ya no está (los invitados de una partida LAN). Lo que acabe de calcularse durante la parada ya no se coloca.
+- Lo que el servidor guarda en memoria de cada jugador (paletas, ruidos, selecciones y presets leídos) se olvida al irse, y los sellos propios borrados dejan de ocupar memoria.
 
 ### Números
 
@@ -6077,7 +6362,8 @@ La duración es el precio de no parar el servidor; con `tickBudgetMillis` a 15 t
 
 ### Limitaciones
 
-- Leer o colocar en chunks sin cargar los carga en el hilo del servidor, como WorldEdit: el tramo que lo hace puede pasarse del presupuesto en ese tick. Lo normal es editar cerca, con los chunks cargados.
+- Leer o colocar en chunks sin cargar los carga en el hilo del servidor, como WorldEdit: el tramo que lo hace puede pasarse del presupuesto en ese tick. Lo normal es editar cerca, con los chunks cargados. La lectura de la selección va **chunk a chunk** (todas las alturas de uno antes de pasar al siguiente) y mira el reloj al entrar en cada uno: antes iba por capas y cada capa volvía a cargar los chunks sin cargar (y podía cargar 32 de una vez).
+- El rayo con el que el servidor mira adónde apuntas (pinceles, guía de alineación, Studio, notas, displays, imagen, trayectoria) **se para en el primer chunk sin cargar**: antes, mirando al horizonte con un pincel de colocación en la mano, cargaba (o generaba) los chunks de más allá de la distancia de visión cada 4 ticks. Lo que hay más allá tampoco lo ves.
 - `//undo` y `//redo` son de WorldEdit y se hacen de golpe: deshacer una edición de millones de bloques para el servidor unos segundos.
 - Si un plan escribe dos veces en la misma posición y la segunda es condicional, y caen en ventanas distintas, gana la primera (la segunda ve el bloque ya cambiado y lo respeta como un cambio a mano). Antes ganaba la última.
 - Las demás protecciones de antes siguen: cálculos asíncronos y cancelables, límites de seguridad de los generadores, hologramas por secciones con caras expuestas, bitácora de cada trabajo y //undo de lo parcial.

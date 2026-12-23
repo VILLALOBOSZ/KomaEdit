@@ -120,7 +120,7 @@ public final class HelpTopics {
                     new Entry("/komaedit bend [repeat|stretch] [-n upright|horizontal]", "Dobla el portapapeles por la trayectoria"),
                     new Entry("/komaedit clipboard scale <factor> [nearest|scale2x|scale3x|rotsprite]",
                             "Agranda o encoge el portapapeles sin dientes de sierra (alias portapapeles escalar)"),
-                    new Entry("/komaedit clipboard rotate <grados> [rotsprite|nearest]",
+                    new Entry("/komaedit clipboard rotate <grados> [rotsprite|nearest|scale2x|scale3x]",
                             "Gira el portapapeles cualquier ángulo; escaleras y troncos giran con él (alias girar)"),
                     new Entry("/komaedit clipboard restore", "Vuelve al portapapeles de antes del último escalado o giro"),
                     new Entry("/komaedit gradient preset <paleta>", "Degradado de paleta sobre la selección"),
@@ -239,7 +239,7 @@ public final class HelpTopics {
                             "Ejemplo: vela suave entre tres curvas, de 2 de grosor y con piezas")
             )),
             new Topic("terrain", "Terraformado", List.of("terreno", "terraformar", "rampa", "rio", "canon",
-                    "relieve", "relief", "paint", "sellos", "heightmap"), List.of(
+                    "relieve", "relief", "paint", "sellos", "heightmap", "cordillera", "costa", "valle"), List.of(
                     new Entry("/komaedit pincel heightmap <sello> [radio] [altura] [sumar|restar|maximo|aplanar|"
                             + "suavizar] [paleta|auto] [-i intensidad] [-r mirada|azar|grados] [-x variación] "
                             + "[-s semilla] [-k] [-m máscara] [-c neutro] [-p]",
@@ -257,6 +257,10 @@ public final class HelpTopics {
                             "Ejemplo: hierba en lo llano y piedra en lo empinado; mantén el clic derecho y arrastra"),
                     new Entry("/komaedit pincel pintar nevado 12 altura -h montana -k",
                             "Ejemplo: nieve en lo alto con la huella de un sello y la semilla bloqueada"),
+                    new Entry("/komaedit sello capturar [nombre] [descripción…] [-w] [-c categoría] [-r]",
+                            "Guarda la selección como sello propio: sale en la galería, en «Míos», y en el pincel"),
+                    new Entry("/komaedit sello [lista] | borrar <nombre> | describir <nombre> <texto>",
+                            "Los sellos propios del servidor, con su autor"),
                     new Entry("/komaedit terreno sellos [categoría]",
                             "Los 80 sellos de serie por categoría y los PNG de config/komaedit/heightmaps"),
                     new Entry("/komaedit terreno rampa [plano|cono] [ancho] [transición] [paleta] [-t talud] [-u] [-e]",
@@ -264,6 +268,16 @@ public final class HelpTopics {
                     new Entry("/komaedit terreno rio|arroyo|canon|barranco [ancho] [profundidad] [paleta] "
                             + "[-o orilla] [-w laderas] [-t transición] [-f agua|lava|seco] [-n nivel] [-y] [-k] [-e]",
                             "Río o cañón por la trayectoria; el fondo y el agua nunca suben"),
+                    new Entry("/komaedit terreno cordillera [ancho] [altura] [sumar|maximo|aplanar] [paleta] "
+                            + "[-p campana|plano|sube|baja] [-x variación] [-s semilla] [-h sellos] [-r erosión] [-e]",
+                            "Cordillera por la trayectoria: cresta con cumbres, collados y ramales que bajan al pie"),
+                    new Entry("/komaedit terreno costa [ancho] [altura] [paleta] [-l auto|izquierda|derecha] "
+                            + "[-f agua|seco] [-x] [-s] [-h] [-r] [-e]",
+                            "Acantilado a un lado de la trayectoria, con calas, farallones y el mar al otro"),
+                    new Entry("/komaedit terreno valle [ancho] [hondura] [v|u|canon] [paleta] [-f agua|seco] [-x] [-s] "
+                            + "[-h] [-r] [-e]", "Valle en V, glaciar en U o cañón escalonado que sigue la curva"),
+                    new Entry("/komaedit terreno cordillera 120 50 -s 7",
+                            "Ejemplo: una sierra de 120 bloques de ancho con cumbres de 50"),
                     new Entry("/komaedit terreno erosion hidraulica|termica|completa [iteraciones] [fuerza] [paleta] "
                             + "[-a ángulo] [-s semilla] [-m máscara] [-e]", "Erosión física de la selección"),
                     new Entry("/komaedit pintar [paleta] [pendiente|altura|ruido|huella|natural] [fuerza] [banderas]",
@@ -336,7 +350,7 @@ public final class HelpTopics {
                             "Liga un pincel al objeto de la mano (alias ezbrush): paletteshift, gradient, "
                                     + "gradientstroke, petalpainter, place, scatter, array, tree, rock, biome, "
                                     + "heightmap, stamp, sculpt, paint, zone y retocar"),
-                    new Entry("/komaedit pincel gradient ##Magma 8 tapered linear bezier 0.5 -p",
+                    new Entry("/komaedit pincel gradient ##Magma 8 tapered 0.5 -p",
                             "Ejemplo: degradado con holograma; -p deja verlo antes de aplicarlo"),
                     new Entry("/komaedit pincel aplicar|cancelar", "Aplica o descarta el holograma del pincel"),
                     new Entry("/komaedit pincel quitar", "Quita el pincel del objeto de la mano"),
@@ -513,6 +527,12 @@ public final class HelpTopics {
                     new Entry("/komaedit blueprint tags <plano> [etiquetas]", "Cambia sus etiquetas (vacío: quitarlas)"),
                     new Entry("/komaedit blueprint share <plano>", "Lo comparte con todo el servidor (servidor/…)"),
                     new Entry("/komaedit blueprint delete <plano>", "Lo borra (alias borrar)"),
+                    new Entry("/komaedit blueprint export <plano|portapapeles|seleccion> [litematic|nbt|schem]"
+                            + " [nombre] [-servidor]", "A tu carpeta schematics, para Litematica o un bloque de"
+                            + " estructura (alias exportar)"),
+                    new Entry("/komaedit blueprint import <archivo> [región]",
+                            "Un .litematic, .nbt o .schem de config/komaedit/imports; enseña antes lo que trae"
+                                    + " (alias importar)"),
                     new Entry("/komaedit pincel stamp <planos|#etiqueta> [radio] [-n %] [-d separación] [-r giro]"
                             + " [-f volteo] [-g apoyar|centro|no]", "Pincel estampar: planos al azar sobre el suelo"),
                     new Entry("/komaedit scatter Bp(T:rocas) SurfaceNormal Random -n 1",
@@ -551,7 +571,8 @@ public final class HelpTopics {
                                     + " todos); -f lo guarda en config/komaedit/exports como .kpack"),
                     new Entry("/komaedit share import <código>", "Enseña lo que trae y lo que choca antes de guardar"),
                     new Entry("/komaedit share import archivo <nombre>",
-                            "Un .kpack (o un .txt con un código) de config/komaedit/imports"),
+                            "Un .kpack (o un .txt con un código) de config/komaedit/imports; un .litematic, .nbt o"
+                                    + " .schem entra como plano"),
                     new Entry("/komaedit share files", "Los archivos que hay para importar (alias archivos)"),
                     new Entry("/komaedit share accept [renombrar|reemplazar|saltar]",
                             "Importa lo enseñado; lo que choca, con otro nombre, sustituyéndolo o sin tocar"),

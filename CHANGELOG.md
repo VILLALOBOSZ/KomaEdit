@@ -2,6 +2,260 @@
 
 ## Unreleased
 
+## 2.1.0 (estable, 2026-12-23)
+
+### Auditoría con un servidor de verdad
+
+La primera que se prueba en marcha: un servidor con WorldEdit y jugadores simulados que ejecutan las órdenes de la documentación, comparan el mundo antes y después y lo deshacen con `//undo`. Casi todos los arreglos llevan su prueba.
+
+- **Lo grave:**
+  - `/komaedit hotbar import` con un código manipulado (150 letras, cabe en el chat) **tumbaba el servidor**, y bastaba el permiso de las barras. Los datos con más de 128 niveles anidados se rechazan.
+  - Una dirección con miles de paréntesis o de signos (`place Cl -k ((((…`), o solo pedir su autocompletado, también lo tumbaba; hacía falta un cliente modificado. Las direcciones tienen tope, y ninguna orden de `/komaedit` ni sus sugerencias puede ya parar el servidor por estar demasiado anidada.
+  - **Un plano importado podía traer carteles que ejecutan órdenes al pulsarlos**, o generadores: el saneado se fiaba del tipo que declaraba el archivo. Ahora manda el bloque que hay en cada posición.
+  - **Pegar con vista previa, con el fantasma o con cualquier edición grande sobre hierba dejaba huecos** y `//undo` no devolvía las plantas: los vecinos se avisaban a mitad de la obra. Ahora se avisan al final, como en WorldEdit, con el mismo presupuesto por tick.
+  - Aceptar una receta compartida con el nombre de un parámetro demasiado largo **expulsaba al jugador cada vez que entraba**, hasta borrar el archivo a mano. No entra, y la que ya estuviera guardada se salta.
+  - Un trabajo con el nombre muy largo (sombrear con un degradado de nueve pasos, `pincel stamp` con ocho planos) expulsaba a quien lo lanzaba. El nombre se recorta.
+  - El juego se cerraba si te expulsaban (o se paraba el servidor) con el menú circular de barras abierto.
+- **Parones y memoria:**
+  - `sel encapsulate` con parte de la zona sin cargar paraba el servidor (26 s con 1000×1000 columnas). Ahora lee por tramos, con barra de progreso y `/komaedit cancel`; en ese caso no valen las máscaras de bioma ni `#current`.
+  - `flowline -s` cargaba un chunk tras otro siguiendo el suelo. La línea acaba donde acaban los chunks cargados, y el chat lo dice.
+  - `sel complement -s` entre dos zonas muy separadas tardaba hasta 25 s. Los chunks sin cargar se saltan enteros.
+  - Los biomas, `flowfield`, `loft`, los tubos muy anchos y un `//expand` enorme sobre un lazo miraban el límite después de calcularlo todo, y podían agotar la memoria. Lo miran antes o en cuanto se pasa, y `/komaedit cancel` los para. Los biomas tienen un máximo de 16 000 000 de celdas aunque no tengas límite.
+  - El lazo paraba el servidor hasta 200 ms seguidos en selecciones grandes. Trabaja a trozos cortos y selecciona lo mismo.
+  - Aceptar un paquete con sellos, listarlos o capturar uno grande lejos de los jugadores ya no para el servidor.
+  - Importar un esquema con miles de bloques que faltan tardaba de 8 s a dos minutos; tarda menos de 1 s. La lista enseña los primeros 40 cambios y cuántos más hay.
+  - `blueprint export seleccion`, `paste` y `rebuild portapapeles` copiaban o giraban todo antes de decir que no cabía. Lo dicen antes.
+  - Los clics de pincel y las acciones con displays tienen un tope por jugador: a mano no se llega, y un cliente modificado ya no puede saturar el servidor con ellos.
+- **Cambiar de dimensión:**
+  - El degradado de selección, «Pintar selección» y un cálculo que acababa justo al cruzar un portal usaban la dimensión nueva. Los dos primeros siguen en la suya; el cálculo se descarta y lo dice.
+  - Retirar o actualizar una instancia del Studio desde otra dimensión borraba allí lo que coincidiera y olvidaba la de verdad. Cada instancia recuerda su dimensión; las guardadas antes se siguen leyendo y avisan una vez si sus bloques no están donde estás.
+  - Los puntos de los pinceles, la separación de «Estampar» y lo agarrado con la supervarita no pasan de una dimensión a otra.
+  - Con `//world` puesto, KomaEdit leía una dimensión y escribía en la otra. Trabaja siempre donde estás; `//world` solo cuenta para las órdenes de WorldEdit.
+- **Datos que se perdían:**
+  - La barra guardada se pisaba con lo que llevaras en supervivencia, tras morir o tras un `/clear`. Solo se guarda sola la que pusiste entera en creativo y sigues llevando.
+  - `notes.json`, `views.json` o las referencias dañadas se perdían con el siguiente cambio. Se apartan como `*.broken-N.json`.
+  - Un cofre o un cartel colocado con el gizmo sobre otro igual se quedaba con el contenido de antes. Se coloca con lo suyo dentro.
+  - Los displays montados en otra entidad no volvían con `//undo` ni se podían duplicar. Vuelven montados, y deshacer «Agrupar» quita el grupo.
+  - Exportar un `.krecipe` pisaba el de otro jugador e importarlo pisaba tu receta. Con el nombre ocupado se usa otro (`casa_2`) y el chat lo dice; se exporta la receta que se ve, aunque no esté guardada.
+  - Si un sello falla a medio guardar, el que había se queda como estaba.
+  - Cortar (Ctrl+X) una selección que no se puede borrar ya no cambia el portapapeles.
+  - Si algún chunk se descargaba antes de acabar un cambio de bioma, se quedaba sin `//undo`. Se deshace entero con uno solo.
+- **Resultado equivocado:**
+  - Los marcos y cuadros de un esquema importado aparecían lejos de su sitio. Salen donde estaban; los planos importados antes hay que volver a importarlos.
+  - `roof -h` en cono, aguja y otros tejados altos sobre plantas pequeñas bajaba el alero hasta el suelo y lo sustituía. Sin `-r` nada se pisa. `roof spire -lados 4` cubre las plantas alargadas y caben tejados de 512×512.
+  - Las piezas de `-w` que asoman de tubos, `loft`, `place`, `array` y `scatter` sustituían el suelo o la pared de al lado. Solo se ponen donde hay aire; al repetir la figura encima con otro material, esas se quedan como estaban.
+  - Envejecer cortaba por la mitad plantas dobles, cañas, enredaderas y cadenas, y bajo el agua dejaba bolsas de aire. Ya no.
+  - `flowfield` daba pocas líneas o ninguna en selecciones finas o en diagonal, y se saltaba columnas en las inclinadas. Salen todas.
+  - La trenza y la red (`engine:exact`) empalman en los recorridos cerrados, y el puente arqueado en curva sale sin huecos.
+  - Aplanar con un sello toca también las columnas de su gris neutro. Capturar uno en el Nether guarda el suelo de la caverna, no el techo; `/komaedit cancel` para la captura, y capturar no corta lo que tuvieras calculando.
+  - `pincel place Clipboard -p` acepta copias que no son una caja, y las paletas largas viajan enteras en un código o un paquete.
+  - La supervarita conserva el alto y los radios al retomar un cilindro o un elipsoide.
+  - El pincel de pintura se para en el límite hasta que sueltas y vuelves a pulsar, y dos toques seguidos no se unen con una línea (con el mod actualizado en el cliente).
+  - La velocidad de vuelo vuelve a ponerse al reaparecer y se quita al perder el permiso.
+  - Una comba que no es un número, un ruido con el mínimo mayor que el máximo y la «cumbre a Y -Infinity» de un terreno que no cambia nada: los dos primeros avisan y la última ya no sale.
+- **Permisos y vista previa:**
+  - `place "Cl"`, `array` y `scatter` con la estructura entre comillas no pedían `komaedit.clipboard`. Lo piden siempre.
+  - Al compartir sellos cuentan sus permisos de administrar, de tope y el del pincel de relieve.
+  - `palette place` y los carteles de `retocar encerar` respetan `-v` y «previsualizar siempre»; el cobre y los carteles se deshacen con un solo `//undo`.
+- **Studio y cliente:**
+  - Al cambiar de servidor podía seguir en pantalla lo del anterior: contornos, regla, notas, planos, permisos. Se limpia todo de una vez.
+  - Con el nombre de un sello a medio escribir, **Guardar preset** capturaba un sello. Guarda el preset.
+  - En el historial del mundo, la fila pulsada queda como lo último hecho, y un doble clic hace lo mismo que uno.
+  - El ojo de vista previa de las figuras cuenta también con **Colocar con gizmo** en «Con -v» o en «Nunca» (hace falta el mod nuevo en los dos lados).
+  - **Colocar plano** coloca el elegido aunque el filtro lo esconda, y **Volver** conserva el sitio si el servidor no deja el salto.
+  - Los textos que empiezan por `-` o acaban en `\` se escriben tal cual.
+  - Mover un display con las flechas y elegir otro enseguida ya no pierde el movimiento.
+  - Mayús o Ctrl con «Agacharse» o «Correr» en **Alternar** ya no te dejan agachado o corriendo.
+  - **Valores de serie** y **Hecho** caben siempre en los ajustes, y la lista de 17 a 30 puntos, en su tarjeta.
+  - Pintar por altura avisa si falta una de las dos, y un ajuste mal escrito que no se ve ya no bloquea su tarjeta.
+  - Un tirón del servidor ya no cancela la subida de un esquema.
+- **Para desarrollar:** `./gradlew runServer` arranca. Fuera el código del antiguo pincel de figuras, que no se podía usar, y un cambio obligatorio al dibujado de Minecraft que ya no servía.
+- **Lo que cuesta:** avisar a los vecinos al final alarga las ediciones grandes entre un 3 y un 5 % (320 000 bloques: de 212 a 219 ticks).
+- **Sin probar dentro del cliente de Minecraft:** lo del Studio, el ratón y el menú de barras va solo con pruebas automáticas.
+
+### Auditoría del cliente y de lo que ve el jugador
+
+Repaso del Studio etapa por etapa y tarjeta por tarjeta con las maquetas reales (854×480 con GUI 2, 1080p con GUI 4, 3 y 2, en español e inglés), del dibujo en el mundo, la entrada, el ciclo de vida del cliente, los idiomas, los mensajes y la ayuda. Cada arreglo lleva su prueba.
+
+- **Nada se corta en el Studio** (lo que dejó el #97): una fila reparte su ancho entre la etiqueta y su valor (en ‹ valor ›, según la opción más larga, así las flechas no se mueven) y, si no caben juntos, pasa a **dos líneas** con la etiqueta arriba: «Nivel del agua ‹ Arriba del todo ›», «Muros y hastiales · El de los muros», «Paso al mover», «Pendiente del primer tramo», «Fuente ‹ Sans (Lato Bold) ›», «A lo largo ‹ La de cada relieve ›»… Igual las filas numéricas, las de bloque y los interruptores en compacto. El centro de la simetría, «elige un plano» y los biomas que faltan van en las líneas que haga falta; la descripción de la figura, entera. `StudioTextsFitTest` recorre cada tarjeta y etapa a los cuatro tamaños en los dos idiomas sin admitir ningún «…» (52 cortados en español y 34 en inglés antes).
+- **Redimensionar la ventana con el Studio abierto** ya no lo deja sin responder: Minecraft rehace la pantalla con cada cambio de tamaño y cada vez se mandaban la captura de trayectoria y la receta, hasta agotar el freno de los botones del servidor («Vas demasiado deprisa»). La pantalla de vistas pedía el catálogo igual. Al volver al Studio desde Referencias se abre otra vez (con su captura de trayectoria).
+- **Mensajes sin textos de Java** (lo que dejó el #95): `FailureReason` es el motivo común de las órdenes y de los ~24 servicios que decían «mensaje o nombre de la clase» (la cola, la vista previa, el fantasma, los pinceles, los planos, compartir, las capacidades —«Error: NullPointerException»—, el terreno, las imágenes…). Lo inesperado: «Fallo inesperado de KomaEdit: avisa a un admin» y el detalle al registro; el límite de WorldEdit con su número y cómo subirlo. Un esquema dañado de la carpeta de WorldEdit (`Schematic(N:…)`, `place Schematic`) lo dice así, sin «Not in GZIP format».
+- **Plurales:** «Falta 1 punto», «Construir · falta 1 punto», «1 punto», «1 bloque», «1 cambio», «1 elegido» (antes «Faltan 1 puntos»…).
+- **Estados vacíos:** la Trayectoria sin puntos dice cómo se pone el primero también en compacto; la biblioteca de Planos vacía ya no pide elegir de una cuadrícula que no hay.
+- **Ayuda:** cada entrada de `/komaedit help` existe en el árbol real de órdenes (prueba nueva) y la lista de temas de la documentación tiene los 34 (faltaban siete y se repetían cinco).
+- **Idiomas:** prueba de que ninguna clave sobra y de que cada plural tiene su singular en los dos idiomas.
+- **Memoria del cliente:** las miniaturas del Studio tienen tope (las de las variaciones, por material, crecían sin límite).
+- Maquetas del antes y el después en `docs/renders/auditoria_cliente/` (`KOMAEDIT_CLIENT_AUDIT_RENDER=<carpeta>`). Las del Studio de la documentación siguen iguales píxel a píxel.
+- Nada probado aún dentro de Minecraft.
+
+### Auditoría del servidor: hilos, rendimiento, memoria y ciclo de vida
+
+Repaso entero de lo que corre en otros hilos, lo que cuesta cada tick, lo que se queda en memoria y lo que pasa al arrancar y parar. Cada arreglo lleva su prueba.
+
+- **Lo grave:**
+  - Salir del juego mientras se colocaba tu edición podía **tumbar el servidor**: Fabric avisa de la desconexión desde el hilo de red y KomaEdit cerraba ahí la edición a la vez que el tick la seguía colocando. Todo lo de quien se va corre ahora en el hilo del servidor y, al parar, antes de guardar los mundos.
+  - Cambiar de dimensión mientras se calculaba un tubo, una figura, un generador, un texto o una imagen la colocaba en la dimensión nueva con las coordenadas de la anterior. Ahora se descarta con un aviso, igual que el **[Construir]** pendiente.
+  - Mirar al horizonte con un pincel de colocación en la mano (o pintando) cargaba y generaba los chunks de más allá de la distancia de visión cada pocos ticks. El rayo se para ahora en el primer chunk sin cargar.
+  - Con un `//rotate` pendiente, cada clic del pincel de colocación (y `place`, kitbash, doblar, el pegado del editor) copiaba el portapapeles entero antes de mirar si cabía. El tamaño se mira antes.
+  - `Schematic(N:…)` leía, descomprimía y recorría del disco hasta 32 archivos en cada clic. Ahora se hace una vez por archivo.
+  - La lectura de una selección más grande que la distancia de visión cargaba y soltaba sus chunks una vez por capa, y podía cargar 32 de golpe. Ahora va chunk a chunk.
+  - Los sellos propios borrados (y los usados de detalle en cordilleras, costas y valles) se quedaban en memoria para siempre, de 1 a 4 MB cada uno.
+- **Varios constructores a la vez:**
+  - Lo ligero (fantasma, pinceles, pintura, lazos, vista previa) va por turnos: el fantasma de un objeto enorme dejaba sin tiempo a los pinceles de los demás.
+  - Una edición pequeña (hasta 50 000 bloques) no espera detrás de las enormes.
+  - Con el motor de cálculo ocupado, un pincel arrastrado llenaba su cola de cálculos ya cancelados y todos recibían «ocupado».
+  - Comprobar la zona al confirmar una vista previa sale del presupuesto del tick.
+  - La pintura rápida y el pincel de pintura vacían lo escrito tick a tick: lo pintado aparece mientras se pinta, sin el tirón al soltar.
+- **Datos y paradas:**
+  - Un sello capturado podía quedarse a medio guardar (el PNG sin su JSON, y sin autor) si hacías otro clic mientras se guardaba.
+  - Escalar o girar el portapapeles ya no pisa un `//copy` hecho mientras calculaba.
+  - Al parar, la cola, la pintura y los biomas se cierran antes de guardar el mundo, y lo que acaba de calcularse ya no se coloca desde otro hilo.
+  - Las paletas, ruidos, selecciones y presets leídos se olvidan al irse el jugador y al cerrar el mundo.
+  - La máscara `#near` de un pincel o de `//gmask` ya no guarda hasta un millón de respuestas (unos 70 MB) mientras dura.
+- **Rendimiento:** la foto del terreno de los pinceles cuesta en la parte de KomaEdit 12,4 ns por bloque en vez de 31,2 (miraba el reloj en cada bloque).
+- Nada probado aún dentro de Minecraft.
+
+### Auditoría de las herramientas: que hagan lo que dicen
+
+Repaso entero de figuras, generadores, terreno, pinceles, colocación, gizmo, planos y capacidades contra lo que dicen la ayuda, las tarjetas y la documentación, con los bordes del mundo, coordenadas negativas, giros y volteos. Cada arreglo lleva su prueba.
+
+- **Lo grave:**
+  - `build "rings(g:-0.75 …)"` (y cualquier figura por estaciones con hueco negativo) se quedaba en un bucle sin fin que llenaba la memoria del servidor.
+  - El terraformado (cráter, restar, río, cañón, erosión) vaciaba columnas por debajo de lo escribible: en un mundo plano quitaba la **bedrock** y abría agujeros al vacío. La bedrock ya no se toca.
+  - Bajar el terreno al pie de un **cortado más alto que la zona leída** (pincel de relieve, río, rampa, relieve por la trayectoria) dejaba una muesca con lo de encima colgando. Esas columnas ya no se tocan.
+  - `pintar -t` en una selección grande, o el pincel `-t` de radio 32, lanzaba `NullPointerException` sin pintar.
+  - `sello capturar` dejaba huecos donde había chunks sin cargar (y leía una columna por tick): ahora los carga.
+  - `scatter` y `array -b` tomaban el fondo del mundo (−64, el suelo del Nether) por superficie y colocaban desde dentro de la bedrock.
+  - Modelado: fundir o hundir el borde de algo que vuela (copa, puente, alero) pintaba el suelo de debajo con su material; `sculpt set shatter <patrón>` rellenaba las grietas de aire.
+  - `noisegen -t` tapaba cada lago con la siguiente entrada de la paleta.
+- **Giros y portapapeles:**
+  - `place`, `scatter`, `array`, sus pinceles y `place -p` giran raíles, bisagras, mitades de puerta y palancas de techo como el gizmo cuando el giro es de 90° o un volteo (lo que dejó el #96).
+  - El portapapeles se usa con su `//rotate` y `//flip` pendientes en `place`/`scatter`/`array Clipboard`, sus pinceles, `ezspline structure`, `bend`, kitbash y el pegado del editor, como en `paste`.
+  - `R:` (`Cl`, `Sc`, `Bp`) y `-c` giran en el sentido de `//rotate` (positivo, de este a sur), como `-revolver`, el pincel con `-p`, `pincel stamp -r` y el gizmo; antes iban al revés.
+  - `scatter -d forward|left|aim` sigue la mirada (era siempre el este).
+  - El centro del portapapeles y de la selección (`place -p` con centro, `scatter -h Active(P:false)`) ya no se mueve un bloque en coordenadas negativas.
+- **Figuras y generadores:** `roof cone|spire -h` llega a la altura pedida (salía unos 3 bloques más baja); los árboles del pincel y de varios puntos conservan el rumbo de `-i grados,rumbo`; `scales`, `spiked_scales`, `hexarmor` y `tiles` funcionan con radio 1–4; `smoothblocks` no pone bloques enteros en los huecos cuando el material no tiene losa; `ezsp 2d Strands` no gira salvo con `-t`; `bend -g` negativo acaba con el final del módulo; `noisegen heightmap|terrain` respeta esferas y otras selecciones no cúbicas; la vidriera `-b` no elige coral vivo; `roof … bamboo_stairs` usa tablones de bambú y no la planta; las imágenes en el techo ya no salen en espejo; `texture flow` acepta `-s`.
+- **Pinceles y capacidades:** las máscaras de pincel con estado (`-m oak_stairs[half=top]`) van a WorldEdit en vez de ignorar el estado, y `-m a;b` parte por el punto y coma; `pintar` sin Huella pinta el borde de las selecciones grandes con la misma fuerza; `surface … -m … -w` no convierte en piezas lo que protege la máscara; el pincel de selección con Ctrl quita también el aire; Extruir, Encoger y Arrastrar de un solo bloque ya no ofrecen un `//undo` que desharía otra cosa; Retocar no gira media cama ni medio cofre doble; `capability option flyspeed` va de ×0,5 a ×20 (`off`, la normal).
+- **Ayuda y documentación:** el ejemplo de `pincel gradient` y la ayuda de `clipboard rotate`; secciones de la vidriera, `surface` y Smoothblocks con sus limitaciones en su sitio; tecla de Planos, fotogramas `k0…k7`/`p1…p6`, figuras que no existían y `#clipboard` en las paletas.
+- Renders del antes y el después en `docs/renders/auditoria_herramientas/` (`KOMAEDIT_AUDIT_RENDER=<carpeta>` y `KOMAEDIT_PLACEMENT_RENDER`).
+- Nada probado aún dentro de Minecraft.
+
+### Auditoría de seguridad, red y archivos
+
+Repaso entero de lo que llega del cliente (los 24 paquetes), de los archivos que no son nuestros y de lo que el servidor manda al cliente. Cada arreglo lleva su prueba.
+
+- **Servidor:**
+  - Una orden de los botones o de la vista previa en vivo que agota la pila al leerse ya no tumba el servidor: se rechaza con «demasiado anidada». Lo mismo al repetirla, al recalcularla o en el pincel de zona.
+  - Copiar y cortar por el paquete del editor respetan el límite por edición y solo leen chunks cargados. Cortar pide también `komaedit.build`.
+  - Freno para lo pesado del editor (deshacer, copiar, el área mágica…) y para el estado de herramientas del Studio.
+  - Las miniaturas de sellos propios no se leen dos veces y tienen tope.
+- **Archivos que entran:**
+  - El saneado de planos limpia también los objetos que no dicen su cantidad.
+  - La paleta corregida se escribe aunque no se junte ninguna entrada.
+  - Un `.schem` de una versión más nueva cumple los topes de tamaño, paleta, datos y entidades.
+  - El `.schematic` de MCEdit se mide antes de dárselo a WorldEdit.
+  - Los PNG de sellos se leen sin descomprimir sus textos.
+  - La expresión de `Schematic(N:…)` tiene un tope de trabajo.
+  - Un paquete con datos muy anidados se rechaza con mensaje.
+  - Un `.schem` que no trae sus bloques no reserva memoria para ellos.
+- **Permisos:**
+  - Los paquetes del cliente piden acceso a KomaEdit como las órdenes: capacidades, displays, lazo, vistas, barras, pincel y Pegar código.
+  - Cada clic de pincel pide el permiso de ese pincel.
+  - Con `rootPermissionGrantsAll`, un paquete de permisos ya no da todo; solo `komaedit.use`, como decía la documentación.
+- **Cliente** (frente a un servidor malicioso):
+  - Las guías de alineación y de simetría rotas no se dibujan.
+  - Las vistas previas y los fantasmas a medias tienen tope de memoria y de secciones.
+  - Los giros del fantasma solo se recuerdan para estados que existen.
+  - Las miniaturas no pedidas, o con un PNG enorme, se ignoran.
+  - El código de barras solo va al portapapeles tras pulsar **Exportar**.
+  - El cliente guarda como mucho 8 192 notas.
+  - Los nombres de descarga `com¹`…`lpt³` se rechazan.
+- Documentado: WorldEdit-Fabric concede por su cuenta los nodos que no conoce cuando no hay gestor de permisos (`cheat-mode`, `creative-enable`, operadores de cualquier nivel).
+
+### Auditoría de datos, guardado y deshacer
+
+- **`//undo` con una edición de KomaEdit a medias.** La cola de edición, la reconstrucción y los biomas solo entran en el historial de WorldEdit al acabar. Un `//undo` (o deshacer en el Studio, pensando en la que se coloca) deshacía la edición de antes y, al acabar la nueva, WorldEdit borraba lo que se podía rehacer: la de antes se perdía y el mundo quedaba mezclado. Ahora `//undo`, `//redo`, `/undo`, `/redo` y los botones del Studio esperan y dicen por qué (espera a que acabe o párala con `/komaedit cancel`). Un trazo de pintar abierto se cierra antes, así deshacer quita justo ese trazo.
+- **Reconstrucción tras una caída.** Los cofres, barriles y carteles volvían con lo leído al empezar: si alguien sacaba objetos entre la lectura y el vaciado (o una tolva los metía), tras la caída se duplicaban o se perdían. Cada bloque con datos se apunta ahora en `<id>.taken` antes de quitarlo y vuelve con eso.
+- **Cancelar una reconstrucción y caerse.** La marca de deshacer se escribía en el hilo de la reconstrucción, que podía estar ordenando la obra de otro jugador; si el servidor se caía entretanto, al arrancar se levantaba la obra que se estaba cancelando. Ahora se escribe al momento.
+- **Parar el servidor mientras se ordena una obra enorme.** Si ordenarla tardaba más que la espera al parar (30 s), su archivo se escribía después y la obra se levantaba en el siguiente arranque sin haberla empezado. Ahora se borra.
+- **Paletas, ruidos, selecciones y presets de árboles y rocas de una versión más nueva** (al volver de una prerelease a la estable): guardar o borrar uno reescribía el archivo sin lo que esta versión no entiende. Ahora se usan pero no se cambian hasta actualizar.
+- **Planos sin miniatura.** Guardar uno sin miniatura (compartir uno que no la tenía) dejaba la copia de la anterior y, al arrancar, la recuperación la volvía a poner.
+
+### Sellos sacados del mundo y relieve a lo largo de la trayectoria
+
+- **Sellos propios del mundo.** Un trozo de terreno que te gusta se guarda como sello con `/komaedit sello capturar [nombre] [descripción…]` o, en **Estampar relieve**, con **Guardar la selección como sello**. Lee la altura del suelo de cada columna (sin troncos, hojas ni plantas y, si no se pide `-w`, sin el agua), la suaviza sin apartarse medio bloque de lo leído para que al escalarlo no salgan escalones, recorta el nivel base del borde, funde el borde y lo guarda en 16 bits con sus proporciones de verdad (lo que sube y lo que hunde). La lectura va repartida entre ticks y el cálculo en un worker.
+  - Son del servidor, con su autor, en `config/komaedit/heightmaps/` (PNG y JSON), junto a los PNG puestos a mano. Topes: 200 por servidor, 40 por jugador y 512 × 512 columnas por sello.
+  - Salen en la galería, en la pestaña nueva **Míos**, con miniatura (con los colores de la categoría que se elige por lo que había arriba), buscador (también por autor), favoritos y descripción; la altura natural y la paleta automática son las suyas.
+  - `sello`, `sello describir` y `sello borrar`; viajan en los `.kpack` como `sello:<nombre>` (el PNG se lee y se vuelve a escribir al llegar).
+  - Permisos `komaedit.stamps.capture` (intermedio), `komaedit.admin.stamps` y `komaedit.limit.stamps` (admin).
+- **Cordilleras, costas y valles por la trayectoria.** `/komaedit terreno cordillera|costa|valle` y la tarjeta **Trazar relieve** (también en **Usar con** de la etapa Trayectoria):
+  - **Cordillera:** cresta seguida con cumbres y collados, ramales y costillas que bajan al pie, y un pie tendido que se funde con el terreno; baja al acercarse a los extremos.
+  - **Costa:** acantilado a un lado de la línea con calas, barranqueras, canchal y farallones, y el mar al otro (solo donde no se escapa); la tierra va sola donde ya es más alto.
+  - **Valle:** en V, en U o cañón escalonado, con el fondo que siempre baja, valles laterales colgados y, si se pide, un río.
+  - Ajustes de ancho, altura, perfil a lo largo, variación con semilla, familia de sellos para el detalle, modo de mezcla (sumar, máximo, aplanar), erosión y paleta. Es un campo continuo sobre la curva, sin estampar por trozos: no hay costuras ni en las curvas cerradas. Vista previa, confirmación de lo grande, `-e`, un `//undo` y `/komaedit cancel` como el resto del terraformado.
+  - Permisos `komaedit.build.terrain.range`, `.terrain.coast` y `.terrain.valley` (intermedio).
+- **Tras revisar los renders:**
+  - **Costa.** El acantilado ya no es una presa: cabos altos y tramos bajos hasta las calas, una orilla que entra y sale y farallones distintos (agujas, torres anchas, un arco caído, cascotes). Abajo, rocas y una playa en cada cala; arriba, sin pretil.
+  - **Mar de la costa.** Se llena justo lo que queda encerrado: el nivel nunca pasa del punto más bajo del borde. Si no cabe, el chat lo dice y no pone «con mar».
+  - **Valle en V.** Barrancos dendríticos con espaciado, largo, hondura y rumbo distintos, y embudo en los extremos. Se quitan las costillas paralelas, que venían de dos sitios:
+    - la punta de cada tramo del cauce, con el lecho más bajo, mordía el anterior;
+    - la erosión abría surcos a la misma distancia en una ladera lisa (ahora va por manchas).
+  - **Valle en U.** Las paredes suben a hombros y crestas de altura cambiante, con la pendiente variando a lo largo, conos de derrubios al pie de cada canal y valles colgados más anchos. La paleta `glaciar` ya no salpica hielo suelto por las paredes.
+  - **Cordillera.** Vertientes asimétricas que cambian de lado, ramales más largos, lomas sueltas en el pie y una caída con ruido: ya no hay anillos concéntricos. Sobre terreno irregular, el pie se suma a los bultos que había, también con `maximo`, y la erosión solo va donde la forma cambia de verdad.
+  - **Pintura.** Solo se repinta lo que cambia de naturaleza: paredes, lo que sube mucho y el lecho. Lo tendido conserva su suelo, con una frontera tramada.
+  - **Studio.** La descripción de un sello de «Míos» ya no se sale de la columna ni pisa la barra de desplazamiento.
+- Renders de los dos (`KOMAEDIT_LANDFORM_RENDER=<carpeta>`) y maquetas del Studio nuevas; `KOMAEDIT_STUDIO_MOCKUPS_ONLY=<texto>` pinta solo las maquetas que lo llevan en el nombre.
+- Nada probado aún dentro de Minecraft.
+
+### Planos en .litematic y estructuras .nbt
+
+La biblioteca de planos y Compartir entre servidores solo leían y escribían `.schem` y `.schematic`. Ahora entran y salen también los `.litematic` de Litematica y las estructuras `.nbt` de Minecraft, leídos y escritos por KomaEdit (sin depender de Litematica ni usar su código).
+
+- **Exportar** un plano, el portapapeles o la selección: `/komaedit blueprint export <plano|portapapeles|seleccion> [litematic|nbt|schem] [nombre] [-servidor]`, o **Exportar** en la tarjeta del plano, con el formato a la vista al lado (`‹ .litematic ›`, clic o rueda para cambiarlo). Si el cliente tiene KomaEdit, el archivo baja a su carpeta `schematics`, la de Litematica, sin pisar otro. Si no, o con `-servidor`, va a `config/komaedit/exports`. El `.litematic` sale en la versión 7 del formato, con nombre, autor, descripción, tamaño, bloques, fechas y miniatura.
+- **Importar** un `.litematic`, `.nbt`, `.schem` o `.schematic`: desde el Studio (**Importar archivo…** lista «De tu carpeta schematics» y sube el elegido; vacía, dice dónde dejar los archivos), con `/komaedit blueprint import <archivo> [región]` desde `config/komaedit/imports` o con `share import archivo`. Antes de guardar enseña lo que trae y lo que choca, como un paquete.
+- **Varias regiones** de un `.litematic` se juntan en un plano, cada una en su sitio; con `<región>` se importa solo una. Las regiones con tamaño negativo se colocan donde tocan.
+- **Versiones anteriores** pasan por el DataFixer de Minecraft antes de revisarse (estados, datos de bloque y entidades). Los bloques de mods que faltan se cambian por el más parecido y se avisa. Los cofres, carteles y entidades conservan sus datos con las reglas de los planos de otros servidores.
+- **Seguridad:**
+  - Al leer se cortan el tamaño descomprimido, el anidamiento, las regiones, la paleta, los datos de bloque y las entidades antes de reservar memoria. Un archivo roto o hecho a mala idea se rechaza con un mensaje claro.
+  - Solo se lee de `config/komaedit/imports` y de lo que sube el jugador. Una subida cuenta como importación desde el primer trozo, tiene un ritmo máximo, y el servidor junta pocas a la vez entre todos los jugadores, con un tope de memoria.
+  - El cliente solo guarda en `schematics` lo que el jugador pidió: cada exportación (el botón o la orden escrita) deja bajar un archivo durante 2 minutos, y lo que llega sin pedirlo se descarta sin escribir nada ni avisar.
+  - Los carteles importados pierden además las líneas de antes de 1.20, que el DataFixer deja con sus clics.
+- **WorldEdit** entiende también los `.litematic` y las `.nbt` de su carpeta: `//schem load`, `//schem save … litematic`, `Schematic(N:…)` y `#schemblocks`.
+- La carpeta `config/komaedit/imports` admite nombres con espacios, tildes y paréntesis, y sin extensión prueba las de los esquemas.
+- **Código:** paquete `schematic` (Java puro: `SchematicData`, `LitematicCodec`, `PackedStates`, `StructureCodec`, `SpongeCodec`, `SchematicNbt`, `SchematicLimits`, `SchematicUpgrade`, `SchematicImport`), `share.SchematicPacks`, `blueprint.BlueprintExport`, `FileChunks` (con su `Pool`), `DownloadPermits`, `DownloadInbox`, `BlueprintTransfers`, `worldedit.KomaClipboardFormats` y `client.blueprint.ClientSchematicFiles`.
+- **Pruebas:** `PackedStatesTest` (entradas que cruzan longs comparadas con una referencia bit a bit; paletas de 1, 2, 3, 4, 17 y 300), `LitematicCodecTest`, `StructureCodecTest`, `SpongeCodecTest` (ida y vuelta, tamaños negativos, varias regiones, archivos rotos y bombas), `SchematicUpgradeTest` (con el DataFixer de verdad), `SchematicPacksTest` (un `.litematic` de 1.19.4 con bloques de órdenes, carteles con clics y libros), `FileChunksTest` (con el tope común de envíos y bytes en vuelo), `DownloadInboxTest` (lo no pedido no se junta; una descarga por exportación; caducidad), `BlueprintExportTest` y casos nuevos en `ShareFilesTest` y `StudioShareTest`. Maqueta nueva: `1080p_gui3_planos_importar_es.png`.
+- Nada probado aún dentro de Minecraft ni con Litematica abierto.
+
+### Maquetas del Studio
+
+- La escena del fantasma en vivo (`1080p_gui3_fantasma_vivo_es.png`) buscaba en el pie un texto con las medidas («Árbol roble · giro 0° · 7×19×7») que el pie ya no enseña (van en su tooltip). Fallaba y cortaba las maquetas que van detrás. Ahora busca lo que dice el pie.
+
+### Los botones del Studio ya no echan por spam
+
+- **El fallo (apuntado en el #74 y aplazado en el #102):** cada botón del Studio escribía su orden en el chat, y cada orden suma al antispam de Minecraft, que echa a quien no es OP. Con unos once clics casi seguidos (plantar árboles, añadir puntos, probar presets), un builder sin OP salía expulsado.
+- **Ahora** todo lo que el cliente manda por su cuenta va por un paquete propio (`button_command`), que no cuenta como chat:
+  - Todos los botones del Studio, abrir y cerrar el Studio, las pantallas de notas y vistas, y las teclas de confirmar, descartar, repetir, pegar con el gizmo y la captura de trayectoria.
+  - El servidor ejecuta la misma orden como si se escribiera: los mismos permisos, cuotas, sitio del clic, avisos y errores. Solo acepta órdenes de KomaEdit y lleva un freno por jugador muy por encima de lo que da una mano.
+  - Siguen en el chat lo que escribe el jugador, los botones del propio chat ([confirmar], [corregir]…) y las órdenes del cliente (`/kegui`, `/kedisplay`), que no salen de él.
+- **Versiones mezcladas:** con un servidor anterior, los botones van por el chat como antes, pero el cliente lleva la cuenta del antispam y, antes de que Minecraft eche al jugador, no manda la orden y dice cuánto esperar. Un cliente anterior con un servidor nuevo sigue por el chat.
+- **Pruebas:** `ButtonClicksEndToEndTest` (treinta clics en el Studio de verdad: antes, expulsión al undécimo), `ButtonCommandPermissionsTest` (sin el permiso, la misma negativa que la orden), `ButtonCommandServiceTest`, `ButtonCommandsTest`, `CommandRouterTest`, `ChatSpamGuardTest` y `ChatCommandsAuditTest`, que falla si una orden de chat nueva no pasa por `ButtonCommandClient`.
+- Nada probado aún dentro de Minecraft.
+
+### Cabos sueltos de las auditorías
+
+Se revisaron sobre el código de hoy los 51 hallazgos que dejaron apuntados sin hacer los PR #65, #74, #79, #88 y #94 a #99. Nueve eran fallos o fricciones de uso y se arreglan aquí, cada uno con una prueba que fallaba antes. De los demás, 8 ya estaban arreglados por PR posteriores, 29 se descartan con su motivo y 5 quedan para más adelante. La tabla completa está en el PR.
+
+- **Clic izquierdo, un solo orden.** Las flechas del fantasma, los displays y su gizmo y la imagen de referencia que se edita van ahora antes que la regla, el pincel de la mano y las capacidades, como ya pasaba con el clic derecho. Antes, con la regla o una capacidad puesta no se agarraban las flechas del gizmo, y con una capacidad que rompe, un clic en un display rompía el bloque de detrás. Un clic en el vacío con displays elegidos los suelta solo si nadie más lo quiere. Reparte el clic `LeftClick` (cliente). Prueba: `ClientInputOrderTest`.
+- **Regla: Ctrl+C y Supr ya no hacen dos cosas.** La regla las leía mirando el teclado en cada tick, sin quitárselas a nadie. Con un display elegido, Ctrl+C copiaba el display y además pisaba el portapapeles con las medidas. Con un fantasma, Supr lo quitaba y además borraba los puntos. Ahora van por `KeyboardMixin`, detrás del fantasma, los displays y las referencias. Prueba: `ClientInputOrderTest`.
+- **Editor de displays sin nada elegido: Ctrl+1…6 cambian de casilla.** Antes elegían mover, girar o escalar y se comían la tecla al correr. Prueba: `DisplayRulesTest.withNothingChosenNoKeyIsTheEditors`.
+- **Studio con un fantasma: Ctrl+Retroceso y Ctrl+Supr vuelven a cancelar el trabajo y a limpiar la trayectoria.** Antes solo quitaban el fantasma. `Retroceso` y `Supr` solos lo siguen quitando. Prueba: `GhostRulesTest.keysDoNotStealAnyoneElsesKey`.
+- **Decorar recordado abre el editor de displays.** Al volver al mundo con «Decorar» como herramienta recordada, la tarjeta ofrecía «Cerrar el editor» y un clic en un display no hacía nada. Ahora se abre como al elegirla, una vez por sesión. Prueba: `ToolsPanelTest.aRememberedToolThatWorksInAModeOpensItAgain`.
+- **El Studio mueve al personaje con las teclas de Controles.** Antes eran W, A, S, D, espacio, Mayús y Ctrl fijas, y quien las había cambiado no se movía con el Studio abierto. Solo cuentan las del teclado: los botones del ratón son del Studio. Prueba: `ClientInputOrderTest`.
+- **Nombres de dispositivo de Windows.** Un plano, recorrido o receta llamado `con`, `nul`, `aux`, `prn`, `com1`… o `lpt1`… no se podía guardar en Windows, y el error decía «Función incorrecta». Ahora se rechaza antes de escribir, en cualquier sistema, con «“con” es un nombre reservado de Windows; elige otro». Leer o borrar uno que ya exista sigue valiendo. Prueba: `AtomicStorageTest.aWindowsDeviceNameIsRefusedBeforeWritingAnything`.
+- **Aviso de `terreno pintar`.** El botón [usarla] escribía `/komaedit pintar <paleta> natural` y había que borrar el hueco a mano. Ahora escribe lo que puso el jugador, con `natural` justo detrás de la paleta. Al final no valía: en `pintar`, `-e` lleva valor y se comía la palabra. Prueba: `RenamedCommandsTest.theNewPaintCommandKeepsWhatThePlayerWrote`.
+- **Historial de colocación al parar.** El guardado al parar se escribía en el hilo del servidor. Uno periódico aún en curso podía acabar después y pisarlo con posiciones más viejas, que solo usa el orden `historial` de la reconstrucción. Ahora va a la misma cola de un hilo, detrás de lo anterior. Prueba: `PlacementHistoryTest`.
+- Nada probado aún dentro de Minecraft.
+
 ## 2.0.2 (estable, 2026-10-21)
 
 ### La vista previa en vivo se rehace de verdad

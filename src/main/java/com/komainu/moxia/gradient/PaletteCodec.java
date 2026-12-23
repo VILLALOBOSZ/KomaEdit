@@ -21,7 +21,8 @@ import java.util.zip.Inflater;
 public final class PaletteCodec {
     public static final String PREFIX = "kp1:";
     private static final String VANILLA = "minecraft:";
-    private static final int MAX_DECODED = 16_384;
+    /** De sobra para {@value PaletteSpec#MAX_ENTRIES} bloques con todas sus propiedades. */
+    private static final int MAX_DECODED = 65_536;
 
     private PaletteCodec() {
     }
@@ -82,6 +83,6 @@ public final class PaletteCodec {
         } finally {
             inflater.end();
         }
-        return PaletteSpec.parse(output.toString(StandardCharsets.UTF_8));
+        return PaletteSpec.stored(output.toString(StandardCharsets.UTF_8));
     }
 }

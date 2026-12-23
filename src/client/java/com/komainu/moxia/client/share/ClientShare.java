@@ -1,9 +1,10 @@
 package com.komainu.moxia.client.share;
 
+import com.komainu.moxia.client.ButtonCommandClient;
+import com.komainu.moxia.client.ClientLeave;
 import com.komainu.moxia.share.ShareCodePayload;
 import com.komainu.moxia.share.ShareImportPayload;
 import com.komainu.moxia.share.ShareOfferPayload;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.MinecraftClient;
 
@@ -39,7 +40,7 @@ public final class ClientShare {
                         offer = payload;
                     }
                 }));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(ClientShare::clear));
+        ClientLeave.register("compartir", ClientShare::clear);
     }
 
     /** El Studio va a pedir un código: el que llegue en un rato se copia al portapapeles. */
@@ -72,8 +73,7 @@ public final class ClientShare {
             return true;
         }
         String command = "komaedit share import " + code;
-        if (command.length() < CHAT_LIMIT && client.player != null && client.player.networkHandler != null) {
-            client.player.networkHandler.sendChatCommand(command);
+        if (command.length() < CHAT_LIMIT && ButtonCommandClient.send(client, command)) {
             return true;
         }
         offerExpectedUntil = 0L;
