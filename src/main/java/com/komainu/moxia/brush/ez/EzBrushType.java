@@ -19,6 +19,8 @@ public enum EzBrushType {
     /** Propio de KomaEdit: sello de relieve en escala de grises (paquete {@code terrain}). */
     HEIGHTMAP("heightmap", "Relieve", Set.of('p', 'k'), Set.of('i', 'r', 'm', 'c', 'x', 's'), "relieve", "sello",
             "hm"),
+    /** Propio de KomaEdit: relieve con voladizos, de un mapa de desplazamiento vectorial (paquete {@code vdm}). */
+    VDM("vdm", "Relieve VDM", Set.of('p', 'k'), Set.of('f', 'r', 'x', 's', 'm'), "voladizo", "vd"),
     /** Propio de KomaEdit: planos de la biblioteca al azar (paquete {@code blueprint}). */
     STAMP("stamp", "Estampar", com.komainu.moxia.blueprint.StampSettings.SWITCHES,
             com.komainu.moxia.blueprint.StampSettings.VALUED, "estampar", "planos", "st"),
@@ -72,10 +74,11 @@ public enum EzBrushType {
 
     /**
      * Si el Studio puede cambiar un pincel de este tipo por uno de {@code other} con {@code pincel actualizar}: el
-     * mismo tipo o los dos de la tarjeta Pintar (el modo Natural va por zonas).
+     * mismo tipo, los dos de la tarjeta Pintar (el modo Natural va por zonas) o los dos de Estampar relieve.
      */
     public boolean sameCard(EzBrushType other) {
-        return this == other || Set.of(PAINT, ZONE).contains(this) && Set.of(PAINT, ZONE).contains(other);
+        return this == other || Set.of(PAINT, ZONE).contains(this) && Set.of(PAINT, ZONE).contains(other)
+                || Set.of(HEIGHTMAP, VDM).contains(this) && Set.of(HEIGHTMAP, VDM).contains(other);
     }
 
     public static EzBrushType byId(String input) {
@@ -92,6 +95,6 @@ public enum EzBrushType {
         }
         throw new IllegalArgumentException("Pincel desconocido: " + input
                 + " (paletteshift, gradient, gradientstroke, petalpainter, place, scatter, array, tree, rock,"
-                + " biome, heightmap, sculpt, stamp, paint, zone)");
+                + " biome, heightmap, vdm, sculpt, stamp, paint, zone)");
     }
 }

@@ -2234,6 +2234,11 @@ public final class StudioView {
         }
 
         @Override
+        public com.komainu.moxia.studio.tools.ui.VdmShelf vdms() {
+            return host.vdms();
+        }
+
+        @Override
         public boolean hotbarAutosave() {
             return host.hotbarAutosave();
         }

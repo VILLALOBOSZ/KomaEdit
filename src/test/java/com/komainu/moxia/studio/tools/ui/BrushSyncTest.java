@@ -17,6 +17,7 @@ import com.komainu.moxia.studio.ui.StudioDriver;
 import com.komainu.moxia.studio.ui.StudioStage;
 import com.komainu.moxia.studio.ui.StudioView;
 import com.komainu.moxia.terrain.HeightmapBrush;
+import com.komainu.moxia.vdm.VdmBrush;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -177,6 +178,23 @@ class BrushSyncTest {
                 studio.host.last());
     }
 
+    /** Cambiar de alturas a voladizos en la tarjeta cambia el pincel de la mano: los dos son de la misma tarjeta. */
+    @Test
+    void switchingToOverhangsReachesTheBrush() {
+        StudioDriver studio = studio();
+        ToolCard stamp = ToolCatalog.byId("stamp");
+        studio.view.tools().select(stamp, studio.host);
+        studio.render();
+        studio.click("Al pincel");
+        studio.host.heldTool = "pincel:k3";
+        studio.advance(10);
+        studio.click("Voladizos");
+        studio.advance(10);
+        studio.advance(BrushSync.MIN_INTERVAL_MILLIS);
+        assertEquals("komaedit pincel actualizar vdm penasco 12 100 auto", studio.host.last());
+        assertTrue(EzBrushType.HEIGHTMAP.sameCard(EzBrushType.VDM) && EzBrushType.VDM.sameCard(EzBrushType.HEIGHTMAP));
+    }
+
     private static StudioDriver studio() {
         StudioDriver studio = new StudioDriver(new StudioView(), new FakeStudioHost("es_es", false), 960, 1600);
         studio.host.context = ALL;
@@ -243,6 +261,28 @@ class BrushSyncTest {
                 assertEquals(values.toggle("vertical"), options.has('v'), label);
                 assertEquals(values.text("mask").isEmpty() ? null : values.text("mask"),
                         options.has('m') ? options.flag('m') : null, label);
+            }
+            case String stamp when command.startsWith("komaedit pincel vdm ") -> {
+                VdmBrush.Config config = VdmBrush.parse(EzBrushType.VDM.options(arguments(command,
+                        "komaedit pincel vdm ")));
+                String typed = values.text("vdm_custom").strip();
+                assertEquals(typed.isEmpty() ? values.choice("vdm") : typed, config.name(), label);
+                assertEquals(Math.max(VdmBrush.MIN_RADIUS, values.number("radius")), config.radius(), label);
+                assertEquals(values.number("strength") / 100.0, config.strength(), 1.0E-9, label);
+                assertEquals(values.number("blend") / 100.0, config.blend(), 1.0E-9, label);
+                assertEquals(values.choice("palette").equals("auto") ? null : values.choice("palette"),
+                        config.palette(), label);
+                assertEquals(values.number("variation") / 100.0, config.variation().amount(), 1.0E-9, label);
+                assertEquals(values.toggle("lock_seed"), config.locked(), label);
+                if (values.number("seed") != null) {
+                    assertEquals(values.number("seed").longValue(), config.seed(), label);
+                }
+                assertEquals(switch (values.choice("rotation")) {
+                    case "mirada" -> VdmBrush.Rotation.AIM;
+                    case "azar" -> VdmBrush.Rotation.RANDOM;
+                    default -> VdmBrush.Rotation.FIXED;
+                }, config.rotation(), label);
+                assertEquals(values.text("mask").isEmpty() ? null : values.text("mask"), config.mask(), label);
             }
             default -> {
                 // Con el analizador de opciones del pincel de relieve (el sello en sí lo lee del disco del servidor).

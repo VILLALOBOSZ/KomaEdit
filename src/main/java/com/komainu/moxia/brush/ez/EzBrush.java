@@ -32,6 +32,12 @@ import com.komainu.moxia.shape.Vec3;
 import com.komainu.moxia.terrain.HeightmapBrush;
 import com.komainu.moxia.terrain.StampBrush;
 import com.komainu.moxia.noise.SavedNoises;
+import com.komainu.moxia.sculpt.model.VdmOperation;
+import com.komainu.moxia.terrain.SurfacePalette;
+import com.komainu.moxia.terrain.TerrainBlocks;
+import com.komainu.moxia.vdm.VdmBrush;
+import com.komainu.moxia.vdm.VdmMap;
+import com.komainu.moxia.vdm.VdmService;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.world.biome.BiomeType;
 import com.sk89q.worldedit.world.block.BlockState;
@@ -171,6 +177,7 @@ public abstract sealed class EzBrush {
                 }
                 yield new Relief(config, preview);
             }
+            case VDM -> Vdm.parse(player, options, preview);
             case SCULPT -> Sculpt.parse(player, options);
             case PAINT -> PaintConfig.natural(options)
                     // La superficie natural no es un degradado del pincel: es la orden de pintar la selección,
@@ -889,14 +896,6 @@ public abstract sealed class EzBrush {
             return new Sculpt(settings, material, fill, mask, freshSeed, options.has('n'), options.has('p'));
         }
 
-        private static List<BlockState> states(ResolvedPalette palette) {
-            List<BlockState> states = new ArrayList<>(palette.size());
-            for (int index = 0; index < palette.size(); index++) {
-                states.add(palette.place(index, null, PaletteShift.Kind.FULL));
-            }
-            return states;
-        }
-
         @Override
         public String controls() {
             String right = settings.mode().displayName().toLowerCase(Locale.ROOT);
@@ -938,30 +937,122 @@ public abstract sealed class EzBrush {
                     case ROUGHEN, SHATTER -> pass;
                 };
             }
-            session.run(new ModelOperation(pass, material, fill, cellMask(session.player())));
+            session.run(new ModelOperation(pass, material, fill, cellMask(fixedMask, session.player(), mask)));
+        }
+    }
+
+    /**
+     * Relieve VDM: una forma con voladizos en cada clic, apoyada en la cara pulsada (paquete {@code vdm}). Derecho:
+     * hacia fuera; izquierdo: hacia dentro; F: gira 90°; Mayús+F: semilla nueva.
+     */
+    static final class Vdm extends EzBrush {
+        private final VdmBrush.Config config;
+        private final ModelMaterial material;
+        /** Paleta de superficie y sus bloques, o {@code null}: entonces manda {@link #material}. */
+        private final SurfacePalette surface;
+        private final TerrainBlocks blocks;
+        private final BrushMask fixedMask;
+        private long seed;
+        private int clicks;
+        private int quarter;
+
+        private Vdm(VdmBrush.Config config, ModelMaterial material, SurfacePalette surface, boolean preview) {
+            super(EzBrushType.VDM, config.radius(), preview);
+            this.config = config;
+            this.material = material;
+            this.surface = surface;
+            this.blocks = surface == null ? null : TerrainBlocks.resolve(surface);
+            this.fixedMask = config.mask() == null ? null : BrushMasks.fixed(config.mask());
+            this.seed = config.seed();
         }
 
-        /** La {@code -m} decide qué bloques se pueden quitar o cambiar; lo libre siempre se puede llenar. */
-        private ModelOperation.CellMask cellMask(ServerPlayerEntity player) {
-            if (mask == null) {
-                return ModelOperation.CellMask.ALL;
+        static Vdm parse(ServerPlayerEntity player, BrushOptions options, boolean preview) {
+            VdmBrush.Config config = VdmBrush.parse(options);
+            if (config.mask() != null) {
+                BrushMasks.parse(player, config.mask());
             }
-            BrushMask parsed = BrushMasks.forClick(fixedMask, player, mask);
-            return new ModelOperation.CellMask() {
-                private SnapshotWorld world;
-
-                @Override
-                public void bind(WorldSnapshot snapshot) {
-                    parsed.bind(snapshot);
-                    world = new SnapshotWorld(snapshot);
+            ModelMaterial material = ModelMaterial.SURROUNDING;
+            SurfacePalette surface = null;
+            if (config.palette() != null) {
+                if (SurfacePalette.names(config.palette())) {
+                    surface = SurfacePalette.parse(config.palette());
+                    // «conservar» en un VDM es lo mismo que auto: los bloques de alrededor.
+                    surface = surface.keepsExisting() ? null : surface;
+                } else {
+                    material = ModelMaterial.palette(states(ResolvedPalette.resolve(player, config.palette(), 1)));
                 }
-
-                @Override
-                public boolean allows(WorldSnapshot snapshot, int x, int y, int z, BlockState state, boolean solid) {
-                    return !solid || parsed.matches(world, x, y, z);
-                }
-            };
+            }
+            VdmService.prepare(player, config.name());
+            return new Vdm(config, material, surface, preview);
         }
+
+        /** Al retocar los ajustes en el Studio se queda el giro que llevaba. */
+        @Override
+        public EzBrush adopt(EzBrush previous) {
+            if (previous instanceof Vdm before) {
+                quarter = before.quarter;
+            }
+            return this;
+        }
+
+        @Override
+        public String controls() {
+            return VdmBrush.controls(config, seed, quarter);
+        }
+
+        @Override
+        void handle(EzBrushManager.Session session, BrushInput input) {
+            if (input == BrushInput.SNEAK_SWAP) {
+                seed = ThreadLocalRandom.current().nextInt(1_000_000);
+                clicks = 0;
+                session.info("VDM: semilla nueva " + seed + (config.locked()
+                        ? " (bloqueada: todos los clics saldrán iguales)" : ""));
+                return;
+            }
+            if (input.swap()) {
+                quarter = (quarter + 1) % 4;
+                session.info("VDM: " + (quarter == 0 ? "sin giro de más" : "girado " + quarter * 90 + "° más"));
+                return;
+            }
+            BlockHitResult hit = session.hit();
+            VdmMap map = VdmService.now(session.player(), config.name());
+            var pos = hit.getBlockPos();
+            var side = hit.getSide();
+            session.run(new VdmOperation(VdmBrush.stroke(config, map, pos.getX(), pos.getY(), pos.getZ(),
+                    side.getOffsetX(), side.getOffsetY(), side.getOffsetZ(), session.player().getYaw(), quarter, seed,
+                    clicks++, input.left()), material, surface, blocks,
+                    cellMask(fixedMask, session.player(), config.mask())));
+        }
+    }
+
+    private static List<BlockState> states(ResolvedPalette palette) {
+        List<BlockState> states = new ArrayList<>(palette.size());
+        for (int index = 0; index < palette.size(); index++) {
+            states.add(palette.place(index, null, PaletteShift.Kind.FULL));
+        }
+        return states;
+    }
+
+    /** La {@code -m} decide qué bloques se pueden quitar o cambiar; lo libre siempre se puede llenar. */
+    private static ModelOperation.CellMask cellMask(BrushMask fixed, ServerPlayerEntity player, String mask) {
+        if (mask == null) {
+            return ModelOperation.CellMask.ALL;
+        }
+        BrushMask parsed = BrushMasks.forClick(fixed, player, mask);
+        return new ModelOperation.CellMask() {
+            private SnapshotWorld world;
+
+            @Override
+            public void bind(WorldSnapshot snapshot) {
+                parsed.bind(snapshot);
+                world = new SnapshotWorld(snapshot);
+            }
+
+            @Override
+            public boolean allows(WorldSnapshot snapshot, int x, int y, int z, BlockState state, boolean solid) {
+                return !solid || parsed.matches(world, x, y, z);
+            }
+        };
     }
 
     /**

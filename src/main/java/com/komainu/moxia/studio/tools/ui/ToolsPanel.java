@@ -114,6 +114,11 @@ public final class ToolsPanel {
             return null;
         }
 
+        /** Los VDM de la carpeta del servidor (galería de voladizos), o {@code null} si el servidor no los manda. */
+        default VdmShelf vdms() {
+            return null;
+        }
+
         /** Las barras guardadas del jugador (tarjeta Guardar barras), o {@code null} si el servidor no las manda. */
         default HotbarDeck hotbars() {
             return null;
@@ -684,14 +689,17 @@ public final class ToolsPanel {
         List<ToolParam> others = new ArrayList<>();
         for (ToolParam param : card.params()) {
             if (param.visible(values) && !param.id().equals(ToolUse.PARAM)) {
-                (card.essential(param) ? essentials : others).add(param);
+                boolean shown = card.essential(param) && !(compact && card.foldedWhenCompact().contains(param.id()));
+                (shown ? essentials : others).add(param);
             }
         }
         // Primero el modo (qué hace la herramienta), luego lo que se elige viendo, después el estilo (presets) y los
         // demás ajustes esenciales.
         ToolParam mode = card.modeParam() == null ? null : values.param(card.modeParam());
         if (mode != null && essentials.remove(mode)) {
-            column.section();
+            if (!compact) {
+                column.section();
+            }
             drawParam(ui, column, host, card, mode, info);
         }
         for (ToolParam param : essentials) {
@@ -1145,15 +1153,22 @@ public final class ToolsPanel {
      */
     private void drawGallery(StudioUi ui, Column column, Host host, ToolCard card, ToolParam.Choice choice,
                              boolean compact) {
-        if (card.id().equals("stamp")) {
+        if (choice.id().equals("stamp") && card.id().equals("stamp")) {
             drawStampGallery(ui, column, host, card, choice, compact);
             return;
         }
-        String value = current().choice(choice.id());
-        boolean custom = card.id().equals("stamp") && !current().text("custom").isBlank();
-        String chosenName = custom ? current().text("custom").strip() : host.tr(choice.optionKey(value));
-        List<String> options = choice.options();
-        List<String> labels = options.stream().map(option -> host.tr(choice.optionKey(option))).toList();
+        // Los voladizos llevan detrás los del servidor; el elegido de ellos va por su nombre, en otro ajuste.
+        VdmShelf shelf = choice.id().equals("vdm") ? host.vdms() : null;
+        if (shelf != null) {
+            shelf.refresh(false);
+        }
+        List<String> own = shelf == null ? List.of() : shelf.list();
+        String typed = choice.id().equals("vdm") ? current().text("vdm_custom").strip() : "";
+        String value = typed.isEmpty() ? current().choice(choice.id()) : typed;
+        List<String> options = new ArrayList<>(choice.options());
+        own.stream().filter(name -> !options.contains(name)).forEach(options::add);
+        List<String> labels = options.stream().map(option -> optionLabel(host, choice, option)).toList();
+        String chosenName = optionLabel(host, choice, value);
         GalleryLayout layout = galleryLayout(ui, labels, column.width());
         int perRow = layout.perRow();
         int tile = layout.tile();
@@ -1170,7 +1185,7 @@ public final class ToolsPanel {
             column.section();
         }
         Rect title = column.next(10);
-        if (!current().isDefault(choice.id())) {
+        if (!current().isDefault(choice.id()) || !typed.isEmpty()) {
             ui.fill(new Rect(title.x() - 5, title.y() + 4, 2, 2), ACCENT);
         }
         String caption = label(host, choice).toUpperCase(Locale.ROOT);
@@ -1200,21 +1215,32 @@ public final class ToolsPanel {
                 if (!ui.visible(cell)) {
                     continue;
                 }
-                boolean chosen = option.equals(value) && !custom;
-                StudioImage image = ChoiceThumbnails.get(card.id(), choice.id(), option);
+                boolean chosen = option.equals(value);
+                boolean ofServer = own.contains(option);
+                StudioImage image = ofServer ? shelf.thumbnail(option)
+                        : ChoiceThumbnails.get(card.id(), choice.id(), option);
                 String label = labels.get(index);
-                String description = card.id().equals("stamp") && StampLibrary.descriptions().containsKey(option)
-                        ? "\n" + host.tr("gui.komaedit.tools.option.stamp." + option + ".help") : "";
+                String problem = ofServer ? shelf.problem(option) : null;
+                String description = problem != null ? "\n" + host.tr("gui.komaedit.tools.vdm.unreadable", problem)
+                        : ofServer ? "\n" + host.tr("gui.komaedit.tools.vdm.own", option)
+                        : choice.id().equals("vdm") ? "\n" + host.tr(choice.optionKey(option) + ".help") : "";
                 ui.tile(cell, image, icon(card), layout.names().get(index), chosen)
                         .tooltip(label + description)
+                        .tooltipBelow(cell, row)
                         .group("tools:" + choice.id())
-                        .onReset(() -> set(current().reset(choice.id())))
-                        .onClick(() -> {
-                            ToolValues next = current().with(choice.id(), option);
-                            set(card.id().equals("stamp") ? next.with("custom", "") : next);
-                        });
+                        .onReset(() -> set(typed.isEmpty() ? current().reset(choice.id())
+                                : current().reset(choice.id()).with("vdm_custom", "")))
+                        .onClick(() -> set(!choice.id().equals("vdm") ? current().with(choice.id(), option)
+                                : choice.options().contains(option)
+                                ? current().with(choice.id(), option).with("vdm_custom", "")
+                                : current().with("vdm_custom", option)));
             }
         }
+    }
+
+    /** El nombre de una opción: el traducido, o el del archivo del servidor con espacios. */
+    private static String optionLabel(Host host, ToolParam.Choice choice, String option) {
+        return choice.options().contains(option) ? host.tr(choice.optionKey(option)) : option.replace('_', ' ');
     }
 
     /**
@@ -2093,7 +2119,11 @@ public final class ToolsPanel {
         ToolParam.Choice stamp = (ToolParam.Choice) values.param("stamp");
         ToolParam.Choice mode = (ToolParam.Choice) values.param("mode");
         List<OwnStampSummary> own = host.ownStamps() == null ? List.of() : host.ownStamps().list();
-        String name = custom.isEmpty() ? host.tr(stamp.optionKey(values.choice("stamp")))
+        boolean overhang = TerrainCards.Stamp.overhang(values);
+        String typed = values.text("vdm_custom").strip();
+        String name = overhang ? optionLabel(host, (ToolParam.Choice) values.param("vdm"),
+                typed.isEmpty() ? values.choice("vdm") : typed)
+                : custom.isEmpty() ? host.tr(stamp.optionKey(values.choice("stamp")))
                 : stampLabel(host, stamp, custom, own);
         Integer seed = values.number("seed");
         boolean locked = values.toggle("lock_seed");
@@ -2102,7 +2132,9 @@ public final class ToolsPanel {
                 : "gui.komaedit.tools.stamp.footer.seed_random")
                 : host.tr(locked ? "gui.komaedit.tools.stamp.footer.seed_locked_number"
                 : "gui.komaedit.tools.stamp.footer.seed", seed);
-        return name + " · " + host.tr(mode.optionKey(values.choice("mode"))) + " · " + seedText;
+        String how = overhang ? host.tr("gui.komaedit.tools.vdm.footer", values.formatted("blend"))
+                : host.tr(mode.optionKey(values.choice("mode")));
+        return name + " · " + how + " · " + seedText;
     }
 
     /** «Donde haces clic» o, tras un clic en el mundo, en qué bloque («Clic en 12, 64, -30»). */

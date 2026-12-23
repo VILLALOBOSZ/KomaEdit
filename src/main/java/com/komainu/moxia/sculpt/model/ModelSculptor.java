@@ -1,6 +1,5 @@
 package com.komainu.moxia.sculpt.model;
 
-import java.util.ArrayDeque;
 import java.util.Arrays;
 
 /**
@@ -67,8 +66,8 @@ public final class ModelSculptor {
                 yield before;
             }
         };
-        boolean skin = settings.mode() != ModelMode.SHATTER;
-        return materials(grid, before, after, cracks, added, fill, skin);
+        return materials(grid, before, after, cracks, added, fill,
+                settings.mode() == ModelMode.SHATTER ? 0 : Integer.MAX_VALUE);
     }
 
     /**
@@ -81,7 +80,7 @@ public final class ModelSculptor {
             before[index] = grid.material[index] != ModelGrid.FREE;
         }
         boolean[] after = blurThreshold(grid, settings, before, threshold, true, true);
-        return materials(grid, before, after, null, added, MaterialChooser.AIR, true);
+        return materials(grid, before, after, null, added, MaterialChooser.AIR, Integer.MAX_VALUE);
     }
 
     // ------------------------------------------------------------------------------------------------ Esculpir
@@ -339,8 +338,9 @@ public final class ModelSculptor {
 
     // ------------------------------------------------------------------------------------------------ Materiales
 
-    private static Result materials(ModelGrid grid, boolean[] before, boolean[] after, boolean[] cracks,
-                                    MaterialChooser added, MaterialChooser fill, boolean skin) {
+    /** @param skin cuántos bloques puede bajar la capa de arriba con el terreno que se hunde (0: no baja) */
+    static Result materials(ModelGrid grid, boolean[] before, boolean[] after, boolean[] cracks,
+                            MaterialChooser added, MaterialChooser fill, int skin) {
         int[] result = grid.material.clone();
         int[] nearest = null;
         int addedCount = 0;
@@ -384,8 +384,8 @@ public final class ModelSculptor {
                 addedCount++;
             }
         }
-        if (skin) {
-            replacedCount += lowerSkin(grid, before, after, result);
+        if (skin > 0) {
+            replacedCount += lowerSkin(grid, before, after, result, skin);
         }
         return new Result(grid, result, addedCount, removedCount, replacedCount);
     }
@@ -395,7 +395,7 @@ public final class ModelSculptor {
      * debajo toma su material: el terreno baja con su piel en vez de dejar tierra o piedra al aire. Solo en
      * vertical y solo en bloques que la máscara deja tocar.
      */
-    private static int lowerSkin(ModelGrid grid, boolean[] before, boolean[] after, int[] result) {
+    private static int lowerSkin(ModelGrid grid, boolean[] before, boolean[] after, int[] result, int deepest) {
         int replaced = 0;
         for (int index = 0; index < before.length; index++) {
             if (!before[index] || after[index]) {
@@ -413,7 +413,7 @@ public final class ModelSculptor {
             while (below >= grid.minimumY && before[grid.index(x, below, z)] && !after[grid.index(x, below, z)]) {
                 below--;
             }
-            if (below < grid.minimumY) {
+            if (below < grid.minimumY || y - below > deepest) {
                 continue;
             }
             int target = grid.index(x, below, z);
@@ -469,15 +469,16 @@ public final class ModelSculptor {
     static int[] nearestMaterial(ModelGrid grid) {
         int[] nearest = new int[grid.size()];
         Arrays.fill(nearest, -1);
-        ArrayDeque<Integer> queue = new ArrayDeque<>();
+        int[] queue = new int[nearest.length];
+        int written = 0;
         for (int index = 0; index < nearest.length; index++) {
             if (grid.material[index] != ModelGrid.FREE) {
                 nearest[index] = grid.material[index];
-                queue.add(index);
+                queue[written++] = index;
             }
         }
-        while (!queue.isEmpty()) {
-            int index = queue.poll();
+        for (int read = 0; read < written; read++) {
+            int index = queue[read];
             int x = grid.x(index);
             int y = grid.y(index);
             int z = grid.z(index);
@@ -491,7 +492,7 @@ public final class ModelSculptor {
                 int next = grid.index(nx, ny, nz);
                 if (nearest[next] < 0) {
                     nearest[next] = nearest[index];
-                    queue.add(next);
+                    queue[written++] = next;
                 }
             }
         }

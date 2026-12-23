@@ -201,6 +201,14 @@ public abstract class ToolCard {
         return chosen.isEmpty() ? !ADVANCED.contains(param.id()) : chosen.contains(param.id());
     }
 
+    /**
+     * Los esenciales que en una pantalla pequeña pasan a «Más ajustes» para que lo demás quepa sin desplazarse: solo
+     * los que ya valen de serie.
+     */
+    public Set<String> foldedWhenCompact() {
+        return Set.of();
+    }
+
     private static final Set<String> ADVANCED = Set.of("mask", "seed", "variation");
 
     /**

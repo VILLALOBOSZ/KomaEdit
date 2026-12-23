@@ -63,6 +63,7 @@ class CompactModeTest {
             List<String> cases = new java.util.ArrayList<>(ESSENTIAL);
             TOUCH_UPS.forEach(mode -> cases.add("touchup:touch=" + mode));
             cases.add("paint:gradient=natural:use=selection");
+            cases.add("stamp:relief=voladizos");
             for (String id : cases) {
                 StudioDriver studio = studio(screen[0], screen[1]);
                 ToolCard card = ToolCatalog.byId(id.split(":")[0]);

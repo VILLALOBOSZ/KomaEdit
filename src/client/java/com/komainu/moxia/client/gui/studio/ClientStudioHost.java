@@ -402,6 +402,11 @@ public final class ClientStudioHost implements StudioHost {
         return com.komainu.moxia.client.terrain.ClientStampCatalog.SHELF;
     }
 
+    @Override
+    public com.komainu.moxia.studio.tools.ui.VdmShelf vdms() {
+        return com.komainu.moxia.client.terrain.ClientVdmCatalog.SHELF;
+    }
+
     private static final Blueprints BLUEPRINTS = new Blueprints() {
         @Override
         public boolean received() {

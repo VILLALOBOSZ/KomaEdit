@@ -19,6 +19,8 @@ import com.komainu.moxia.roof.RoofSettings;
 import com.komainu.moxia.roof.RoofWorld;
 import com.komainu.moxia.studio.tools.ui.PaintPreview;
 import com.komainu.moxia.studio.tools.ui.StampPreview;
+import com.komainu.moxia.vdm.VdmLibrary;
+import com.komainu.moxia.vdm.VdmMap;
 
 import java.awt.image.BufferedImage;
 import java.util.Collections;
@@ -64,8 +66,8 @@ public final class ChoiceThumbnails {
     private static final int SPRUCE = 0x5E8F5E;
     private static final int BIRCH = 0x80A755;
     /** Colores del mundo que no salen de la tabla de bloques: el suelo bajo árboles y rocas y el cristal. */
-    private static final int DIRT = 0x7A5A3A;
-    private static final int GRASS = 0x6E9A3E;
+    static final int DIRT = 0x7A5A3A;
+    static final int GRASS = 0x6E9A3E;
     private static final int GLASS = 0xA9C9D9;
     /** Un bloque sin color medido. */
     private static final int UNMEASURED = 0x8A8A8A;
@@ -84,7 +86,7 @@ public final class ChoiceThumbnails {
     /** Si la opción tiene miniatura: árboles, tejados, rocas y sellos. */
     public static boolean supports(String card, String param) {
         return switch (card + "/" + param) {
-            case "tree/species", "roof/type", "rock/type", "stamp/stamp", "paint/stamp",
+            case "tree/species", "roof/type", "rock/type", "stamp/stamp", "stamp/vdm", "paint/stamp",
                  "paint/paint_palette" -> true;
             default -> false;
         };
@@ -97,6 +99,15 @@ public final class ChoiceThumbnails {
         }
         String key = "choice/" + card + "/" + param + "/" + option;
         return cached(key, () -> render(key, card, param, option));
+    }
+
+    /** La miniatura de un VDM del servidor, o {@code null} mientras se pinta. */
+    public static StudioImage vdm(String id, VdmMap map) {
+        String key = "choice/stamp/own_vdm/" + id;
+        return cached(key, () -> {
+            int[] pixels = voxels(VdmThumbnails.grid(map));
+            return StudioImage.of(key, SIZE, SIZE, () -> pixels);
+        });
     }
 
     /**
@@ -134,7 +145,8 @@ public final class ChoiceThumbnails {
             case "tree" -> voxels(tree(option));
             case "roof" -> voxels(roof(option));
             case "rock" -> voxels(rock(option));
-            case "stamp" -> StampPreview.argb(option, SIZE);
+            case "stamp" -> param.equals("vdm") ? voxels(VdmThumbnails.grid(VdmLibrary.get(option)))
+                    : StampPreview.argb(option, SIZE);
             case "paint" -> param.equals("stamp") ? PaintPreview.footprint(option, SIZE)
                     : PaintPreview.palette(option, SIZE);
             default -> new int[0];

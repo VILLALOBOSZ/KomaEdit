@@ -128,6 +128,7 @@ public final class FakeStudioHost implements StudioHost {
     public List<ProceduralInstanceSummary> instances = new ArrayList<>();
     public final FakeBlueprints blueprints = new FakeBlueprints();
     public final FakeOwnStamps ownStamps = new FakeOwnStamps();
+    public final FakeVdms vdms = new FakeVdms();
     public Consumer<String> picker;
     /** Lo que hay en el portapapeles. */
     public String clipboard = "";
@@ -541,6 +542,41 @@ public final class FakeStudioHost implements StudioHost {
     @Override
     public com.komainu.moxia.studio.tools.ui.OwnStampShelf ownStamps() {
         return ownStamps;
+    }
+
+    @Override
+    public com.komainu.moxia.studio.tools.ui.VdmShelf vdms() {
+        return vdms;
+    }
+
+    /** Los VDM de un servidor de mentira. */
+    public static final class FakeVdms implements com.komainu.moxia.studio.tools.ui.VdmShelf {
+        public final List<String> names = new ArrayList<>();
+        public final Map<String, StudioImage> thumbnails = new LinkedHashMap<>();
+        public final Map<String, String> problems = new LinkedHashMap<>();
+        public final java.util.Set<String> asked = new java.util.LinkedHashSet<>();
+        public int refreshes;
+
+        @Override
+        public List<String> list() {
+            return names;
+        }
+
+        @Override
+        public StudioImage thumbnail(String name) {
+            asked.add(name);
+            return thumbnails.get(name);
+        }
+
+        @Override
+        public String problem(String name) {
+            return problems.get(name);
+        }
+
+        @Override
+        public void refresh(boolean force) {
+            refreshes++;
+        }
     }
 
     /** Sellos propios de mentira, con su relieve para pintar la miniatura. */

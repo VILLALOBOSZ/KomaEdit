@@ -74,6 +74,7 @@ public final class BrushCommands {
                 case BIOME -> new String[]{"cherry_grove", "snowy_plains", "desert", "8", "16", "-v", "-m",
                         "grass_block"};
                 case HEIGHTMAP -> heightmapExamples();
+                case VDM -> vdmExamples(remaining);
                 case STAMP -> stampExamples(context.getSource());
                 case SCULPT -> sculptExamples(remaining);
                 case PAINT -> paintExamples(remaining);
@@ -153,6 +154,19 @@ public final class BrushCommands {
         examples.addAll(java.util.List.of("12", "16", "sumar", "restar", "maximo", "aplanar", "suavizar", "auto"));
         examples.addAll(com.komainu.moxia.terrain.SurfacePalette.presets().keySet());
         examples.addAll(java.util.List.of("-i", "-r", "mirada", "azar", "-x", "60", "-s", "-k", "-m", "-c", "-p"));
+        return examples.toArray(String[]::new);
+    }
+
+    /** Sugerencias del pincel VDM: las formas que hay y, detrás del nombre, números, paletas y banderas. */
+    private static String[] vdmExamples(String remaining) {
+        if (!remaining.contains(" ")) {
+            return com.komainu.moxia.vdm.VdmService.catalog().names().toArray(String[]::new);
+        }
+        java.util.List<String> examples = new java.util.ArrayList<>(java.util.List.of("12", "16", "24", "100", "150",
+                "auto", "stone,andesite,tuff"));
+        examples.addAll(com.komainu.moxia.terrain.SurfacePalette.presets().keySet());
+        examples.addAll(java.util.List.of("-f", "60", "-r", "mirada", "azar", "90", "-x", "0", "-s", "-k", "-m",
+                "#solid", "-p"));
         return examples.toArray(String[]::new);
     }
 
@@ -311,7 +325,7 @@ public final class BrushCommands {
         var brush = id == null ? java.util.Optional.<EzBrush>empty() : EzBrushManager.brush(player.getUuid(), id);
         if (brush.isEmpty()) {
             feedback(context, Text.literal("Pinceles: paletteshift, gradient, gradientstroke, petalpainter, place,"
-                    + " scatter, array, tree, rock, biome, heightmap, stamp, sculpt (draw, rock, weld, melt, roughen,"
+                    + " scatter, array, tree, rock, biome, heightmap, vdm, stamp, sculpt (draw, rock, weld, melt, roughen,"
                     + " shatter), paint (pintar), zone (zona) y retocar. Ejemplo: /komaedit pincel pintar")
                     .formatted(Formatting.GRAY));
             return 1;

@@ -9,10 +9,14 @@ import com.komainu.moxia.terrain.RiverPlanner;
 import com.komainu.moxia.terrain.StampLibrary;
 import com.komainu.moxia.terrain.SurfacePalette;
 import com.komainu.moxia.terrain.stamp.StampCategory;
+import com.komainu.moxia.vdm.VdmBrush;
+import com.komainu.moxia.vdm.VdmLibrary;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -21,6 +25,7 @@ import java.util.regex.Pattern;
  */
 public final class TerrainCards {
     public static final String STAMP_NODE = KomaPermissions.BUILD + ".brush.heightmap";
+    public static final String VDM_NODE = KomaPermissions.BUILD + ".brush.vdm";
     public static final String RAMP_NODE = KomaPermissions.BUILD + ".terrain.ramp";
     public static final String RIVER_NODE = KomaPermissions.BUILD + ".terrain.river";
     public static final String CANYON_NODE = KomaPermissions.BUILD + ".terrain.canyon";
@@ -52,32 +57,59 @@ public final class TerrainCards {
     public static final class Stamp extends ToolCard {
         /** Variación de serie (por ciento). */
         static final int DEFAULT_VARIATION = 60;
+        /** Qué se estampa con el pincel: un sello de alturas o una forma con voladizos (VDM). */
+        static final String RELIEF = "relief";
+        static final String HEIGHTS = "alturas";
+        static final String OVERHANGS = "voladizos";
 
         Stamp() {
             super("stamp", ToolTarget.SELECTION,
                     List.of("heightmap", "sello", "relieve", "stamp", "estampar", "montana", "monte", "colina",
                             "crater", "volcan", "duna", "isla", "acantilado", "meseta", "terreno", "terrain", "brush",
-                            "pincel"),
+                            "pincel", "vdm", "voladizo", "overhang", "cornisa", "arco", "cueva", "seta"),
                     List.of(
                             use(ToolUse.BRUSH, ToolUse.SELECTION),
-                            new ToolParam.Choice("stamp", List.copyOf(StampLibrary.descriptions().keySet()),
-                                    "montana", ToolParam.Choice.Style.GALLERY, "", null),
-                            new ToolParam.Text("custom", "", 64, false, null),
+                            only(ToolUse.BRUSH, choice(RELIEF, ToolParam.Choice.Style.BUTTONS, HEIGHTS, OVERHANGS)),
+                            heights(new ToolParam.Choice("stamp", List.copyOf(StampLibrary.descriptions().keySet()),
+                                    "montana", ToolParam.Choice.Style.GALLERY, "", null)),
+                            heights(new ToolParam.Text("custom", "", 64, false, null)),
+                            when(Stamp::overhang, new ToolParam.Choice("vdm", VdmLibrary.names(), "penasco",
+                                    ToolParam.Choice.Style.GALLERY, "", null)),
+                            when(Stamp::overhang, new ToolParam.Text("vdm_custom", "", 64, false, null)),
                             only(ToolUse.BRUSH, number("radius", 1, 32, 1, 4, 12).unit(ValueUnit.BLOCKS)),
-                            auto("height", 0, 96, 1, 5, 0, 12).unit(ValueUnit.BLOCKS),
-                            choice("mode", ToolParam.Choice.Style.BUTTONS, "sumar", "restar", "maximo", "aplanar",
-                                    "suavizar"),
+                            heights(auto("height", 0, 96, 1, 5, 0, 12).unit(ValueUnit.BLOCKS)),
+                            heights(choice("mode", ToolParam.Choice.Style.BUTTONS, "sumar", "restar", "maximo",
+                                    "aplanar", "suavizar")),
+                            when(Stamp::overhang, number("blend", 0, 100, 5, 25, VdmBrush.DEFAULT_BLEND)
+                                    .unit(ValueUnit.PERCENT_POINTS)),
+                            when(Stamp::overhang, number("strength", VdmBrush.MIN_STRENGTH, VdmBrush.MAX_STRENGTH, 5,
+                                    25, 100).unit(ValueUnit.PERCENT_POINTS)),
                             autoPalette(),
                             number("variation", 0, 100, 5, 25, DEFAULT_VARIATION).unit(ValueUnit.PERCENT_POINTS),
                             only(ToolUse.BRUSH, toggle("lock_seed", false)),
                             seed(),
-                            number("intensity", 1, 100, 5, 25, 100).unit(ValueUnit.PERCENT_POINTS),
+                            heights(number("intensity", 1, 100, 5, 25, 100).unit(ValueUnit.PERCENT_POINTS)),
                             choice("rotation", ToolParam.Choice.Style.CYCLE, "mirada", "azar", "0", "45", "90", "135",
                                     "180", "225", "270", "315"),
-                            auto("neutral", 0, 100, 5, 25, 2, 0).unit(ValueUnit.PERCENT),
+                            heights(auto("neutral", 0, 100, 5, 25, 2, 0).unit(ValueUnit.PERCENT)),
                             only(ToolUse.BRUSH, toggle("brush_preview", false)),
                             mask()
                     ));
+        }
+
+        /** Si se estampan voladizos: solo con el pincel (sobre la selección se estira un sello de alturas). */
+        public static boolean overhang(ToolValues values) {
+            return values.choice(ToolUse.PARAM).equals(ToolUse.BRUSH.id())
+                    && values.choice(RELIEF).equals(OVERHANGS);
+        }
+
+        private static ToolParam heights(ToolParam param) {
+            return when(values -> !overhang(values), param);
+        }
+
+        @Override
+        public String modeParam() {
+            return RELIEF;
         }
 
         /** La paleta: en automático la de la categoría del sello, o cualquiera de serie. */
@@ -92,7 +124,13 @@ public final class TerrainCards {
         @Override
         public List<String> essentials() {
             // La paleta y la variación ya funcionan de serie (la de la categoría y un 60 %): van en «Más ajustes».
-            return List.of(ToolUse.PARAM, "stamp", "radius", "height", "mode");
+            return List.of(ToolUse.PARAM, RELIEF, "stamp", "vdm", "radius", "height", "mode", "blend", "strength");
+        }
+
+        /** La altura vale en automático, y la fuerza, al 100 %. */
+        @Override
+        public Set<String> foldedWhenCompact() {
+            return Set.of("height", "strength");
         }
 
         /** El sello que se usa: el propio escrito o el elegido en la galería. */
@@ -117,6 +155,9 @@ public final class TerrainCards {
 
         @Override
         public String command(ToolValues values, boolean preview) {
+            if (overhang(values)) {
+                return vdmCommand(values);
+            }
             boolean brush = use(values) == ToolUse.BRUSH;
             CommandLine line = new CommandLine((brush ? "komaedit pincel heightmap " : "komaedit relieve ")
                     + stamp(values))
@@ -139,16 +180,46 @@ public final class TerrainCards {
                     : line.flag(previewFlag(), preview).build();
         }
 
+        private static String vdmCommand(ToolValues values) {
+            String typed = values.text("vdm_custom").strip();
+            CommandLine line = new CommandLine("komaedit pincel vdm " + (typed.isEmpty() ? values.choice("vdm")
+                    : typed))
+                    .word(Integer.toString(Math.max(VdmBrush.MIN_RADIUS, values.number("radius", 12))))
+                    .word(values.formatted("strength"))
+                    .word(values.choice("palette"))
+                    .changed(values, "blend", "-f");
+            if (!values.choice("rotation").equals("mirada")) {
+                line.flag("-r", values.choice("rotation"));
+            }
+            return line.changed(values, "variation", "-x")
+                    .flag("-s", values.formatted("seed"))
+                    .flag("-k", values.toggle("lock_seed"))
+                    .flag("-m", values.text("mask"))
+                    .flag("-p", values.toggle("brush_preview")).build();
+        }
+
         @Override
         public List<String> permissions(ToolValues values) {
-            return List.of(STAMP_NODE);
+            return List.of(overhang(values) ? VDM_NODE : STAMP_NODE);
+        }
+
+        @Override
+        public Set<String> allPermissions() {
+            return new LinkedHashSet<>(List.of(STAMP_NODE, VDM_NODE));
         }
 
         /** Un preset con sello quita el sello propio escrito: si no, la orden seguiría usando ese. */
         @Override
         public ToolValues apply(ToolValues values, ToolPreset preset) {
             ToolValues applied = super.apply(values, preset);
-            return preset.values().containsKey("stamp") ? applied.with("custom", "") : applied;
+            return preset.values().containsKey("stamp") ? applied.with("custom", "")
+                    : preset.values().containsKey("vdm") ? applied.with("vdm_custom", "") : applied;
+        }
+
+        @Override
+        public List<ToolPreset> presets(ToolValues values) {
+            String gallery = overhang(values) ? "vdm" : "stamp";
+            return presets().stream().filter(preset -> preset.values().containsKey(gallery)).toList();
         }
 
         @Override
@@ -159,7 +230,12 @@ public final class TerrainCards {
                     ToolPreset.of("hills", "stamp", "lomas", "radius", 22, "mode", "maximo"),
                     ToolPreset.of("dunes", "stamp", "dunas", "radius", 24),
                     ToolPreset.of("canyon", "stamp", "canon", "radius", 26),
-                    ToolPreset.of("crater", "stamp", "crater", "radius", 16));
+                    ToolPreset.of("crater", "stamp", "crater", "radius", 16),
+                    ToolPreset.of("cliff_ledge", RELIEF, OVERHANGS, "vdm", "cornisa", "radius", 16, "blend", 80),
+                    ToolPreset.of("stone_arch", RELIEF, OVERHANGS, "vdm", "arco", "radius", 20),
+                    ToolPreset.of("rock_mushroom", RELIEF, OVERHANGS, "vdm", "seta", "radius", 14, "palette",
+                            "mesa"),
+                    ToolPreset.of("cave_mouth", RELIEF, OVERHANGS, "vdm", "cueva", "radius", 14, "blend", 40));
         }
 
         @Override
@@ -177,8 +253,12 @@ public final class TerrainCards {
         public List<ToolProblem> validate(ToolValues values) {
             List<ToolProblem> problems = new ArrayList<>();
             String custom = values.text("custom").strip();
-            if (!custom.isEmpty() && !FILE_NAME.matcher(custom).matches()) {
+            if (!overhang(values) && !custom.isEmpty() && !FILE_NAME.matcher(custom).matches()) {
                 problems.add(ToolProblem.error("stamp_name", custom));
+            }
+            String vdm = values.text("vdm_custom").strip();
+            if (overhang(values) && !vdm.isEmpty() && !FILE_NAME.matcher(vdm).matches()) {
+                problems.add(ToolProblem.error("vdm_name", vdm));
             }
             noSpaces(values, "mask", problems);
             return problems;

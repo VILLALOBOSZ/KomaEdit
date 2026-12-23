@@ -33,7 +33,7 @@ class ChoiceThumbnailsTest {
             assertEquals(ChoiceThumbnails.SIZE * ChoiceThumbnails.SIZE, pixels.length, option);
             long painted = Arrays.stream(pixels).filter(argb -> (argb >>> 24) > 0).count();
             assertTrue(painted > pixels.length / 12, card + "/" + option + ": casi vacía (" + painted + ")");
-            if (!card.equals("stamp")) {
+            if (!param.equals("stamp")) {
                 // Los sellos son un mapa de alturas cuadrado; lo demás, un objeto sobre fondo transparente.
                 assertTrue(painted < pixels.length, card + "/" + option + ": sin fondo transparente");
             }
@@ -48,6 +48,7 @@ class ChoiceThumbnailsTest {
         check("roof", "type", Arrays.stream(RoofType.values()).map(RoofType::id).toList());
         check("rock", "type", Arrays.stream(RockType.values()).map(RockType::id).toList());
         check("stamp", "stamp", List.of("montana", "crater", "colina"));
+        check("stamp", "vdm", com.komainu.moxia.vdm.VdmLibrary.names());
     }
 
     /**
