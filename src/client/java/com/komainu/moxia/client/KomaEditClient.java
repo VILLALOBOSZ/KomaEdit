@@ -19,7 +19,6 @@ import com.komainu.moxia.recipe.InstanceCatalogPayload;
 import com.komainu.moxia.ui.QuickBuildPayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -37,6 +36,7 @@ public final class KomaEditClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        ClientLeave.install();
         ClientPlayNetworking.registerGlobalReceiver(
                 PathHologramPayload.ID,
                 (payload, context) -> {
@@ -79,20 +79,21 @@ public final class KomaEditClient implements ClientModInitializer {
                         () -> com.komainu.moxia.client.terrain.ClientStampCatalog.receive(payload.preview()))
         );
         com.komainu.moxia.client.blueprint.ClientSchematicFiles.register();
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+        ClientLeave.register("pantalla del Studio", () -> {
+            MinecraftClient client = MinecraftClient.getInstance();
             if (client.currentScreen instanceof ProceduralStudioScreen) {
                 client.setScreen(null);
             }
-            ProceduralStudioScreen.resetSession();
-            PathHologramRenderer.clear();
-            EditorOverlayRenderer.clear();
-            ProceduralPreviewRenderer.clear();
-            PathCaptureHud.clear();
-            ClientRecipeCatalog.clear();
-            ClientInstanceCatalog.clear();
-            client.execute(ClientBlueprintCatalog::clear);
-            client.execute(com.komainu.moxia.client.terrain.ClientStampCatalog::clear);
         });
+        ClientLeave.register("Studio", ProceduralStudioScreen::resetSession);
+        ClientLeave.register("trayectoria", PathHologramRenderer::clear);
+        ClientLeave.register("editor", EditorOverlayRenderer::clear);
+        ClientLeave.register("holograma", ProceduralPreviewRenderer::clear);
+        ClientLeave.register("captura de trayectoria", PathCaptureHud::clear);
+        ClientLeave.register("recetas", ClientRecipeCatalog::clear);
+        ClientLeave.register("instancias", ClientInstanceCatalog::clear);
+        ClientLeave.register("planos", ClientBlueprintCatalog::clear);
+        ClientLeave.register("sellos", com.komainu.moxia.client.terrain.ClientStampCatalog::clear);
         WorldRenderEvents.AFTER_ENTITIES.register(PathHologramRenderer::render);
         WorldRenderEvents.AFTER_ENTITIES.register(EditorOverlayRenderer::render);
         WorldRenderEvents.AFTER_TRANSLUCENT.register(ProceduralPreviewRenderer::render);

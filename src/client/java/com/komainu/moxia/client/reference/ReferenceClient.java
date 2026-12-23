@@ -1,6 +1,7 @@
 package com.komainu.moxia.client.reference;
 
 import com.komainu.moxia.KomaEditMod;
+import com.komainu.moxia.client.ClientLeave;
 import com.komainu.moxia.client.gizmo.GhostClient;
 import com.komainu.moxia.client.mixin.GameRendererAccessor;
 import com.komainu.moxia.client.world.GizmoRenderer;
@@ -91,7 +92,7 @@ public final class ReferenceClient {
         openKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.komaedit.reference_open",
                 InputUtil.Type.KEYSYM, InputUtil.UNKNOWN_KEY.getCode(), "category.komaedit"));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> client.execute(() -> join(client)));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(ReferenceClient::leave));
+        ClientLeave.register("referencias", ReferenceClient::leave);
         WorldRenderEvents.LAST.register(ReferenceClient::renderWorld);
         ClientTickEvents.END_CLIENT_TICK.register(ReferenceClient::tick);
         ReferenceWindows.register();

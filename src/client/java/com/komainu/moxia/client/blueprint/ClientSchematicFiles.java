@@ -4,10 +4,10 @@ import com.komainu.moxia.KomaEditMod;
 import com.komainu.moxia.blueprint.BlueprintPayloads;
 import com.komainu.moxia.blueprint.DownloadInbox;
 import com.komainu.moxia.blueprint.FileChunks;
+import com.komainu.moxia.client.ClientLeave;
 import com.komainu.moxia.studio.ui.StudioHost;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
@@ -66,10 +66,10 @@ public final class ClientSchematicFiles {
         // Lo que escribe el jugador (y lo que el Studio manda por el chat a un servidor anterior).
         ClientSendMessageEvents.COMMAND.register(ClientSchematicFiles::expect);
         ClientTickEvents.END_CLIENT_TICK.register(client -> send());
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
+        ClientLeave.register("archivos de esquemas", () -> {
             DOWNLOADS.clear();
             OUTGOING.clear();
-        }));
+        });
     }
 
     /** El jugador mandó esta orden: si es una exportación, su archivo podrá bajar. */

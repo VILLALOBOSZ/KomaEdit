@@ -1,5 +1,6 @@
 package com.komainu.moxia.client.utility;
 
+import com.komainu.moxia.client.ClientLeave;
 import com.komainu.moxia.client.world.SketchRenderer;
 import com.komainu.moxia.feedback.WorldSketch;
 import com.komainu.moxia.ruler.Ruler;
@@ -10,7 +11,6 @@ import com.komainu.moxia.ruler.RulerSketch;
 import com.komainu.moxia.shape.Vec3;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
@@ -51,11 +51,11 @@ public final class RulerClient {
         ClientTickEvents.END_CLIENT_TICK.register(RulerClient::tick);
         WorldRenderEvents.AFTER_ENTITIES.register(RulerClient::renderWorld);
         WorldRenderEvents.LAST.register(RulerClient::renderGhost);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
+        ClientLeave.register("regla", () -> {
             active = false;
             RULER.clear();
             sketch = WorldSketch.EMPTY;
-        }));
+        });
     }
 
     public static boolean active() {

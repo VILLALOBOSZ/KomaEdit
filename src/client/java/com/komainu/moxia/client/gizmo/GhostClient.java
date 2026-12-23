@@ -2,6 +2,7 @@ package com.komainu.moxia.client.gizmo;
 
 import com.komainu.moxia.KomaEditMod;
 import com.komainu.moxia.client.ButtonCommandClient;
+import com.komainu.moxia.client.ClientLeave;
 import com.komainu.moxia.client.mixin.GameRendererAccessor;
 import com.komainu.moxia.client.world.GhostRenderer;
 import com.komainu.moxia.client.world.GizmoRenderer;
@@ -124,10 +125,10 @@ public final class GhostClient {
                 context.client().execute(() -> result(payload)));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
                 client.execute(ClientGizmoSettings::announce));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
+        ClientLeave.register("fantasma", () -> {
             close();
             LINK.clear();
-        }));
+        });
         WorldRenderEvents.AFTER_ENTITIES.register(GhostClient::renderBox);
         WorldRenderEvents.LAST.register(GhostClient::render);
         ClientTickEvents.END_CLIENT_TICK.register(GhostClient::tick);

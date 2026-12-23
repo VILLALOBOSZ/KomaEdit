@@ -8,6 +8,7 @@ import com.komainu.moxia.capability.CapabilityOption;
 import com.komainu.moxia.capability.CapabilityStatePayload;
 import com.komainu.moxia.capability.ClickRouting;
 import com.komainu.moxia.capability.SmearPlanner;
+import com.komainu.moxia.client.ClientLeave;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -60,7 +61,7 @@ public final class CapabilityControls {
                 sender.sendPacket(CapabilityActionPayload.simple(CapabilityActionPayload.Action.SYNC, 0, 0));
             }
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+        ClientLeave.register("capacidades", () -> {
             CapabilityClientState.clear();
             CapabilityOverlayRenderer.clear();
         });

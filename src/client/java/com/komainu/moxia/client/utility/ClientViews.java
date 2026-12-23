@@ -1,6 +1,7 @@
 package com.komainu.moxia.client.utility;
 
 import com.komainu.moxia.KomaEditMod;
+import com.komainu.moxia.client.ClientLeave;
 import com.komainu.moxia.persistence.AtomicStorage;
 import com.komainu.moxia.views.SavedView;
 import com.komainu.moxia.views.ViewBook;
@@ -10,7 +11,6 @@ import com.komainu.moxia.views.ViewTeleport;
 import com.komainu.moxia.views.ViewTrail;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
@@ -60,11 +60,11 @@ public final class ClientViews {
                 }));
         ClientPlayNetworking.registerGlobalReceiver(ViewPayloads.ViewResultPayload.ID, (payload, context) ->
                 context.client().execute(() -> result(context.client(), payload)));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
+        ClientLeave.register("vistas", () -> {
             catalog = ViewPayloads.ViewCatalogPayload.NONE;
             pendingFrom = null;
             TRAIL.clear();
-        }));
+        });
         ClientTickEvents.END_CLIENT_TICK.register(ClientViews::tick);
     }
 
