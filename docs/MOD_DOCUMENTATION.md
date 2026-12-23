@@ -4833,7 +4833,7 @@ Cada colocación pasa por esta cadena, en este orden:
 | `-r <eje>` | Giros aleatorios de 90° alrededor de `X`, `Y` o `Z`. |
 | `-a` | Coloca también el aire de la estructura. |
 | `-j <ajuste>` y `-x` | Ajuste de direcciones y perturbación de la secundaria (ver **Alineación primaria y secundaria**). |
-| `-w <perfil>` | Piezas en la superficie con un perfil de smoothblocks (`Slabs`, `SlabsAndStairs`, `SlabsAndStairs2D`, `Layers`, `SSW`), su cobertura `C:` y materiales fijos (`SlabsAndStairs(C:0.7,Slab:oak)`); ver [Smoothblocks: perfiles de `-w`](#smoothblocks-perfiles-de--w). Con estructuras, la pieza sale de cada bloque de la estructura; los materiales fijos también valen al pegar el portapapeles. |
+| `-w <perfil>` | Piezas en la superficie con un perfil de smoothblocks (`Slabs`, `SlabsAndStairs`, `SlabsAndStairs2D`, `Layers`, `SSW`), su cobertura `C:` y materiales fijos (`SlabsAndStairs(C:0.7,Slab:oak)`); ver [Smoothblocks: perfiles de `-w`](#smoothblocks-perfiles-de--w). Las piezas que asoman de la figura solo se ponen donde hay aire. Con estructuras, la pieza sale de cada bloque de la estructura; los materiales fijos también valen al pegar el portapapeles. |
 | `-i <semilla>` | Semilla de todo lo aleatorio; `-1` (por defecto) elige una nueva. |
 
 Ejemplos:

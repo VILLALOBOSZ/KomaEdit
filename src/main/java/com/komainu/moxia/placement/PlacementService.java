@@ -827,10 +827,13 @@ public final class PlacementService {
                 byte piece = result.pieces().get(key);
                 Placement placement = placements.get(placementIndex);
                 boolean known = snapshot != null && snapshot.contains(x, y, z);
-                int expected = known ? snapshot.rawId(x, y, z) : PackedBlockPlan.NO_EXPECTED_STATE;
+                // Las piezas que asoman de la figura rellenan aire: ni el suelo ni la pared de al lado se cambian.
+                int expected = SmoothPiece.isAdded(piece) ? PackedBlockPlan.ONLY_AIR
+                        : known ? snapshot.rawId(x, y, z) : PackedBlockPlan.NO_EXPECTED_STATE;
+                boolean conditional = expected != PackedBlockPlan.NO_EXPECTED_STATE;
                 if (paletteIndex >= 0 && placement.structure().usesPattern()) {
                     int entry = builder.size();
-                    if (known) {
+                    if (conditional) {
                         builder.addConditionalPattern(BlockVector3.at(x, y, z), expected);
                     } else {
                         builder.addPattern(x, y, z);
@@ -869,7 +872,7 @@ public final class PlacementService {
                 if (known && state.equals(snapshot.state(x, y, z))) {
                     continue;
                 }
-                if (known) {
+                if (conditional) {
                     builder.addConditionalOverride(x, y, z, expected, state);
                 } else {
                     builder.addOverride(x, y, z, state);

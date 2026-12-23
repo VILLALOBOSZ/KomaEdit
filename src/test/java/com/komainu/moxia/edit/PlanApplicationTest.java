@@ -181,5 +181,17 @@ class PlanApplicationTest {
         assertEquals(3, application.written());
         assertEquals(0, application.protectedBlocks(), "no es un cambio hecho a mano");
         assertTrue(application.done());
+
+        // Quien ya sabe el bloque (una estructura de place) lo pide en la propia entrada.
+        PackedBlockPlan.Builder asked = PackedBlockPlan.builder(2);
+        asked.addConditionalPattern(BlockVector3.at(0, 64, 0), PackedBlockPlan.ONLY_AIR);
+        asked.addConditionalPattern(BlockVector3.at(1, 64, 0), PackedBlockPlan.ONLY_AIR);
+        plan = asked.build();
+        world = new World(plan, Integer.MAX_VALUE);
+        world.blocks.put(PackedBlockPlan.pack(1, 64, 0), 1);
+        application = new PlanApplication(plan);
+        application.step(world, 10, FAR, () -> 0L);
+        assertEquals(100, world.rawIdAt(0, 64, 0));
+        assertEquals(1, world.rawIdAt(1, 64, 0), "el suelo se queda");
     }
 }
