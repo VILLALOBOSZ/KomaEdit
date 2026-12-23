@@ -135,6 +135,13 @@ public final class StructureCodec {
                 dropped++;
                 continue;
             }
+            // El bloque de un marco o un cuadro es el del mundo: lo que se movió la posición, o el blockPos de la entrada.
+            int[] tile = HangingTile.of(data);
+            double[] world = SchematicNbt.position(data, "Pos");
+            HangingTile.settle(data, pos[0], pos[1], pos[2],
+                    world == null ? null : HangingTile.minus(tile, (int) Math.round(world[0] - pos[0]),
+                            (int) Math.round(world[1] - pos[1]), (int) Math.round(world[2] - pos[2])),
+                    SchematicNbt.vector(entry, "blockPos"));
             SpongeCodec.strip(data, "id", "Pos", "UUID");
             entities.add(new SchematicData.Entity(pos[0], pos[1], pos[2], id, data));
         }
@@ -190,7 +197,9 @@ public final class StructureCodec {
         for (SchematicData.Entity entity : compact.entities()) {
             NbtCompound entry = new NbtCompound();
             entry.put("pos", SchematicNbt.doubles(entity.x(), entity.y(), entity.z()));
-            entry.put("blockPos", SchematicNbt.ints((int) Math.floor(entity.x()), (int) Math.floor(entity.y()),
+            int[] tile = HangingTile.of(entity.data());
+            entry.put("blockPos", tile != null ? SchematicNbt.ints(tile[0], tile[1], tile[2])
+                    : SchematicNbt.ints((int) Math.floor(entity.x()), (int) Math.floor(entity.y()),
                     (int) Math.floor(entity.z())));
             NbtCompound nbt = entity.data().copy();
             nbt.putString("id", entity.id());

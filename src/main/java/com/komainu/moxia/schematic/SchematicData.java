@@ -61,7 +61,10 @@ public record SchematicData(
     public record BlockEntity(int x, int y, int z, String id, NbtCompound data) {
     }
 
-    /** Una entidad: posición desde la esquina mínima, id y datos sin id ni posición. */
+    /**
+     * Una entidad: posición desde la esquina mínima, id y datos sin id ni posición (el bloque de los marcos y cuadros,
+     * {@link HangingTile}, también desde la esquina).
+     */
     public record Entity(double x, double y, double z, String id, NbtCompound data) {
     }
 
