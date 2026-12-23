@@ -798,9 +798,7 @@ public final class DisplayService {
         List<UUID> copies = new ArrayList<>();
         UUID primary = null;
         for (DisplayEntity entity : entities) {
-            NbtCompound data = snapshot(entity);
-            data.remove("UUID");
-            Optional<Entity> created = EntityType.getEntityFromNbt(data, world);
+            Optional<Entity> created = EntityType.getEntityFromNbt(DisplayState.loose(snapshot(entity)), world);
             if (created.isEmpty() || !(created.get() instanceof DisplayEntity copy)) {
                 continue;
             }
@@ -941,8 +939,10 @@ public final class DisplayService {
 
     static NbtCompound snapshot(DisplayEntity entity) {
         NbtCompound data = new NbtCompound();
-        entity.saveNbt(data);
-        return data;
+        // Y no saveNbt, que de un display montado en otra entidad no escribe nada.
+        entity.saveSelfNbt(data);
+        return DisplayState.complete(data, entity.getVehicle() == null ? null : entity.getVehicle().getUuid(),
+                entity.getX(), entity.getY(), entity.getZ());
     }
 
     /** Un paso en el historial de WorldEdit del jugador, con su nombre para el Studio. */
@@ -973,6 +973,7 @@ public final class DisplayService {
         if (world == null) {
             return;
         }
+        DisplayState.Mounts mounts = new DisplayState.Mounts();
         DisplayHistory.World<NbtCompound> adapter = new DisplayHistory.World<>() {
             @Override
             public boolean exists(UUID id) {
@@ -988,6 +989,7 @@ public final class DisplayService {
                     return false;
                 }
                 DisplayTags.ownerOf(entity.getCommandTags()).ifPresent(owner -> remember(entity, owner));
+                mounts.spawned(entity.getUuid(), state);
                 return true;
             }
 
@@ -1012,6 +1014,14 @@ public final class DisplayService {
             }
         };
         DisplayHistory.Outcome outcome = undo ? history.undo(adapter) : history.redo(adapter);
+        mounts.settle((riderId, vehicleId) -> {
+            Entity rider = world.getEntity(riderId);
+            Entity vehicle = world.getEntity(vehicleId);
+            // Si el de debajo ya no está, el display se queda donde estaba.
+            if (rider != null && vehicle != null && !rider.hasVehicle()) {
+                rider.startRiding(vehicle, true);
+            }
+        });
         ServerPlayerEntity player = server.getPlayerManager().getPlayer(playerId);
         if (player == null) {
             return;
