@@ -1,5 +1,7 @@
 package com.komainu.moxia.share;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -46,63 +48,116 @@ public final class BlockSubstitutes {
     /** Palabras que no dicen nada del material ({@code moss_block}, {@code block_of_x}). */
     private static final Set<String> GENERIC = Set.of("block", "of", "the");
 
-    private BlockSubstitutes() {
-    }
-
     /** ¿Es un bloque que no puede entrar por un paquete? */
     public static boolean restricted(String id) {
         return RESTRICTED.contains(id);
     }
 
-    /** El más parecido a {@code missing} (con espacio de nombres) que existe en {@code catalog}, o aire. */
+    /** El más parecido a {@code missing} (con espacio de nombres) que existe en {@code catalog}, o aire. Para uno solo. */
     public static String best(String missing, BlockCatalog catalog) {
-        int colon = missing.indexOf(':');
-        String path = colon < 0 ? missing : missing.substring(colon + 1);
+        return new BlockSubstitutes(catalog).best(missing);
+    }
+
+    /** Un bloque del catálogo con su nombre ya cortado en forma y palabras. */
+    private record Candidate(String id, String family, Set<String> words, int base) {
+        /** Lo que se parece con {@code shared} palabras en común; ver {@link #best(String)}. */
+        int score(String wanted, int shared) {
+            int score = base + shared * 11;
+            if (wanted != null && wanted.equals(family)) {
+                return score + 100;
+            }
+            // Otra forma (una losa por un bloque entero) cambia lo que se ve: solo si no hay nada mejor.
+            return wanted != null || family != null ? score - 50 : score;
+        }
+    }
+
+    /** Lo que decide el parecido: la forma y las palabras que algún bloque de aquí también tiene. */
+    private record Wanted(String family, Set<String> words) {
+    }
+
+    private final BlockCatalog catalog;
+    /** Los bloques de aquí por cada palabra de su nombre. */
+    private final Map<String, List<Candidate>> byWord = new HashMap<>();
+    /** El que se pone de cada forma si no hay ninguna palabra en común. */
+    private final Map<String, Candidate> byFamily = new HashMap<>();
+    private final Map<Wanted, String> found = new HashMap<>();
+
+    /**
+     * Lee el catálogo una vez para buscar muchos parecidos: un esquema puede traer miles de nombres que no existen
+     * aquí. No vale para varios hilos a la vez.
+     */
+    BlockSubstitutes(BlockCatalog catalog) {
+        this.catalog = catalog;
+        for (String id : catalog.ids()) {
+            if (restricted(id) || air(id)) {
+                continue;
+            }
+            String path = path(id);
+            String family = family(path);
+            Set<String> words = words(path, family);
+            Candidate candidate = new Candidate(id, family, words,
+                    (id.startsWith("minecraft:") ? 1 : 0) - words.size());
+            for (String word : words) {
+                byWord.computeIfAbsent(word, key -> new ArrayList<>()).add(candidate);
+            }
+            if (family != null) {
+                byFamily.merge(family, candidate, (one, other) -> better(other, plain(other), one, plain(one))
+                        ? other : one);
+            }
+        }
+    }
+
+    /** Lo que puntúa entre los de su forma sin palabras en común: el de serie, primero. */
+    private static int plain(Candidate candidate) {
+        return candidate.score(candidate.family, 0) + (isDefault(path(candidate.id), candidate.family) ? 5 : 0);
+    }
+
+    static boolean isDefault(String path, String family) {
+        return path.equals(DEFAULTS.get(family));
+    }
+
+    /** Más puntos o, con los mismos, antes por orden alfabético. */
+    private static boolean better(Candidate candidate, int score, Candidate than, int thanScore) {
+        return than == null || score > thanScore || score == thanScore && candidate.id.compareTo(than.id) < 0;
+    }
+
+    /** El más parecido a {@code missing}, un bloque que no está en el catálogo, o aire. */
+    String best(String missing) {
+        String path = path(missing);
         String vanilla = "minecraft:" + path;
         if (!vanilla.equals(missing) && catalog.has(vanilla) && !restricted(vanilla)) {
             return vanilla;
         }
         String family = family(path);
         Set<String> words = words(path, family);
-        String best = null;
-        int bestScore = Integer.MIN_VALUE;
-        for (String candidate : catalog.ids()) {
-            if (candidate.equals(missing) || restricted(candidate) || air(candidate)) {
-                continue;
-            }
-            int candidateColon = candidate.indexOf(':');
-            String candidatePath = candidateColon < 0 ? candidate : candidate.substring(candidateColon + 1);
-            String candidateFamily = family(candidatePath);
-            Set<String> candidateWords = words(candidatePath, candidateFamily);
-            int shared = 0;
-            for (String word : candidateWords) {
-                if (words.contains(word)) {
-                    shared++;
+        words.retainAll(byWord.keySet());
+        return found.computeIfAbsent(new Wanted(family, words), this::search);
+    }
+
+    private String search(Wanted wanted) {
+        Candidate best = wanted.family == null ? null : byFamily.get(wanted.family);
+        int bestScore = best == null ? 0 : plain(best);
+        for (String word : wanted.words) {
+            for (Candidate candidate : byWord.get(word)) {
+                int shared = 0;
+                for (String own : candidate.words) {
+                    if (wanted.words.contains(own)) {
+                        shared++;
+                    }
+                }
+                int score = candidate.score(wanted.family, shared);
+                if (better(candidate, score, best, bestScore)) {
+                    best = candidate;
+                    bestScore = score;
                 }
             }
-            boolean sameFamily = family != null && family.equals(candidateFamily);
-            if (shared == 0 && !sameFamily) {
-                continue;
-            }
-            int score = shared * 10 - (candidateWords.size() - shared);
-            if (sameFamily) {
-                score += 100;
-            } else if (family != null || candidateFamily != null) {
-                // Otra forma (una losa por un bloque entero) cambia lo que se ve: solo si no hay nada mejor.
-                score -= 50;
-            }
-            if (candidate.startsWith("minecraft:")) {
-                score += 1;
-            }
-            if (shared == 0 && sameFamily && candidatePath.equals(DEFAULTS.get(family))) {
-                score += 5;
-            }
-            if (score > bestScore || score == bestScore && candidate.compareTo(best) < 0) {
-                best = candidate;
-                bestScore = score;
-            }
         }
-        return best == null ? AIR : best;
+        return best == null ? AIR : best.id;
+    }
+
+    private static String path(String id) {
+        int colon = id.indexOf(':');
+        return colon < 0 ? id : id.substring(colon + 1);
     }
 
     /** La forma del bloque por la última o las dos últimas palabras, o {@code null}. */
@@ -115,7 +170,7 @@ public final class BlockSubstitutes {
         return null;
     }
 
-    private static Set<String> words(String path, String family) {
+    static Set<String> words(String path, String family) {
         String body = family == null ? path : path.equals(family) ? "" : path.substring(0,
                 path.length() - family.length() - 1);
         Set<String> words = new HashSet<>();
