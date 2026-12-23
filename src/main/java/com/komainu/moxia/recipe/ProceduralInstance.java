@@ -4,8 +4,15 @@ import com.komainu.moxia.path.PathSnapshot;
 
 import java.util.Arrays;
 
+/**
+ * Una construcción del Studio: su receta y lo que colocó, para actualizarla o retirarla.
+ *
+ * @param dimension la dimensión donde se colocó ({@code minecraft:the_nether}), o {@code null} si la guardó una
+ *                  versión que no la apuntaba
+ */
 public record ProceduralInstance(
         String id,
+        String dimension,
         ProceduralRecipe recipe,
         PathSnapshot path,
         long[] positions,

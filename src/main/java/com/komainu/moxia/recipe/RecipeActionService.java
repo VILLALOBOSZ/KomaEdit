@@ -66,19 +66,26 @@ public final class RecipeActionService {
                     );
                     PathHologramSync.sync(player);
                     player.sendMessage(message(
-                            "Instancia cargada: " + instance.recipe().name() + " · mueve sus nodos y actualiza"
+                            "Instancia cargada: " + instance.recipe().name()
+                                    + RecipeBuildService.elsewhere(player, instance)
+                                    + " · mueve sus nodos y actualiza"
                     ), false);
                 }
                 case RecipeActionPayload.EXPORT_PACKAGE -> {
-                    var path = RecipePackageService.exportPackage(player.getUuid(), payload.recipe().name());
-                    player.sendMessage(message("Paquete exportado: " + path.getFileName()), false);
+                    String file = RecipePackageService.exportPackage(player.getUuid(), payload.recipe())
+                            .getFileName().toString();
+                    player.sendMessage(message("Paquete exportado: " + file
+                            + (file.equals(payload.recipe().name() + ".krecipe") ? ""
+                            : " · ya había otro llamado " + payload.recipe().name())), false);
                 }
                 case RecipeActionPayload.IMPORT_PACKAGE -> {
-                    ProceduralRecipe imported = RecipePackageService.importPackage(
+                    RecipePackageService.Imported imported = RecipePackageService.importPackage(
                             player.getUuid(),
                             payload.recipe().name()
                     );
-                    player.sendMessage(message("Paquete importado: " + imported.name()), false);
+                    player.sendMessage(message(imported.known()
+                            ? "Ya tenías esa receta: " + imported.recipe().name()
+                            : "Paquete importado: " + imported.recipe().name()), false);
                     sync(player);
                 }
                 default -> throw new IllegalArgumentException("Acción de receta desconocida");
@@ -92,6 +99,12 @@ public final class RecipeActionService {
 
     public static void forget(UUID player) {
         REQUESTS.forget(player);
+        RecipeBuildService.forget(player);
+    }
+
+    public static void clearAll() {
+        REQUESTS.clear();
+        RecipeBuildService.clearAll();
     }
 
     public static void sync(ServerPlayerEntity player) {

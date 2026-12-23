@@ -88,7 +88,7 @@ Todo el Studio vive en un único panel opaco pegado a la derecha; el resto de la
 - **Ancho del panel:** de serie, el 38 % de la pantalla, para dejar el mundo a la vista (a 1080p con GUI 3, 243 de 640 píxeles de GUI; antes era la mitad). El borde izquierdo, con un asa a media altura, se arrastra entre 230 píxeles y el 45 % de la pantalla (470 como mucho); lo elegido se guarda en `studio.json` como parte de la pantalla, así que vale igual con otra escala de GUI. Clic derecho en el borde: el de serie.
 - **Los nombres se leen enteros:** en las galerías, las cuadrículas de herramientas y figuras y la biblioteca de planos, un nombre que no cabe en una línea va en dos (partido por palabras; los planos, tras `_` o `-`), y si ni así cabe, la cuadrícula pone menos columnas.
 - **Trayectoria** cuenta los nodos (`3 / 32 nodos`), dice si está abierta o cerrada y tiene **Añadir aquí**, **Deshacer punto**, **Cerrar / Abrir trayectoria** y **Limpiar**, la lista de nodos con sus coordenadas (un clic elige el nodo para moverlo con sus flechas) y **Usar con**: Figura, Trazar relieve, Excavar río, Hacer rampa, Plantar árbol o Unir curvas, que lleva a esa etapa o herramienta con los puntos ya puestos. «Cómo se usa» el puntero queda plegado.
-- El nombre de la receta, **Guardar** y la exportación o importación de `.krecipe` están en la etapa **Recetas**; Construir usa ese mismo nombre.
+- El nombre de la receta, **Guardar** y la exportación o importación de `.krecipe` están en la etapa **Recetas**; Construir usa ese mismo nombre. Exportar guarda la receta tal como se ve, aunque no la hayas guardado, en `config/komaedit/packages/<nombre>.krecipe` del servidor, la misma carpeta para todos: el paquete de otro jugador con ese nombre no se toca y el tuyo sale como `<nombre>_2`. Importar tampoco pisa una receta tuya distinta con el mismo nombre: la nueva se guarda como `<nombre>_2`, y el chat dice con qué nombre quedó.
 - Los interruptores (Fusión, Kitbash, Cerrar huecos, Quitar bloques sueltos, Invertir dirección) son filas con un pulsador a la derecha. Fusión y Kitbash solo enseñan sus ajustes cuando están activados, y Alcance y Separación solo con un modo de superficie.
 
 ![Nombres de las etapas al pasar el ratón por los iconos](renders/studio/1080p_gui3_navegacion_es.png)
@@ -829,6 +829,7 @@ En los dos casos, el chat resume la vista previa en una línea: cambios, cuánto
 - `/komaedit cancel` para todo lo tuyo que esté en marcha, en la fase que sea: lectura (también la de un sello que se captura), cálculo, espera en la cola y colocación, y descarta la vista previa y el Build en espera. Lo ya colocado queda en una sola entrada de **//undo**: la colocación se corta siempre entre dos bloques, nunca a medias, y el chat dice cuántos bloques llegó a poner. `/komaedit job cancel` sigue parando solo la colocación.
 - También para el pintado de biomas (`biome` y su pincel), que la bossbar enseña como colocación.
 - Si cambias de dimensión (o reapareces en otra) antes de que termine, lo que se leía o se calculaba para el mundo de antes se descarta con un aviso («…: descartado al cambiar de dimensión») y no cambia nada: operaciones sobre la selección, terraformado, tejados, texto, imágenes, figuras de la trayectoria, generadores, `loft`, la vidriera, Construir del Studio y escalar el portapapeles. Antes, las figuras y los generadores se colocaban en la dimensión nueva con las coordenadas de la anterior. El **[Construir]** que esperaba confirmación también se olvida (y al reaparecer): vuelve a pedirlo. Al desconectarte se para todo lo tuyo.
+- KomaEdit lee y coloca siempre en la dimensión donde estás. El mundo puesto con `//world` solo cuenta para las órdenes de WorldEdit.
 
 ### Estimación antes de empezar
 
@@ -3392,7 +3393,7 @@ Coloca y rompe con una `EditSession` de WorldEdit sin los efectos «vecinos» ni
 
 ### Velocidad de vuelo y modo de juego
 
-- La velocidad de vuelo va de ×0,5 a ×20 en el menú (botones o rueda sobre la fila) o con `option flyspeed <x>`; el servidor la limita con `maxFlySpeed`. Se guarda y se vuelve a aplicar al entrar; si ya no tienes el permiso, vuelve a la normal.
+- La velocidad de vuelo va de ×0,5 a ×20 en el menú (botones o rueda sobre la fila) o con `option flyspeed <x>`; el servidor la limita con `maxFlySpeed`. Se guarda y se vuelve a aplicar al entrar y al reaparecer. Si te quitan el permiso vuelve a la normal en un par de segundos, y si te lo devuelven, a la que tenías.
 - Los botones de modo de juego cambian entre supervivencia, creativo, aventura y espectador.
 
 ### Permisos y comprobaciones del servidor
@@ -3674,7 +3675,7 @@ Recolorea la **superficie** con un degradado de la paleta **sin cambiar ninguna 
 
 - **En el Studio:** tarjeta **Pintar** del grupo Terreno, junto a Estampar relieve (ver [Pintar en el Studio](#pintar-en-el-studio)), con el interruptor en **Pincel**; con **Selección** pinta la selección entera con los mismos ajustes (`/komaedit pintar`). A la vista: la paleta con la **muestra de su degradado** (sus bloques en celdas, con la misma trama que pone el pincel; «Propia» deja escribir cualquier paleta), la **huella** con su miniatura (el círculo, el cuadrado y los sellos como mancha de luz), el degradado, el radio, la fuerza, la semilla con **Azar** (`R`). En **Más ajustes**: **Bloquear semilla**, espaciado, dureza, variación, las pendientes o alturas de cada extremo (según el modo), el tamaño de las manchas, capas, solo la superficie, escaleras y losas, cualquier bloque, solo estos bloques, máscara y vista previa en cada clic. Presets: **Ladera** (lo de serie), **Cumbres**, **Manchas** y **Desierto**. **Al pincel** deja el pincel en la mano y [lo sigue](#el-pincel-sigue-al-studio); con el Studio abierto, se pinta ahí mismo manteniendo el clic en el mundo (ver [El ratón en el mundo](#el-ratón-en-el-mundo)).
 - **Un trazo, un //undo:** todo lo que se pinta mientras se mantiene el clic es una sola edición del historial de WorldEdit (se cierra al soltar el botón). Lo que cambies a mano mientras tanto no se pisa: cada bloque se escribe solo si sigue como estaba en la foto.
-- **Rendimiento:** la paleta (con sus losas y escaleras y lo que pone sobre cada estado), la huella medida, las máscaras sencillas y los ruidos se preparan una vez al configurar el pincel (o al cambiarlo desde el Studio): ningún clic lee del disco. Minecraft repite el clic derecho cada 4 ticks; entre medias el servidor mira cada tick hacia dónde apuntas y lo confirma con la siguiente repetición, así el trazo es suave y acaba donde sueltas. Los toques se calculan en tandas (hasta 24, o lo que quepa en 1,5 millones de bloques leídos): foto repartida entre ticks (4 ms por tick), cálculo en un worker propio que no cancela ni espera a otros pinceles y escritura con 4 ms por tick; cada tanda empieza cuando la anterior está escrita, para que los toques nuevos vean lo pintado. En el worker, un toque cuesta unos 0,4 ms con radio 8 y unos 2 ms con radio 16 (`PaintStrokeBenchmarkTest`).
+- **Rendimiento:** la paleta (con sus losas y escaleras y lo que pone sobre cada estado), la huella medida, las máscaras sencillas y los ruidos se preparan una vez al configurar el pincel (o al cambiarlo desde el Studio): ningún clic lee del disco. Minecraft repite el clic derecho cada 4 ticks; entre medias el servidor mira cada tick hacia dónde apuntas y lo confirma con la siguiente repetición, así el trazo es suave y acaba donde sueltas. Pulsar otra vez da un toque suelto, sin línea desde el anterior (si aún se estaba pintando, van en el mismo `//undo`). Al llegar al límite de bloques o a `//limit`, el trazo se para hasta que sueltas y vuelves a pulsar. Los toques se calculan en tandas (hasta 24, o lo que quepa en 1,5 millones de bloques leídos): foto repartida entre ticks (4 ms por tick), cálculo en un worker propio que no cancela ni espera a otros pinceles y escritura con 4 ms por tick; cada tanda empieza cuando la anterior está escrita, para que los toques nuevos vean lo pintado. En el worker, un toque cuesta unos 0,4 ms con radio 8 y unos 2 ms con radio 16 (`PaintStrokeBenchmarkTest`).
 - **Limitaciones:** un trazo pinta como mucho el límite de operación del servidor (al llegar, el chat lo dice y lo pintado se queda); el límite de WorldEdit (`//limit`) también lo para. Con la semilla bloqueada y poca fuerza, repasar puede quedarse a medio camino del tono (la trama es la misma en cada pasada): sube la fuerza o libera la semilla. Los clientes sin KomaEdit también arrastran (el clic derecho se repite igual), pero sin la F.
 
 ![Una colina pintada con cada modo](renders/paint/colina_modos.png)
@@ -3904,6 +3905,7 @@ Los pinceles de ezEdits (`//ezbrush`) dentro del sistema de brochas de KomaEdit:
 - **Ruido:** `-n` acepta el [ruido configurable](#ruido-configurable) y los [ruidos guardados](#ruidos-guardados), y `-z` multiplica las coordenadas antes de muestrearlo. Sin `-n` el ruido es blanco por bloque: cada bloque tira su propio dado.
 - **Piezas (`-w`):** con `-w` los pinceles de paleta también pintan losas y escaleras, cambiándolas por la losa o escalera del material de la paleta (la misma que usa el modo [losas y escaleras](#losas-y-escaleras-en-la-superficie): por nombre o del color más parecido) y conservando su forma, orientación y anegado. Sin `-w` las piezas no se tocan.
 - Lo que no es un cubo entero (flores, vallas, antorchas, carteles…) nunca se pinta.
+- **Puntos por dimensión:** los puntos que marca un pincel (la dirección del degradado, el trazo de `gradientstroke` y `array`, el primer clic de `ViewDiff`) son de la dimensión donde se marcaron: en otra se empieza de cero y al volver siguen ahí.
 - Con KomaEdit solo en el servidor (cliente vanilla) el pincel responde al clic derecho y al izquierdo sobre bloques al alcance; la F y el clic izquierdo a distancia necesitan el mod en el cliente.
 
 ### Rendimiento y limitaciones
@@ -4291,7 +4293,7 @@ Herramienta de selección avanzada (la Superwand de ezEdits) que escribe directa
 | Mayús + F | Desplaza todos los puntos una posición en la lista (el primero pasa al final). |
 
 - La selección se reconstruye con el **selector que tengas en WorldEdit** (`//sel cuboid`, `sphere`, `cyl`, `poly`, `convex`…): el primer punto es el primario y los demás, secundarios. Con `//sel convex` o `//sel poly` no hay límite práctico de puntos (256).
-- Si cambias la selección por otro camino (`//pos1`, la varita de WorldEdit), la supervarita vuelve a leerla antes del siguiente clic.
+- Si cambias la selección por otro camino (`//pos1`, la varita de WorldEdit), la supervarita vuelve a leerla antes del siguiente clic. De un cilindro y de un elipsoide toma el centro y una esquina, así que conserva su alto y sus dos radios.
 - Cada cambio marca los puntos con partículas y avisa a WorldEditCUI.
 
 ### Parámetros y ejemplos
@@ -4595,6 +4597,8 @@ Un administrador puede dar `komaedit.admin.hotbar.give` para poner las barras co
 ### La barra que dejas se guarda sola
 
 Como en Axiom: en creativo, al cambiar de barra, la que dejas se guarda en la que estabas usando, así que al volver la encuentras como la dejaste (con el bloque que cogiste con la rueda del ratón, por ejemplo). Si no estabas usando ninguna, no se guarda nada. Se apaga con `/komaedit hotbar autosave off` y se enciende con `on`. En supervivencia no se guarda sola: ahí la barra guardada es un orden de objetos, no lo que llevas.
+
+Solo se guarda si lo que llevas viene de esa barra: la pusiste entera en creativo (o la acabas de guardar tú) y desde entonces no has salido de creativo ni te has quedado con los nueve huecos vacíos (`/clear`, morir). Si no, la guardada se queda como estaba; para cambiarla a propósito, `/komaedit hotbar save <nombre> -f`. Tampoco se guarda sola una barra a la que le faltan objetos que no existen aquí. Al salir del servidor se guardan los cambios de la que llevas, y al volver sigues con ella.
 
 `/komaedit hotbar undo` vuelve a la barra de antes del último cambio (solo en creativo, un paso, y se pierde al salir del servidor).
 
@@ -6099,6 +6103,7 @@ Para quien quiera escribir herramientas que lean o hagan paquetes:
 - Las recetas guardan parámetros reutilizables de forma persistente dentro del mundo. Cada jugador guarda como mucho 64 (las que enseña el Studio): para guardar otra hay que borrar alguna; sustituir una ya guardada siempre vale.
 - Las instancias conservan receta, trayectoria, estados colocados y checksum; permiten actualizar o retirar una construcción sin borrar bloques modificados manualmente.
 - Seleccionar una instancia vuelve a cargar sus puntos en el editor antes de actualizarla.
+- Cada instancia recuerda la dimensión donde se construyó: actualizarla o retirarla desde otra se rechaza y dice en cuál está. Las guardadas antes de esta versión no la llevan: si sus bloques no están donde estás, se avisa la primera vez y, al repetirlo, se hace igual (al actualizarla ya queda apuntada).
 - Los paquetes exportables conservan configuraciones compartibles en `config/komaedit/packages/`; en otro servidor se dejan en `config/komaedit/imports/` y se importan con `/komaedit share import archivo` (ver [Compartir entre servidores](#compartir-entre-servidores)), que es también la forma de pasar recetas, paletas, presets y planos juntos.
 - Las recetas e instancias guardan figuras procedurales (parámetros y trayectoria); para guardar y compartir bloques ya construidos están los [planos](#biblioteca-de-planos).
 - Los datos se aíslan por mundo y UUID de jugador para evitar contaminación entre proyectos.

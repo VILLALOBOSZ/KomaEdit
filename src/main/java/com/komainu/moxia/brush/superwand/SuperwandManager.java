@@ -8,6 +8,7 @@ import com.sk89q.worldedit.IncompleteRegionException;
 import com.sk89q.worldedit.extension.platform.permission.ActorSelectorLimits;
 import com.sk89q.worldedit.math.BlockVector2;
 import com.sk89q.worldedit.math.BlockVector3;
+import com.sk89q.worldedit.math.Vector2;
 import com.sk89q.worldedit.math.Vector3;
 import com.sk89q.worldedit.regions.ConvexPolyhedralRegion;
 import com.sk89q.worldedit.regions.CuboidRegion;
@@ -18,6 +19,9 @@ import com.sk89q.worldedit.regions.Region;
 import com.sk89q.worldedit.regions.RegionSelector;
 import com.sk89q.worldedit.regions.selector.ConvexPolyhedralRegionSelector;
 import com.sk89q.worldedit.regions.selector.Polygonal2DRegionSelector;
+import com.sk89q.worldedit.regions.selector.SphereRegionSelector;
+import com.sk89q.worldedit.regions.selector.limit.SelectorLimits;
+import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
@@ -25,6 +29,7 @@ import net.minecraft.util.Formatting;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -176,7 +181,7 @@ public final class SuperwandManager {
         }
         double distance = Math.max(1.0, distance(player, reference));
         BlockVector3 held = SuperwandPoints.heldAt(eye.x, eye.y, eye.z, look.x, look.y, look.z, distance);
-        state.grab = new Grab(index, distance, held);
+        state.grab = new Grab(index, distance, held, player.getServerWorld().getRegistryKey());
         if (index >= 0) {
             state.points.set(index, held);
         } else {
@@ -200,6 +205,11 @@ public final class SuperwandManager {
             if (player == null) {
                 continue;
             }
+            if (!state.grab.world.equals(player.getServerWorld().getRegistryKey())) {
+                // Lo agarrado se quedó en la otra dimensión: aquí sus coordenadas no valen.
+                state.grab = null;
+                continue;
+            }
             Vec3d eye = player.getEyePos();
             Vec3d look = player.getRotationVector();
             BlockVector3 held = SuperwandPoints.heldAt(eye.x, eye.y, eye.z, look.x, look.y, look.z,
@@ -213,7 +223,7 @@ public final class SuperwandManager {
                 BlockVector3 delta = held.subtract(state.grab.held);
                 state.points.translate(delta.x(), delta.y(), delta.z());
             }
-            state.grab = new Grab(state.grab.index, state.grab.distance, held);
+            state.grab = new Grab(state.grab.index, state.grab.distance, held, state.grab.world);
             try {
                 sync(player, state, null);
             } catch (RuntimeException exception) {
@@ -227,9 +237,20 @@ public final class SuperwandManager {
     private static void sync(ServerPlayerEntity player, State state, String text) {
         WorldEditService.PlayerContext context = WorldEditService.context(player);
         RegionSelector selector = context.session().getRegionSelector(context.world());
-        selector.clear();
-        ActorSelectorLimits limits = ActorSelectorLimits.forActor(context.actor());
         List<BlockVector3> points = state.points.points();
+        write(selector, points, ActorSelectorLimits.forActor(context.actor()));
+        context.session().dispatchCUISelection(context.actor());
+        state.signature = signature(selector);
+        if (text != null) {
+            player.sendMessage(message(text + " · " + points.size() + " punto(s) · " + state.mode.displayName(),
+                    Formatting.GRAY), true);
+            BrushMarkers.path(player, points, BrushMarkers.POINT);
+        }
+    }
+
+    /** Rehace la selección con los puntos: el primero como primario y los demás como secundarios. */
+    static void write(RegionSelector selector, List<BlockVector3> points, SelectorLimits limits) {
+        selector.clear();
         for (int index = 0; index < points.size(); index++) {
             if (index == 0) {
                 selector.selectPrimary(points.get(index), limits);
@@ -238,13 +259,6 @@ public final class SuperwandManager {
             }
         }
         selector.learnChanges();
-        context.session().dispatchCUISelection(context.actor());
-        state.signature = signature(selector);
-        if (text != null) {
-            player.sendMessage(message(text + " · " + points.size() + " punto(s) · " + state.mode.displayName(),
-                    Formatting.GRAY), true);
-            BrushMarkers.path(player, points, BrushMarkers.POINT);
-        }
     }
 
     /** Lee la selección de WorldEdit si cambió por otro camino desde la última vez. */
@@ -296,12 +310,20 @@ public final class SuperwandManager {
                 BlockVector3 center = ellipsoid.getCenter().toBlockPoint();
                 Vector3 radius = ellipsoid.getRadius();
                 points.add(center);
-                points.add(center.add((int) Math.round(radius.x()), 0, 0));
+                // Una esfera toma la distancia al segundo punto; un elipsoide, un radio de cada eje.
+                points.add(selector instanceof SphereRegionSelector
+                        ? center.add((int) Math.round(radius.x()), 0, 0)
+                        : center.add((int) Math.round(radius.x()), (int) Math.round(radius.y()),
+                                (int) Math.round(radius.z())));
             }
             case CylinderRegion cylinder -> {
-                BlockVector3 center = cylinder.getCenter().toBlockPoint();
+                // Como al marcarlo con la varita: el centro lleva la altura de abajo y el segundo punto, la de arriba y
+                // un radio de cada eje.
+                BlockVector3 center = cylinder.getCenter().toBlockPoint().withY(cylinder.getMinimumY());
+                Vector2 radius = cylinder.getRadius();
                 points.add(center);
-                points.add(center.add((int) Math.round(cylinder.getRadius().x()), 0, 0));
+                points.add(center.add((int) Math.round(radius.x()), 0, (int) Math.round(radius.z()))
+                        .withY(cylinder.getMaximumY()));
             }
             default -> {
                 points.add(region.getMinimumPoint());
@@ -360,6 +382,6 @@ public final class SuperwandManager {
         private String signature;
     }
 
-    private record Grab(int index, double distance, BlockVector3 held) {
+    private record Grab(int index, double distance, BlockVector3 held, RegistryKey<World> world) {
     }
 }

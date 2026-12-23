@@ -56,6 +56,29 @@ class AsyncEngineCancelTest {
         assertFalse(delivered.get(), "ni resultado ni error tras cancelar");
     }
 
+    /**
+     * Al volver de cancelar, el resultado o ya está entregado o no se entrega nunca. Un worker que ya había mirado si
+     * seguía en pie podía entregarlo después: al cambiar de dimensión, detrás de la señal que separa lo de antes
+     * ({@link WorldChange}).
+     */
+    @Test
+    void afterCancellingNothingArrivesLate() throws InterruptedException {
+        UUID owner = UUID.randomUUID();
+        CountDownLatch delivering = new CountDownLatch(1);
+        AtomicBoolean delivered = new AtomicBoolean();
+        AsyncEngine.submit(owner, "Figura", () -> 1, result -> {
+            delivering.countDown();
+            long until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(200);
+            while (System.nanoTime() < until) {
+                Thread.onSpinWait();
+            }
+            delivered.set(true);
+        }, failure -> { });
+        assertTrue(delivering.await(30, TimeUnit.SECONDS));
+        AsyncEngine.cancel(owner);
+        assertTrue(delivered.get(), "cancelar volvió con la entrega a medias");
+    }
+
     @Test
     void aNewCalculationOfTheSamePlayerReplacesTheOld() throws InterruptedException {
         UUID owner = UUID.randomUUID();

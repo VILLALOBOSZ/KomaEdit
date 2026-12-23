@@ -501,13 +501,14 @@ public final class ProceduralStudioScreen extends Screen {
             return;
         }
         if (stroke.press(array(hit.getBlockPos()), System.currentTimeMillis())) {
-            paint(hit);
+            paint(hit, true);
         }
     }
 
-    private void paint(BlockHitResult hit) {
+    private void paint(BlockHitResult hit, boolean pressed) {
         ClientStudioAim.send(hit);
-        ClientPlayNetworking.send(new BrushToolPayload(BrushInput.of(BrushInput.Base.RIGHT, hasShiftDown())));
+        ClientPlayNetworking.send(new BrushToolPayload(BrushInput.of(BrushInput.Base.RIGHT, hasShiftDown()),
+                pressed));
         view.brushUsed();
     }
 
@@ -592,7 +593,7 @@ public final class ProceduralStudioScreen extends Screen {
         } else if (stroke.active()) {
             BlockHitResult hit = cursorHit(mouseX, mouseY);
             if (hit != null && stroke.drag(array(hit.getBlockPos()), System.currentTimeMillis())) {
-                paint(hit);
+                paint(hit, false);
             }
         } else if (lasso.active()) {
             lasso.add(mouseX, mouseY);

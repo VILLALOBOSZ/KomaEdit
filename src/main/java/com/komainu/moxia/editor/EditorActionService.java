@@ -14,10 +14,13 @@ import com.komainu.moxia.permission.KomaPermissions;
 import com.komainu.moxia.progress.ProgressLine;
 import com.komainu.moxia.region.RegionOperationService;
 import com.komainu.moxia.worldedit.WorldEditService;
+import com.sk89q.worldedit.EmptyClipboardException;
 import com.sk89q.worldedit.IncompleteRegionException;
+import com.sk89q.worldedit.LocalSession;
 import com.sk89q.worldedit.function.pattern.Pattern;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.regions.Region;
+import com.sk89q.worldedit.session.ClipboardHolder;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -182,12 +185,14 @@ public final class EditorActionService {
         WorldEditService.PlayerContext context = WorldEditService.context(player);
         Region selection = context.session().getSelection(context.world()).clone();
         Pattern pattern = WorldEditService.parsePatternUnchecked(context, patternInput);
+        // El mundo de la selección: el jugador puede cambiar de dimensión mientras se aplica.
+        ServerWorld world = player.getServerWorld();
         int queued = BatchEditService.submitRegion(
                 player,
                 selection,
                 block -> {
                     BlockPos position = new BlockPos(block.x(), block.y(), block.z());
-                    BlockState existing = player.getServerWorld().getBlockState(position);
+                    BlockState existing = world.getBlockState(position);
                     if (existing.isAir() || !existing.getFluidState().isEmpty()) {
                         return null;
                     }
@@ -283,8 +288,29 @@ public final class EditorActionService {
     }
 
     private static void cutSelection(ServerPlayerEntity player) throws Exception {
-        copySelection(player);
-        deleteSelection(player);
+        cut(WorldEditService.context(player).session(), () -> copySelection(player), () -> deleteSelection(player));
+    }
+
+    @FunctionalInterface
+    interface Step {
+        void run() throws Exception;
+    }
+
+    /** Copia y borra. Si el borrado no se acepta (un límite, un permiso), vuelve el portapapeles de antes. */
+    static void cut(LocalSession session, Step copy, Step delete) throws Exception {
+        ClipboardHolder before;
+        try {
+            before = session.getClipboard();
+        } catch (EmptyClipboardException empty) {
+            before = null;
+        }
+        copy.run();
+        try {
+            delete.run();
+        } catch (Exception rejected) {
+            session.setClipboard(before);
+            throw rejected;
+        }
     }
 
     private static void validatePosition(ServerWorld world, BlockPos position) {

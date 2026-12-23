@@ -44,9 +44,24 @@ public final class AsyncEngine {
         private final long startedAt = System.nanoTime();
         private volatile long done;
         private volatile long total;
+        private boolean cancelled;
 
         private TaskInfo(String label) {
             this.label = label;
+        }
+
+        /**
+         * Entrega si no se ha cancelado, sin que se pueda cancelar a medias: al volver de {@link AsyncEngine#cancel}, o
+         * ya está entregado o no se entrega. Entregar es ponerlo en la cola de otro hilo, así que no hace esperar.
+         */
+        private synchronized void deliver(Runnable delivery) {
+            if (!cancelled) {
+                delivery.run();
+            }
+        }
+
+        private synchronized void cancel() {
+            cancelled = true;
         }
     }
 
@@ -122,13 +137,15 @@ public final class AsyncEngine {
             try {
                 T result = computation.get();
                 if (!Thread.currentThread().isInterrupted() && !closed) {
-                    EditRequests.handOff(owner, request);
-                    success.accept(result);
+                    info.deliver(() -> {
+                        EditRequests.handOff(owner, request);
+                        success.accept(result);
+                    });
                 }
             } catch (Throwable throwable) {
                 if (!(throwable instanceof InterruptedException) && !Thread.currentThread().isInterrupted()
                         && !closed) {
-                    failure.accept(throwable);
+                    info.deliver(() -> failure.accept(throwable));
                 }
             } finally {
                 WORKER.remove();
@@ -175,7 +192,10 @@ public final class AsyncEngine {
     }
 
     public static boolean cancel(UUID owner) {
-        INFO.remove(owner);
+        TaskInfo info = INFO.remove(owner);
+        if (info != null) {
+            info.cancel();
+        }
         Future<?> task = TASKS.remove(owner);
         if (task == null) {
             return false;

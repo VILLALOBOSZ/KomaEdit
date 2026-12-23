@@ -24,17 +24,24 @@ import com.sk89q.worldedit.extension.input.InputParseException;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.world.block.BlockTypes;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import net.minecraft.block.Block;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+import net.minecraft.util.math.BlockPos;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class RecipeBuildService {
     private static final int MAX_INSTANCE_BLOCKS = 1_500_000;
+    /** La instancia sin dimensión de la que ya se avisó a cada jugador (y dónde): pedirla otra vez es confirmarlo. */
+    private static final Map<UUID, String> WARNED = new ConcurrentHashMap<>();
 
     private RecipeBuildService() {
     }
@@ -74,6 +81,10 @@ public final class RecipeBuildService {
         ProceduralInstance previous = update
                 ? ProceduralInstanceStore.load(playerId, requestedInstanceId)
                 : null;
+        if (update) {
+            requireHere(player, previous, "actualizarla");
+        }
+        String dimension = dimension(player);
         String instanceId = update ? previous.id() : UUID.randomUUID().toString();
         PathSnapshot activePath = PathManager.saved(playerId);
         PathSnapshot storedPath = update
@@ -95,6 +106,7 @@ public final class RecipeBuildService {
                 bundle -> server.execute(() -> finish(
                         playerId,
                         server.getPlayerManager().getPlayer(playerId),
+                        dimension,
                         instanceId,
                         recipe,
                         storedPath,
@@ -113,6 +125,7 @@ public final class RecipeBuildService {
 
     public static void deleteInstance(ServerPlayerEntity player, String instanceId) {
         ProceduralInstance instance = ProceduralInstanceStore.load(player.getUuid(), instanceId);
+        requireHere(player, instance, "retirarla");
         PackedBlockPlan.Builder builder = PackedBlockPlan.builder(instance.positions().length);
         long[] positions = instance.positions();
         int[] stateIds = instance.stateIds();
@@ -154,6 +167,61 @@ public final class RecipeBuildService {
                     }
                 }
         );
+    }
+
+    /**
+     * Las posiciones de una instancia solo valen en su dimensión: desde otra no se toca. De las que no la dicen (de
+     * versiones anteriores) se mira si sus bloques están aquí; si no, se avisa y a la segunda se hace igual.
+     */
+    private static void requireHere(ServerPlayerEntity player, ProceduralInstance instance, String action) {
+        ServerWorld world = player.getServerWorld();
+        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        InstancePlace.Verdict verdict = InstancePlace.verdict(instance, dimension(player), new InstancePlace.Blocks() {
+            @Override
+            public int stateAt(int x, int y, int z) {
+                cursor.set(x, y, z);
+                return world.isChunkLoaded(cursor) ? Block.getRawIdFromState(world.getBlockState(cursor))
+                        : InstancePlace.NOT_LOADED;
+            }
+
+            @Override
+            public boolean isAir(int state) {
+                return Block.getStateFromRawId(state).isAir();
+            }
+        });
+        String name = "«" + instance.recipe().name() + "»";
+        String asked = instance.id() + " " + dimension(player);
+        switch (verdict) {
+            case HERE -> WARNED.remove(player.getUuid());
+            case ELSEWHERE -> throw new IllegalArgumentException(name + " está en " + instance.dimension()
+                    + ": ve allí para " + action);
+            case UNSURE -> {
+                if (!asked.equals(WARNED.remove(player.getUuid()))) {
+                    WARNED.put(player.getUuid(), asked);
+                    throw new IllegalArgumentException(name + " es de una versión que no apuntaba la dimensión y aquí "
+                            + "no se ven sus bloques. Si está en otra dimensión, ve allí; si es esta, repítelo para "
+                            + action);
+                }
+            }
+        }
+    }
+
+    private static String dimension(ServerPlayerEntity player) {
+        return player.getServerWorld().getRegistryKey().getValue().toString();
+    }
+
+    /** ¿Dónde se construyó una instancia cargada, si no es aquí? Para decirlo al cargarla. */
+    static String elsewhere(ServerPlayerEntity player, ProceduralInstance instance) {
+        return instance.dimension() == null || instance.dimension().equals(dimension(player)) ? ""
+                : " · está en " + instance.dimension();
+    }
+
+    static void forget(UUID player) {
+        WARNED.remove(player);
+    }
+
+    static void clearAll() {
+        WARNED.clear();
     }
 
     private static PlanBundle preparePlan(
@@ -272,6 +340,7 @@ public final class RecipeBuildService {
     private static void finish(
             UUID playerId,
             ServerPlayerEntity player,
+            String dimension,
             String instanceId,
             ProceduralRecipe recipe,
             PathSnapshot storedPath,
@@ -280,6 +349,10 @@ public final class RecipeBuildService {
             boolean update
     ) {
         if (player == null || !player.getUuid().equals(playerId)) {
+            return;
+        }
+        if (!dimension(player).equals(dimension)) {
+            player.sendMessage(message(recipe.name() + ": has cambiado de dimensión, no se coloca"), false);
             return;
         }
         // Con el fantasma activado, la figura nueva se mueve antes de colocarse (una actualización no se mueve).
@@ -364,12 +437,15 @@ public final class RecipeBuildService {
             PlanBundle bundle,
             boolean update
     ) {
+        // La dimensión donde se coloca, no la del jugador al acabar: la edición sigue aunque cruce un portal.
+        String dimension = dimension(player);
         return (cancelled, changedBlocks, capturedStateIds, protectedBlocks) -> {
             if (!cancelled) {
                 OwnershipCapture capture = ownershipCapture(bundle.instancePlan(), capturedStateIds);
                 ProceduralInstanceStore.save(
                         playerId,
                         instanceId,
+                        dimension,
                         recipe,
                         storedPath,
                         capture.plan(),

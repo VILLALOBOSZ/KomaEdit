@@ -5,6 +5,8 @@ import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 
+import java.util.function.IntPredicate;
+
 /**
  * De un objeto y su transformación a bloques del mundo. Lo usan los dos lados con el mismo código: el cliente para
  * dibujar el fantasma ({@link #orientPositions}, {@link #orientStates}) y el servidor para colocarlo al confirmar
@@ -98,7 +100,7 @@ public final class GhostPlacement {
      * @param captures  índice de captura de la instancia del Studio (o {@link PackedBlockPlan#NO_CAPTURE})
      * @param entries   entrada del modelo de la que sale cada escritura
      * @param kept      bloques que no se pisaron por «conservar lo que hay»
-     * @param unchanged posiciones que ya tenían ese mismo bloque
+     * @param unchanged posiciones que ya tenían ese mismo bloque (y el del objeto no lleva datos)
      */
     public record Writes(long[] positions, int[] states, int[] expected, int[] captures, int[] entries, int kept,
                          int unchanged) {
@@ -114,6 +116,7 @@ public final class GhostPlacement {
         private final GhostOptions options;
         private final StateMapper mapper;
         private final World world;
+        private final IntPredicate carriesData;
         private final Int2IntOpenHashMap turned = new Int2IntOpenHashMap();
         private final LongArrayList positions;
         private final IntArrayList states;
@@ -125,13 +128,15 @@ public final class GhostPlacement {
         private int unchanged;
         private long blockedAt = Long.MIN_VALUE;
 
+        /** @param carriesData si la entrada lleva datos (el contenido de un cofre, el texto de un cartel…) */
         public Planner(GhostModel model, GhostTransform transform, GhostOptions options, StateMapper mapper,
-                       World world) {
+                       World world, IntPredicate carriesData) {
             this.model = model;
             this.transform = transform;
             this.options = options;
             this.mapper = mapper;
             this.world = world;
+            this.carriesData = carriesData;
             int capacity = Math.min(model.size(), 1 << 20);
             positions = new LongArrayList(capacity);
             states = new IntArrayList(capacity);
@@ -172,7 +177,7 @@ public final class GhostPlacement {
                 }
                 int state = state(model.state(index));
                 int capture = model.capture(index);
-                if (state == current && capture == PackedBlockPlan.NO_CAPTURE) {
+                if (state == current && capture == PackedBlockPlan.NO_CAPTURE && !carriesData.test(index)) {
                     unchanged++;
                     continue;
                 }

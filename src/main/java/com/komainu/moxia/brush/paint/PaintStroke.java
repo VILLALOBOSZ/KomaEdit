@@ -100,6 +100,11 @@ public final class PaintStroke {
         return dabs;
     }
 
+    /** Levanta el pincel: el punto siguiente da un toque suelto, sin línea desde el anterior. */
+    public void lift() {
+        started = false;
+    }
+
     private PaintPainter.Dab dab(double x, double y, double z) {
         long index = counter++;
         double angle;

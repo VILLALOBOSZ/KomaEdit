@@ -13,6 +13,7 @@ import com.sk89q.worldedit.function.pattern.Pattern;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.regions.Region;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
@@ -43,12 +44,14 @@ public final class GradientService {
         BlockVector3 minimum = selection.getMinimumPoint();
         BlockVector3 maximum = selection.getMaximumPoint();
         double dither = ditherPercent / 100.0;
+        // El mundo de la selección: el jugador puede cambiar de dimensión mientras se aplica.
+        ServerWorld world = player.getServerWorld();
 
         return BatchEditService.submitRegion(
                 player,
                 selection,
                 block -> {
-                    var existing = player.getServerWorld().getBlockState(new BlockPos(
+                    var existing = world.getBlockState(new BlockPos(
                             block.x(), block.y(), block.z()
                     ));
                     if (existing.isAir() || !existing.getFluidState().isEmpty()) {

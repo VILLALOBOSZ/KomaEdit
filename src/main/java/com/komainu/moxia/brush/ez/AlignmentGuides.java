@@ -64,7 +64,8 @@ public final class AlignmentGuides {
         if (toolId == null) {
             return null;
         }
-        EzBrushManager.PlacementView view = EzBrushManager.placement(player.getUuid(), toolId).orElse(null);
+        EzBrushManager.PlacementView view = EzBrushManager.placement(player.getUuid(), toolId,
+                player.getServerWorld().getRegistryKey()).orElse(null);
         if (view == null) {
             return null;
         }

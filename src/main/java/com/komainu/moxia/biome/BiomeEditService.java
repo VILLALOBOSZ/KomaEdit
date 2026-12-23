@@ -85,7 +85,7 @@ public final class BiomeEditService {
             throw new IllegalStateException("Ya estás pintando un bioma; espera a que termine");
         }
         WorldEditService.PlayerContext context = WorldEditService.context(player);
-        EditSession session = context.session().createEditSession(context.actor());
+        EditSession session = WorldEditService.editSession(context);
         JOBS.put(player.getUuid(), new Job(player.getUuid(), cells, biome, description, session, context));
         return cells.length;
     }
