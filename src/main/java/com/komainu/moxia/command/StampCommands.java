@@ -60,9 +60,12 @@ public final class StampCommands {
                 List.of("-w", "-c", "-r").forEach(tail::suggest);
             }
         } else if ((action.equals("borrar") || action.equals("describir")) && !remaining.strip().contains(" ")) {
-            for (OwnStamps.Entry entry : TerrainService.ownStamps().list()) {
-                tail.suggest(entry.name());
-            }
+            return StampService.list().handle((entries, failure) -> {
+                if (entries != null) {
+                    entries.forEach(entry -> tail.suggest(entry.name()));
+                }
+                return tail.build();
+            });
         }
         return tail.buildFuture();
     };
@@ -105,7 +108,10 @@ public final class StampCommands {
                     StampService.capture(player, capture.name(), capture.description(), capture.keepWater(),
                             capture.category(), capture.replace());
                 }
-                case "lista" -> list(context);
+                case "lista" -> {
+                    ServerCommandSource source = context.getSource();
+                    StampService.list().thenAccept(entries -> source.getServer().execute(() -> list(source, entries)));
+                }
                 case "borrar" -> {
                     String name = options.strip();
                     if (name.isEmpty() || name.contains(" ")) {
@@ -178,15 +184,14 @@ public final class StampCommands {
         }
     }
 
-    private static void list(CommandContext<ServerCommandSource> context) {
-        List<OwnStamps.Entry> entries = TerrainService.ownStamps().list();
+    private static void list(ServerCommandSource source, List<OwnStamps.Entry> entries) {
         if (entries.isEmpty()) {
-            feedback(context, Text.literal("Aún no hay sellos propios. Selecciona un trozo de terreno y escribe"
+            feedback(source, Text.literal("Aún no hay sellos propios. Selecciona un trozo de terreno y escribe"
                     + " /komaedit sello capturar <nombre>, o deja un PNG en " + TerrainService.catalog().directory())
                     .formatted(Formatting.GRAY));
             return;
         }
-        feedback(context, Text.literal(entries.size() + " sellos propios (pulsa uno para ponerlo en el pincel):")
+        feedback(source, Text.literal(entries.size() + " sellos propios (pulsa uno para ponerlo en el pincel):")
                 .formatted(Formatting.GRAY));
         MutableText line = Text.empty();
         for (OwnStamps.Entry entry : entries) {
@@ -201,10 +206,10 @@ public final class StampCommands {
                     .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Text.literal(hover)))))
                     .append(Text.literal(" "));
         }
-        feedback(context, line);
+        feedback(source, line);
     }
 
-    private static void feedback(CommandContext<ServerCommandSource> context, Text text) {
-        context.getSource().sendFeedback(() -> Feedback.prefix().append(text), false);
+    private static void feedback(ServerCommandSource source, Text text) {
+        source.sendFeedback(() -> Feedback.prefix().append(text), false);
     }
 }

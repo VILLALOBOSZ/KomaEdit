@@ -66,8 +66,11 @@ public final class HeightmapBrush {
                     exception);
         }
         if (StampLibrary.info(stamp.name()) == null && OwnStampIndex.get(stamp.name()) == null) {
-            // Un sello propio recién puesto en la carpeta: se lee su JSON para su altura natural y su paleta.
-            TerrainService.ownStamps().list();
+            // Un sello propio que aún no se ha listado: se lee su JSON para su altura natural y su paleta.
+            OwnStamps.Entry own = TerrainService.ownStamps().find(stamp.name());
+            if (own != null) {
+                OwnStampIndex.add(own.info());
+            }
         }
         if (options.has('c')) {
             stamp = stamp.withNeutral(options.flagDecimal('c', stamp.neutral(), 0.0, 1.0, "El gris neutro"));

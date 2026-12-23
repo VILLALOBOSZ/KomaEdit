@@ -86,7 +86,6 @@ public final class TerrainService {
                 current = ownStamps;
                 if (current == null) {
                     current = new OwnStamps(catalog());
-                    current.list();
                     ownStamps = current;
                 }
             }
