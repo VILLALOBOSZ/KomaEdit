@@ -14,9 +14,12 @@ import java.util.function.LongSupplier;
  * <ol>
  *     <li>escribe unas cuantas entradas en la sesión (el historial de //undo se apunta ya);</li>
  *     <li>vacía el búfer: los bloques pasan al mundo agrupados por chunk y sección;</li>
- *     <li>aplica luz, vecinos y envío a los clientes de esa ventana, otra vez agrupados por sección, repartido entre
- *     ticks si hace falta. Hasta que no termina, no se escribe la ventana siguiente.</li>
+ *     <li>aplica los efectos de esa ventana (luz, envío a los clientes), otra vez agrupados por sección, repartido
+ *     entre ticks si hace falta. Hasta que no termina, no se escribe la ventana siguiente.</li>
  * </ol>
+ *
+ * Con todas las ventanas en el mundo (o al parar a medias) va lo que puede cambiar otros bloques, si se pide: avisar a
+ * los vecinos entre ventana y ventana estropeaba lo que aún no se había escrito ({@link LateEffects}).
  *
  * El tamaño de la ventana se ajusta a lo que cuesta de verdad cada bloque ({@link Pacer}): lo que no se puede cortar
  * (pasar el búfer al mundo) cabe en lo que queda del tick. Java puro: la sesión y el reloj llegan por parámetro.
@@ -55,8 +58,10 @@ public final class PlacementRun {
     private final Session session;
     private final LongSupplier clock;
     private final Runnable onWindowFlushed;
+    private final Flush settle;
     private final Pacer pacer = new Pacer();
     private Flush flushing;
+    private boolean settled;
     private int windowEntries;
     private long windowFlushNanos;
     private long windows;
@@ -65,15 +70,27 @@ public final class PlacementRun {
      * @param onWindowFlushed se llama cuando una ventana está entera en el mundo (para leer lo colocado)
      */
     public PlacementRun(Source source, Session session, LongSupplier clock, Runnable onWindowFlushed) {
+        this(source, session, clock, onWindowFlushed, null);
+    }
+
+    /**
+     * @param settle lo que se hace una vez, con todo lo escrito ya en el mundo; {@code null} si nada
+     */
+    public PlacementRun(Source source, Session session, LongSupplier clock, Runnable onWindowFlushed, Flush settle) {
         this.source = source;
         this.session = session;
         this.clock = clock;
         this.onWindowFlushed = onWindowFlushed == null ? () -> { } : onWindowFlushed;
+        this.settle = settle;
+        this.settled = settle == null;
     }
 
     /**
      * Trabaja hasta {@code deadline}: termina de vaciar la ventana anterior y, si {@code placeMore} y queda tiempo,
      * escribe y vacía otra.
+     *
+     * <p>Si la escritura lanza (el límite de WorldEdit), lo que esa ventana ya tenía escrito se vacía en las llamadas
+     * siguientes.</p>
      *
      * @param placeMore {@code false} para no empezar ventanas nuevas (edición en pausa): solo se acaba de vaciar
      * @return {@code true} si aún queda trabajo (entradas o vaciado)
@@ -82,8 +99,11 @@ public final class PlacementRun {
         if (flushing != null && !drain(deadline)) {
             return true;
         }
-        if (!placeMore || source.done()) {
-            return !source.done();
+        if (source.done()) {
+            return !settle(deadline);
+        }
+        if (!placeMore) {
+            return true;
         }
         long now = clock.getAsLong();
         if (now >= deadline) {
@@ -92,7 +112,13 @@ public final class PlacementRun {
         long available = deadline - now;
         int limit = pacer.entries(available);
         long placeUntil = now + Math.max(1L, (long) (available * pacer.placeShare()));
-        int placed = source.place(limit, placeUntil);
+        int placed;
+        try {
+            placed = source.place(limit, placeUntil);
+        } catch (MaxChangedBlocksException | RuntimeException exception) {
+            flushing = session.flush();
+            throw exception;
+        }
         long placedAt = clock.getAsLong();
         if (placed == 0) {
             return !source.done();
@@ -107,7 +133,17 @@ public final class PlacementRun {
         } else {
             drain(deadline);
         }
-        return !source.done() || flushing != null;
+        if (!source.done() || flushing != null) {
+            return true;
+        }
+        return !settle(deadline);
+    }
+
+    private boolean settle(long deadline) {
+        while (!settled && clock.getAsLong() < deadline) {
+            settled = settle.resume(deadline);
+        }
+        return settled;
     }
 
     private boolean drain(long deadline) {
@@ -126,14 +162,14 @@ public final class PlacementRun {
         return finished;
     }
 
-    /** Si hay una ventana a medio vaciar (sus bloques ya están en el mundo, falta luz, vecinos o envío). */
+    /** Si lo escrito ya está en el mundo pero le falta algo (luz, vecinos, envío): una pausa no lo deja a medias. */
     public boolean flushing() {
-        return flushing != null;
+        return flushing != null || source.done() && !settled;
     }
 
-    /** Si ya no queda nada: todas las entradas escritas y la última ventana vaciada. */
+    /** Si ya no queda nada: todas las entradas escritas, la última ventana vaciada y los vecinos avisados. */
     public boolean finished() {
-        return source.done() && flushing == null;
+        return source.done() && flushing == null && settled;
     }
 
     /** Ventanas empezadas hasta ahora. */

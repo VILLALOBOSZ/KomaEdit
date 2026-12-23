@@ -1,5 +1,6 @@
 package com.komainu.moxia.edit;
 
+import com.komainu.moxia.edit.BatchEnding.Outcome;
 import com.komainu.moxia.worldedit.EditHistory;
 import com.komainu.moxia.KomaEditMod;
 import com.komainu.moxia.config.KomaEditConfig;
@@ -66,6 +67,8 @@ public final class BatchEditService {
     private static final Map<UUID, Job> JOBS = new LinkedHashMap<>();
     private static final JobQueue<UUID> QUEUE = new JobQueue<>();
     private static final RateMeter RATE = new RateMeter();
+    /** Lo que se le da al cancelar para acabar ahí mismo; si no basta (muchos bloques puestos), sigue tick a tick. */
+    private static final long CANCEL_NANOS = 10_000_000L;
 
     private BatchEditService() {
     }
@@ -102,9 +105,7 @@ public final class BatchEditService {
                 }
                 ServerPlayerEntity player = server.getPlayerManager().getPlayer(owner);
                 if (player == null) {
-                    remove(job);
-                    finish(job, null, Outcome.CANCELLED, null);
-                    return false;
+                    job.cancel();
                 }
                 return processSlice(job, player, deadline);
             }
@@ -330,7 +331,7 @@ public final class BatchEditService {
                     secondsUntilStart(playerId)));
         }
         return Optional.of(new ProgressLine(job.description, ProgressLine.Phase.PLACING, job.processed, job.total,
-                System.nanoTime() - since, "/komaedit cancel"));
+                System.nanoTime() - since, job.written() ? "rematando: uniones y vecinos" : "/komaedit cancel"));
     }
 
     /** Las ediciones de todos, para {@code /komaedit jobs}. */
@@ -343,20 +344,27 @@ public final class BatchEditService {
         return RATE.perSecond();
     }
 
+    /**
+     * Deja de colocar. A lo ya puesto aún le falta avisar a sus vecinos: si es mucho, la edición sigue en marcha unos
+     * ticks más (sin colocar nada) y entra en el historial al acabar.
+     */
     public static boolean cancel(UUID playerId, boolean notify) {
         Job job = JOBS.get(playerId);
         if (job == null) {
             return false;
         }
-        remove(job);
-        finish(job, null, Outcome.CANCELLED, null);
+        job.cancel();
+        processSlice(job, null, System.nanoTime() + CANCEL_NANOS);
         return true;
     }
 
+    /** El servidor se para: todas acaban ya, con el mundo aún abierto. */
     public static void shutdown() {
         for (Job job : List.copyOf(JOBS.values())) {
-            remove(job);
-            finish(job, null, Outcome.CANCELLED, null);
+            job.cancel();
+            while (JOBS.get(job.playerId) == job) {
+                processSlice(job, null, Long.MAX_VALUE);
+            }
         }
         JOBS.clear();
     }
@@ -375,22 +383,28 @@ public final class BatchEditService {
             QUEUE.progress(job.playerId, job.processed);
             if (job.run.finished()) {
                 remove(job);
-                finish(job, player, Outcome.DONE, null);
+                // Lo cancelado ya lo contó quien lo canceló.
+                finish(job, job.ending.outcome() == Outcome.CANCELLED ? null : player, job.ending.outcome(),
+                        job.ending.reason());
                 return false;
             }
             job.persistProgress();
             return more;
         } catch (MaxChangedBlocksException exception) {
-            remove(job);
             job.syncProcessed();
-            finish(job, player, Outcome.LIMIT, null);
+            job.fail(Outcome.LIMIT, null);
+            return true;
         } catch (RuntimeException exception) {
-            remove(job);
             job.syncProcessed();
             KomaEditMod.LOGGER.error("Batch edit failed for {}", job.playerId, exception);
+            if (job.fail(Outcome.FAILED, readableMessage(exception))) {
+                return true;
+            }
+            // Falló al rematar lo ya puesto: no se insiste.
+            remove(job);
             finish(job, player, Outcome.FAILED, readableMessage(exception));
+            return false;
         }
-        return false;
     }
 
     /**
@@ -463,7 +477,7 @@ public final class BatchEditService {
             }
             int captureIndex = job.plan.captureIndex(index);
             if (placed && captureIndex != PackedBlockPlan.NO_CAPTURE) {
-                // Lo escrito sigue en el búfer de WorldEdit: se lee cuando la ventana esté en el mundo.
+                // Lo escrito sigue en el búfer de WorldEdit, y sus vecinos pueden cambiarlo: se lee al final.
                 job.pendingCaptures.add(captureIndex);
                 job.pendingCapturePositions.add(PackedBlockPlan.pack(x, y, z));
             }
@@ -489,7 +503,7 @@ public final class BatchEditService {
         @Override
         public int place(int maxEntries, long deadline) throws MaxChangedBlocksException {
             int processed = 0;
-            while (job.regionIterator.hasNext() && processed < maxEntries
+            while (!done() && processed < maxEntries
                     && ((processed & 63) != 0 || System.nanoTime() < deadline)) {
                 if (job.clipboard != null) {
                     BlockVector3 source = job.regionIterator.next();
@@ -514,7 +528,7 @@ public final class BatchEditService {
 
         @Override
         public boolean done() {
-            return !job.regionIterator.hasNext();
+            return job.written();
         }
     }
 
@@ -551,26 +565,16 @@ public final class BatchEditService {
         };
     }
 
-    /** Cómo acabó una edición. */
-    private enum Outcome {
-        DONE,
-        CANCELLED,
-        /** Se paró en el límite de bloques de WorldEdit ({@code //limit}). */
-        LIMIT,
-        FAILED
-    }
-
     /** Una edición que dura al menos esto suena al terminar (si el cliente tiene el mod y el sonido activado). */
     private static final long DONE_SOUND_AFTER_NANOS = 3_000_000_000L;
 
     private static void finish(Job job, ServerPlayerEntity player, Outcome outcome, String reason) {
         boolean cancelled = outcome != Outcome.DONE;
         if (job.application != null) {
-            job.application.stop();
             job.protectedBlocks = job.application.protectedBlocks();
         }
         try {
-            // Solo queda lo de la última ventana: cerrar ya no escribe la edición entera de golpe.
+            // Todo está ya en el mundo: cerrar no escribe la edición entera de golpe.
             job.editSession.close();
         } finally {
             if (job.editSession.size() > 0) {
@@ -578,7 +582,6 @@ public final class BatchEditService {
                 job.context.session().remember(job.editSession);
             }
         }
-        job.resolveCaptures();
         if (!JOBS.containsKey(job.playerId)) {
             ServerWork.pause(job.playerId, false);
         }
@@ -694,10 +697,13 @@ public final class BatchEditService {
         private final int[] capturedStateIds;
         private final PlanApplication application;
         private final PlacementRun run;
+        private final LateEffects lateEffects;
         private final IntArrayList pendingCaptures = new IntArrayList();
         private final LongArrayList pendingCapturePositions = new LongArrayList();
         private final BlockPos.Mutable cursor = new BlockPos.Mutable();
         private final long startedAt = System.nanoTime();
+        private int resolvedCaptures;
+        private final BatchEnding ending = new BatchEnding();
         private long placingSince;
         private long processed;
         private int protectedBlocks;
@@ -742,7 +748,41 @@ public final class BatchEditService {
             PlacementRun.Source source = plan == null
                     ? new IteratorSource(this)
                     : new PlanSource(application, new WorldTarget(this));
-            this.run = new PlacementRun(source, session(editSession), System::nanoTime, this::resolveCaptures);
+            this.lateEffects = new LateEffects(editSession);
+            this.run = new PlacementRun(source, session(editSession), System::nanoTime, null, this::settle);
+        }
+
+        /** No escribe más: solo falta rematar lo ya puesto. Lo que ya estaba escrito entero acaba como iba. */
+        private void cancel() {
+            if (ending.cancel(written())) {
+                stopWriting();
+            }
+        }
+
+        /** @return si queda rematar lo ya puesto; {@code false} si fue justo eso lo que falló */
+        private boolean fail(Outcome how, String why) {
+            if (!ending.fail(how, why)) {
+                return false;
+            }
+            stopWriting();
+            return true;
+        }
+
+        private void stopWriting() {
+            if (application != null) {
+                application.stop();
+            }
+        }
+
+        /** Si ya no va a escribir más: está todo o se paró. */
+        private boolean written() {
+            return ending.stopped()
+                    || (application == null ? !regionIterator.hasNext() : application.done());
+        }
+
+        /** Con todo en el mundo: los vecinos y, después (una valla se une a la de al lado), lo que quedó. */
+        private boolean settle(long deadline) {
+            return lateEffects.resume(deadline) && resolveCaptures(deadline);
         }
 
         private int rawIdAt(int x, int y, int z) {
@@ -769,15 +809,18 @@ public final class BatchEditService {
             return full.getNbtReference() == null ? block : block.toImmutableState().toBaseBlock(full.getNbtReference());
         }
 
-        /** Con la ventana ya en el mundo: el estado que quedó en cada posición capturada (instancias). */
-        private void resolveCaptures() {
-            for (int index = 0; index < pendingCaptures.size(); index++) {
-                long packed = pendingCapturePositions.getLong(index);
-                capturedStateIds[pendingCaptures.getInt(index)] = rawIdAt(PackedBlockPlan.unpackX(packed),
+        /** El estado que quedó en cada posición capturada (instancias). */
+        private boolean resolveCaptures(long deadline) {
+            while (resolvedCaptures < pendingCaptures.size()) {
+                long packed = pendingCapturePositions.getLong(resolvedCaptures);
+                capturedStateIds[pendingCaptures.getInt(resolvedCaptures)] = rawIdAt(PackedBlockPlan.unpackX(packed),
                         PackedBlockPlan.unpackY(packed), PackedBlockPlan.unpackZ(packed));
+                resolvedCaptures++;
+                if (resolvedCaptures % 256 == 0 && System.nanoTime() >= deadline) {
+                    break;
+                }
             }
-            pendingCaptures.clear();
-            pendingCapturePositions.clear();
+            return resolvedCaptures == pendingCaptures.size();
         }
 
         private void syncProcessed() {

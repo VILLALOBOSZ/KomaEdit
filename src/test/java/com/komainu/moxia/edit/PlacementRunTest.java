@@ -345,4 +345,163 @@ class PlacementRunTest {
         assertTrue(worst <= budget + EFFECTS + FLUSH * PlacementRun.Pacer.FIRST_WINDOW,
                 "entre todas no pasan del tick: " + worst / 1_000 + " µs");
     }
+
+    // ---- Los vecinos, al final --------------------------------------------------------------------------------
+
+    private static final int GROUND = 1;
+    private static final int PLANT = 7;
+
+    /** Una losa sobre un prado: el suelo y, encima, donde el plan espera ver la planta que había. */
+    private static final class Meadow {
+        final Clock clock = new Clock();
+        final FakeWorld world = new FakeWorld(clock);
+        final PackedBlockPlan plan;
+        final PlanApplication application;
+        final PlacementRun run;
+        final Map<Long, Integer> before;
+        /** Posiciones a las que ya se avisó a sus vecinos. */
+        final Set<Long> settled = new HashSet<>();
+        private int next;
+
+        Meadow(int side, int limit) {
+            PackedBlockPlan.Builder builder = PackedBlockPlan.builder(side * side * 2);
+            for (int y = 64; y <= 65; y++) {
+                for (int z = 0; z < side; z++) {
+                    for (int x = 0; x < side; x++) {
+                        int found = y == 64 ? GROUND : PLANT;
+                        world.blocks.put(PackedBlockPlan.pack(x, y, z), found);
+                        builder.addConditionalPattern(BlockVector3.at(x, y, z), found);
+                    }
+                }
+            }
+            plan = builder.build();
+            application = new PlanApplication(plan);
+            before = new HashMap<>(world.blocks);
+            PlanApplication.Target target = new PlanApplication.Target() {
+                @Override
+                public int rawIdAt(int x, int y, int z) {
+                    return world.rawIdAt(PackedBlockPlan.pack(x, y, z));
+                }
+
+                @Override
+                public boolean write(int index, int x, int y, int z) throws MaxChangedBlocksException {
+                    if (world.history.size() >= limit) {
+                        throw new MaxChangedBlocksException(limit);
+                    }
+                    world.set(PackedBlockPlan.pack(x, y, z), 100);
+                    return true;
+                }
+            };
+            run = new PlacementRun(new PlacementRun.Source() {
+                @Override
+                public int place(int maxEntries, long deadline) throws MaxChangedBlocksException {
+                    return application.step(target, maxEntries, deadline, () -> clock.now);
+                }
+
+                @Override
+                public boolean done() {
+                    return application.done();
+                }
+            }, world, () -> clock.now, null, this::settle);
+        }
+
+        /** Avisa a los vecinos de lo escrito: la planta que se queda sin su suelo salta, como en Minecraft. */
+        private boolean settle(long deadline) {
+            while (next < world.history.size()) {
+                if (clock.now >= deadline) {
+                    return false;
+                }
+                long packed = world.history.get(next++)[0];
+                clock.spend(EFFECTS);
+                settled.add(packed);
+                long above = PackedBlockPlan.pack(PackedBlockPlan.unpackX(packed),
+                        PackedBlockPlan.unpackY(packed) + 1, PackedBlockPlan.unpackZ(packed));
+                if (world.rawIdAt(above) == PLANT) {
+                    world.blocks.remove(above);
+                }
+            }
+            return true;
+        }
+
+        int ticks(long budget, boolean placeMore) throws MaxChangedBlocksException {
+            int ticks = 0;
+            while (!run.finished()) {
+                long start = clock.now;
+                run.step(start + budget, placeMore);
+                assertTrue(clock.now - start <= budget + EFFECTS, "tick de " + (clock.now - start) / 1_000 + " µs");
+                clock.now = start + 50 * MS;
+                assertTrue(++ticks < 10_000, "tiene que acabar");
+            }
+            return ticks;
+        }
+    }
+
+    /** Las plantas saltaban entre ventana y ventana: la obra quedaba con huecos y //undo no las devolvía. */
+    @Test
+    void replacingAMeadowLeavesNoHolesAndUndoBringsThePlantsBack() throws MaxChangedBlocksException {
+        Meadow meadow = new Meadow(40, Integer.MAX_VALUE);
+        meadow.ticks(3 * MS, true);
+        assertTrue(meadow.run.windows() > 3, "va por ventanas");
+        assertEquals(0, meadow.application.protectedBlocks(), "ninguna planta pasa por un cambio de alguien");
+        for (int index = 0; index < meadow.plan.size(); index++) {
+            assertEquals(100, meadow.world.rawIdAt(meadow.plan.packedPosition(index)));
+        }
+        assertEquals(meadow.plan.size(), meadow.settled.size(), "y al final se avisa a los vecinos de todo");
+        meadow.world.undo();
+        assertEquals(meadow.before, meadow.world.blocks, "//undo devuelve el prado entero");
+    }
+
+    @Test
+    void neighboursWaitUntilTheLastWindowIsInTheWorld() throws MaxChangedBlocksException {
+        Meadow meadow = new Meadow(40, Integer.MAX_VALUE);
+        while (!meadow.application.done()) {
+            assertEquals(Set.of(), meadow.settled);
+            long start = meadow.clock.now;
+            meadow.run.step(start + 2 * MS, true);
+            meadow.clock.now = start + 50 * MS;
+        }
+        assertFalse(meadow.run.finished(), "quedan los vecinos: la edición sigue en marcha");
+        assertTrue(meadow.run.flushing(), "y un admin que la ponga en pausa no los deja a medias");
+        meadow.ticks(2 * MS, false);
+        assertEquals(meadow.plan.size(), meadow.settled.size());
+    }
+
+    @Test
+    void stoppingHalfwaySettlesWhatWasWrittenAndNothingElse() throws MaxChangedBlocksException {
+        Meadow meadow = new Meadow(40, Integer.MAX_VALUE);
+        meadow.run.step(meadow.clock.now + 2 * MS, true);
+        meadow.application.stop();
+        int written = meadow.world.history.size();
+        assertTrue(written > 0 && written < meadow.plan.size());
+        meadow.ticks(MS, true);
+        assertEquals(written, meadow.settled.size());
+        assertTrue(meadow.world.buffer.isEmpty());
+        meadow.world.undo();
+        for (int index = 0; index < 1_600; index++) {
+            long packed = meadow.plan.packedPosition(index);
+            assertEquals(meadow.before.get(packed), meadow.world.rawIdAt(packed));
+        }
+    }
+
+    /** Al llegar a //limit, lo que ya se había escrito en esa ventana llega al mundo igual. */
+    @Test
+    void theWindowThatHitsTheLimitStillReachesTheWorld() throws MaxChangedBlocksException {
+        Meadow meadow = new Meadow(40, 700);
+        MaxChangedBlocksException reached = null;
+        for (int tick = 0; tick < 100 && reached == null; tick++) {
+            long start = meadow.clock.now;
+            try {
+                meadow.run.step(start + 3 * MS, true);
+            } catch (MaxChangedBlocksException exception) {
+                reached = exception;
+            }
+            meadow.clock.now = start + 50 * MS;
+        }
+        assertTrue(reached != null, "la edición pasa del límite");
+        meadow.application.stop();
+        meadow.ticks(3 * MS, true);
+        assertTrue(meadow.world.buffer.isEmpty(), "nada se queda en el búfer");
+        assertEquals(700, meadow.settled.size());
+        assertEquals(100, meadow.world.rawIdAt(meadow.plan.packedPosition(699)));
+    }
 }
