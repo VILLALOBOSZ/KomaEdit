@@ -4,6 +4,7 @@ import com.komainu.moxia.brush.ez.EzBrushManager;
 import com.komainu.moxia.brush.superwand.SuperwandManager;
 import com.komainu.moxia.feedback.Feedback;
 import com.komainu.moxia.performance.PlayerLeave;
+import com.komainu.moxia.performance.RequestBudget;
 import com.komainu.moxia.permission.KomaPermissions;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -34,6 +35,8 @@ public final class BrushToolInputs {
     /** Último tick con clic derecho por jugador: un clic sobre un bloque llega como uso de bloque y de objeto. */
     private static final Map<UUID, Integer> LAST_RIGHT = new ConcurrentHashMap<>();
     private static final Map<UUID, Integer> LAST_LEFT = new ConcurrentHashMap<>();
+    /** Cada clic lanza un rayo de 192 bloques y puede leer una zona: un cliente modificado no los manda sin parar. */
+    private static final RequestBudget CLICKS = brake();
 
     private BrushToolInputs() {
     }
@@ -75,12 +78,14 @@ public final class BrushToolInputs {
             SuperwandManager.remove(playerId);
             LAST_RIGHT.remove(playerId);
             LAST_LEFT.remove(playerId);
+            CLICKS.forget(playerId);
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             EzBrushManager.clearAll();
             SuperwandManager.clearAll();
             LAST_RIGHT.clear();
             LAST_LEFT.clear();
+            CLICKS.clear();
         });
     }
 
@@ -93,11 +98,19 @@ public final class BrushToolInputs {
         handle(player, BrushInput.of(base, player.isSneaking()), false);
     }
 
+    /**
+     * El tope de clics por jugador: 40 seguidos y 30 por segundo. Mantener el clic con la colocación rápida puesta
+     * manda 20 por segundo.
+     */
+    public static RequestBudget brake() {
+        return new RequestBudget(40, 30.0);
+    }
+
     /** Una acción con la herramienta de la mano principal; {@code pressed}: seguro que es una pulsación nueva. */
     public static void handle(ServerPlayerEntity player, BrushInput input, boolean pressed) {
         String toolId = BrushTool.id(player.getMainHandStack());
         BrushTool.Kind kind = BrushTool.kind(toolId);
-        if (kind == null || !KomaPermissions.canAccess(player)) {
+        if (kind == null || !CLICKS.allow(player.getUuid(), System.nanoTime()) || !KomaPermissions.canAccess(player)) {
             return;
         }
         if (kind == BrushTool.Kind.SUPERWAND ? !KomaPermissions.can(player, KomaPermissions.SELECT + ".superwand")

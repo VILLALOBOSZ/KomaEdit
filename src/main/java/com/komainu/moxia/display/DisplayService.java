@@ -3,6 +3,7 @@ package com.komainu.moxia.display;
 import com.komainu.moxia.KomaEditMod;
 import com.komainu.moxia.feedback.Feedback;
 import com.komainu.moxia.feedback.FeedbackEventPayload;
+import com.komainu.moxia.performance.RequestBudget;
 import com.komainu.moxia.permission.KomaPermissions;
 import com.komainu.moxia.persistence.AtomicStorage;
 import com.komainu.moxia.shape.Vec3;
@@ -65,11 +66,23 @@ public final class DisplayService {
     private static final long WINDOW_NANOS = 1_000_000_000L;
     private static final int SAVE_EVERY_TICKS = 600;
     private static final Map<UUID, Editor> EDITORS = new HashMap<>();
+    private static final RequestBudget PICKS = pickBrake();
+    private static final RequestBudget ACTS = actBrake();
     private static DisplayLedger ledger = new DisplayLedger();
     private static Path ledgerFile;
     private static int ticks;
 
     private DisplayService() {
+    }
+
+    /** El tope de lo que se elige con el ratón, por jugador (los de más se ignoran, como en {@link #edit}). */
+    public static RequestBudget pickBrake() {
+        return new RequestBudget(40, 20.0);
+    }
+
+    /** El tope de borrar, duplicar, agrupar…, que pueden tocar decenas de displays cada vez. */
+    public static RequestBudget actBrake() {
+        return new RequestBudget(20, 8.0);
     }
 
     /** Lo que tiene cada jugador en el editor. */
@@ -115,6 +128,8 @@ public final class DisplayService {
     public static void stopped() {
         save();
         EDITORS.clear();
+        PICKS.clear();
+        ACTS.clear();
         ledgerFile = null;
         ledger = new DisplayLedger();
     }
@@ -134,6 +149,8 @@ public final class DisplayService {
 
     public static void forget(UUID player) {
         EDITORS.remove(player);
+        PICKS.forget(player);
+        ACTS.forget(player);
     }
 
     /** Al cambiar de dimensión: lo elegido era del otro mundo. */
@@ -450,7 +467,7 @@ public final class DisplayService {
 
     /** El cliente pulsó un display (o nada, para soltar todo). */
     public static void pick(ServerPlayerEntity player, DisplayPayloads.Pick payload) {
-        if (!allowed(player)) {
+        if (!allowed(player) || !PICKS.allow(player.getUuid(), System.nanoTime())) {
             return;
         }
         Editor editor = editor(player);
@@ -738,7 +755,7 @@ public final class DisplayService {
     // ---------------------------------------------------------------- acciones
 
     public static void act(ServerPlayerEntity player, DisplayPayloads.Act payload) {
-        if (!allowed(player)) {
+        if (!allowed(player) || !ACTS.allow(player.getUuid(), System.nanoTime())) {
             return;
         }
         try {
