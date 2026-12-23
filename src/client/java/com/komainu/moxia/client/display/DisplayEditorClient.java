@@ -10,6 +10,7 @@ import com.komainu.moxia.display.DisplayEditorSettings;
 import com.komainu.moxia.display.DisplayEntities;
 import com.komainu.moxia.display.DisplayGizmo;
 import com.komainu.moxia.display.DisplayKeys;
+import com.komainu.moxia.display.DisplayOutbox;
 import com.komainu.moxia.display.DisplayPayloads;
 import com.komainu.moxia.display.DisplayPick;
 import com.komainu.moxia.display.DisplayPose;
@@ -72,7 +73,6 @@ import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.lit
 public final class DisplayEditorClient {
     private static final double REACH = 64.0;
     private static final int HUD_EVERY_TICKS = 10;
-    private static final long NUDGE_SEND_MILLIS = 250L;
     private static final int SELECTED = 0xE05FD7FF;
     private static final int PRIMARY = 0xFFB8F0FF;
     private static final int HOVER = 0xFFFFD23F;
@@ -89,8 +89,11 @@ public final class DisplayEditorClient {
     private static boolean worldDrag;
     private static boolean studioDrag;
     private static GizmoMath.Ray studioRay;
-    private static boolean nudgePending;
-    private static long nudgeAt;
+    private static final DisplayOutbox OUTBOX = new DisplayOutbox(payload -> {
+        if (ClientPlayNetworking.canSend(payload.getId())) {
+            ClientPlayNetworking.send(payload);
+        }
+    });
     private static Clip clipboard;
     private static String notice = "";
     private static long noticeAt;
@@ -211,7 +214,7 @@ public final class DisplayEditorClient {
         selection = payload.entries();
         primary = payload.primary();
         grouped = payload.grouped();
-        if (drag == null && !nudgePending) {
+        if (drag == null && !OUTBOX.waiting()) {
             // Lo de verdad: deshace lo previsto si el servidor no lo aceptó.
             for (DisplayPayloads.Entry entry : selection) {
                 place(entry.entityId(), entry.pose());
@@ -239,32 +242,31 @@ public final class DisplayEditorClient {
         drag = null;
         worldDrag = false;
         studioDrag = false;
-        nudgePending = false;
+        OUTBOX.clear();
         hoveredDisplay = -1;
         hoveredHandle = DisplayGizmo.Handle.NONE;
     }
 
     private static void sendEdit(DisplayPayloads.Operation operation, List<DisplayDrag.Item> items) {
-        if (items.isEmpty() || !ClientPlayNetworking.canSend(DisplayPayloads.Edit.ID)) {
-            return;
+        if (!items.isEmpty()) {
+            OUTBOX.send(new DisplayPayloads.Edit(operation, entries(items)));
         }
+    }
+
+    private static List<DisplayPayloads.Entry> entries(List<DisplayDrag.Item> items) {
         List<DisplayPayloads.Entry> entries = new ArrayList<>(items.size());
         for (DisplayDrag.Item item : items) {
             entries.add(new DisplayPayloads.Entry(item.id(), item.pose()));
         }
-        ClientPlayNetworking.send(new DisplayPayloads.Edit(operation, entries));
+        return entries;
     }
 
     private static void sendAct(DisplayPayloads.Action action) {
-        if (ClientPlayNetworking.canSend(DisplayPayloads.Act.ID)) {
-            ClientPlayNetworking.send(new DisplayPayloads.Act(action));
-        }
+        OUTBOX.send(new DisplayPayloads.Act(action));
     }
 
     private static void sendPick(int entityId, DisplaySelection.Mode mode, boolean single) {
-        if (ClientPlayNetworking.canSend(DisplayPayloads.Pick.ID)) {
-            ClientPlayNetworking.send(new DisplayPayloads.Pick(entityId, mode, single));
-        }
+        OUTBOX.send(new DisplayPayloads.Pick(entityId, mode, single));
     }
 
     // ---------------------------------------------------------------- los displays del cliente
@@ -423,7 +425,7 @@ public final class DisplayEditorClient {
     // ---------------------------------------------------------------- arrastrar
 
     private static boolean beginDrag(MinecraftClient client, GizmoMath.Ray ray) {
-        if (hoveredHandle == DisplayGizmo.Handle.NONE || nudgePending) {
+        if (hoveredHandle == DisplayGizmo.Handle.NONE || OUTBOX.waiting()) {
             return false;
         }
         DisplayGizmo gizmo = gizmo(client, 1.0F);
@@ -699,15 +701,13 @@ public final class DisplayEditorClient {
             moved.add(item.with(item.pose().moved(delta.multiply(step))));
         }
         place(moved);
-        nudgePending = true;
-        nudgeAt = System.currentTimeMillis();
+        if (!moved.isEmpty()) {
+            OUTBOX.nudge(entries(moved), System.currentTimeMillis());
+        }
     }
 
     private static void tick(MinecraftClient client) {
-        if (nudgePending && System.currentTimeMillis() - nudgeAt >= NUDGE_SEND_MILLIS) {
-            nudgePending = false;
-            sendEdit(DisplayPayloads.Operation.NUDGE, items());
-        }
+        OUTBOX.tick(System.currentTimeMillis());
         if (!active() || client.player == null) {
             return;
         }
