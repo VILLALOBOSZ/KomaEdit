@@ -61,7 +61,7 @@ public final class EzBrushManager {
             return Optional.empty();
         }
         return Optional.of(new PlacementView(placing.settings(), placing.pending(world),
-                List.copyOf(new Session(null, state, tool, world).strokePoints())));
+                List.copyOf(new Session(null, state, tool, world, false).strokePoints())));
     }
 
     record PlacementView(PlacementSettings settings, PlacementService.BrushTarget pending,
@@ -71,7 +71,7 @@ public final class EzBrushManager {
     /** Lo que ve un pincel, sin jugador (las pruebas): solo valen los puntos. */
     static Session session(UUID playerId, String toolId, RegistryKey<World> world) {
         PlayerState state = PLAYERS.get(playerId);
-        return new Session(null, state, state.tools.get(toolId), world);
+        return new Session(null, state, state.tools.get(toolId), world, false);
     }
 
     public static boolean unbind(UUID playerId, String toolId) {
@@ -88,7 +88,7 @@ public final class EzBrushManager {
     }
 
     /** Un clic con la herramienta {@code toolId}; los errores llegan al jugador como mensaje. */
-    public static void handle(ServerPlayerEntity player, String toolId, BrushInput input) {
+    public static void handle(ServerPlayerEntity player, String toolId, BrushInput input, boolean pressed) {
         PlayerState state = PLAYERS.get(player.getUuid());
         ToolState tool = state == null ? null : state.tools.get(toolId);
         if (tool == null) {
@@ -104,7 +104,8 @@ public final class EzBrushManager {
             return;
         }
         try {
-            tool.brush.handle(new Session(player, state, tool, player.getServerWorld().getRegistryKey()), input);
+            tool.brush.handle(new Session(player, state, tool, player.getServerWorld().getRegistryKey(),
+                    pressed), input);
         } catch (IllegalArgumentException | IllegalStateException exception) {
             player.sendMessage(message(tool.brush.type().displayName() + ": " + exception.getMessage(),
                     Formatting.RED), true);
@@ -156,8 +157,11 @@ public final class EzBrushManager {
         private final PlayerState state;
         private final ToolState tool;
         private final RegistryKey<World> world;
+        private final boolean pressed;
 
-        private Session(ServerPlayerEntity player, PlayerState state, ToolState tool, RegistryKey<World> world) {
+        private Session(ServerPlayerEntity player, PlayerState state, ToolState tool, RegistryKey<World> world,
+                        boolean pressed) {
+            this.pressed = pressed;
             this.player = player;
             this.state = state;
             this.tool = tool;
@@ -184,6 +188,11 @@ public final class EzBrushManager {
 
         public BlockVector3 feet() {
             return BlockVector3.at(player.getBlockX(), player.getBlockY(), player.getBlockZ());
+        }
+
+        /** Seguro que el clic es una pulsación nueva (si no, puede ser la repetición de un botón mantenido). */
+        boolean pressed() {
+            return pressed;
         }
 
         /** La dimensión donde se hace el clic. */

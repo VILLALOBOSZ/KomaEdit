@@ -1005,7 +1005,7 @@ public abstract sealed class EzBrush {
                         session.run(PaintOperation.single(brush, hit, input.left(), session.player()));
                         return;
                     }
-                    PaintStrokes.input(session.player(), brush, hit, input.left());
+                    PaintStrokes.input(session.player(), brush, hit, input.left(), session.pressed());
                 }
             }
         }

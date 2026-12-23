@@ -41,7 +41,7 @@ public final class BrushToolInputs {
     public static void register() {
         PayloadTypeRegistry.playC2S().register(BrushToolPayload.ID, BrushToolPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(BrushToolPayload.ID, (payload, context) ->
-                context.server().execute(() -> handle(context.player(), payload.input()))
+                context.server().execute(() -> handle(context.player(), payload.input(), payload.pressed()))
         );
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
             if (world.isClient() || hand != Hand.MAIN_HAND || !(player instanceof ServerPlayerEntity server)
@@ -90,11 +90,11 @@ public final class BrushToolInputs {
         if (previous != null && previous == tick) {
             return;
         }
-        handle(player, BrushInput.of(base, player.isSneaking()));
+        handle(player, BrushInput.of(base, player.isSneaking()), false);
     }
 
-    /** Una acción con la herramienta de la mano principal. */
-    public static void handle(ServerPlayerEntity player, BrushInput input) {
+    /** Una acción con la herramienta de la mano principal; {@code pressed}: seguro que es una pulsación nueva. */
+    public static void handle(ServerPlayerEntity player, BrushInput input, boolean pressed) {
         String toolId = BrushTool.id(player.getMainHandStack());
         BrushTool.Kind kind = BrushTool.kind(toolId);
         if (kind == null || !KomaPermissions.canAccess(player)) {
@@ -106,7 +106,7 @@ public final class BrushToolInputs {
             return;
         }
         switch (kind) {
-            case BRUSH -> EzBrushManager.handle(player, toolId, input);
+            case BRUSH -> EzBrushManager.handle(player, toolId, input, pressed);
             case SUPERWAND -> SuperwandManager.handle(player, input);
         }
     }
