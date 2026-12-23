@@ -196,6 +196,13 @@ public final class MoxiaCommands {
 
     /** Todo el árbol de {@code /komaedit}; también lo montan las pruebas, sin el juego. */
     static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
+        CommandDispatcher<ServerCommandSource> own = new CommandDispatcher<>();
+        registerTree(own);
+        StackGuard.move(own, dispatcher);
+    }
+
+    /** El árbol tal como se registra, sin la guarda de {@link StackGuard}. */
+    static void registerTree(CommandDispatcher<ServerCommandSource> dispatcher) {
         var root = dispatcher.register(literal("komaedit")
                 .requires(MoxiaCommands::canUse)
                 .then(literal("menu").executes(MoxiaCommands::openHudMenu))

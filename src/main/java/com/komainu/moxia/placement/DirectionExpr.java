@@ -13,6 +13,12 @@ import java.util.Locale;
  * de hacia dónde mira cuando lanza el comando.</p>
  */
 public final class DirectionExpr {
+    /**
+     * Lo más larga y lo más anidada (paréntesis y signos seguidos) que puede ser. El chat corta a 256 letras, pero en
+     * el cliente: uno modificado manda 32 000, y con miles de niveles leerla agotaba la pila del hilo del servidor.
+     */
+    static final int MAX_LENGTH = 1_000;
+    static final int MAX_LEVELS = 64;
     private final Node root;
     private final String source;
 
@@ -24,6 +30,10 @@ public final class DirectionExpr {
     public static DirectionExpr parse(String input) {
         if (input == null || input.isBlank()) {
             throw new IllegalArgumentException("Falta la dirección");
+        }
+        if (input.length() > MAX_LENGTH) {
+            throw new IllegalArgumentException("La dirección es demasiado larga (" + input.length()
+                    + " letras; el máximo es " + MAX_LENGTH + ")");
         }
         String text = input.trim();
         if (text.endsWith("=")) {
@@ -222,6 +232,7 @@ public final class DirectionExpr {
     private static final class Parser {
         private final String text;
         private int position;
+        private int levels;
 
         Parser(String text) {
             this.text = text;
@@ -264,7 +275,18 @@ public final class DirectionExpr {
             }
         }
 
+        /** Por aquí pasa cada nivel: un paréntesis vuelve a empezar la suma y un signo, el término. */
         Node unary() {
+            if (++levels > MAX_LEVELS) {
+                throw new IllegalArgumentException("La dirección está demasiado anidada (más de " + MAX_LEVELS
+                        + " paréntesis o signos seguidos)");
+            }
+            Node node = signed();
+            levels--;
+            return node;
+        }
+
+        private Node signed() {
             skip();
             if (peek() == '-') {
                 position++;
