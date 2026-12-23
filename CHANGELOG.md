@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Pincel VDM: relieve con voladizos
+
+- **`/komaedit pincel vdm <nombre> [radio] [fuerza] [paleta]`**: cornisas, arcos, peñascos y bocas de cueva de un clic, en el suelo, en paredes y en techos. El clic derecho saca la forma y el izquierdo la hunde; F la gira 90°.
+- **`-f`, Fundir:** une la forma al terreno con una mezcla laplaciana, sin costura ni zonas borrosas.
+- **Ocho formas de serie y los EXR del servidor** (Blender, ZBrush) en `config/komaedit/vdm/`.
+- **Studio:** Estampar relieve tiene **Voladizos**, con miniaturas de las formas y de los EXR del servidor.
+- Permiso nuevo: `komaedit.build.brush.vdm`, en el paquete intermedio.
+
 ## 2.1.0 (estable, 2026-12-23)
 
 ### Auditoría con un servidor de verdad

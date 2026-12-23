@@ -1102,7 +1102,7 @@
   "gui.komaedit.tools.loft.help.curves": "Recorridos guardados con /komaedit path save, separados por espacios (ej. borde1 borde2). Vacío: los puntos de ahora.",
   "gui.komaedit.tools.loft.help.count": "En cuántas curvas se reparten los puntos de ahora.",
   "gui.komaedit.tools.stamp": "Estampar relieve",
-  "gui.komaedit.tools.stamp.description": "Estampa relieve: 80 sellos en 14 categorías (montañas, cañones, dunas, islas…). Con el pincel, uno en cada clic y cada uno un poco distinto; sobre la selección, uno que la cubre. /komaedit pincel heightmap · /komaedit relieve",
+  "gui.komaedit.tools.stamp.description": "Estampa relieve: 80 sellos en 14 categorías (montañas, cañones, dunas, islas…). Con el pincel, uno en cada clic y cada uno un poco distinto; sobre la selección, uno que la cubre. Con el pincel, «Voladizos» saca cornisas, arcos y cuevas. /komaedit pincel heightmap · /komaedit relieve",
   "gui.komaedit.tools.stamp.build": "Estampar en la selección",
   "gui.komaedit.tools.stamp.help.stamp": "La forma que se estampa. Elige categoría o escribe en el buscador; la estrella la guarda en favoritos.",
   "gui.komaedit.tools.stamp.help.custom": "Usa un PNG propio de config/komaedit/heightmaps en lugar del de la galería.",

@@ -296,7 +296,7 @@ Las pruebas no dependen del PC: ni de la hora, ni del idioma del sistema, ni de 
 
 ## Pinceles de modelado
 
-`sculpt.model` es Java puro salvo `ModelOperation`. `ModelOperation` es una `BrushOperation`: pide a `SculptManager.run` la bola del radio más el margen que necesita cada modo (`ModelSettings.reach`), traduce la foto a una `ModelGrid` (un número por estado con masa, `0` para aire, líquidos y reemplazables, y la máscara evaluada por celda) y llama a `ModelSculptor.apply`. El resultado son los materiales de antes y de después; el plan escribe solo lo que cambia (aire, el estado del material o el patrón de `/komaedit sculpt`).
+`sculpt.model` es Java puro salvo `ModelOperation`. `ModelOperation` es una `BrushOperation`: pide a `SculptManager.run` la bola del radio más el margen que necesita cada modo (`ModelSettings.reach`), traduce la foto a una `ModelGrid` con `ModelBlocks`, que comparte con el pincel VDM (un número por estado con masa, `0` para aire, líquidos y reemplazables, y la máscara evaluada por celda) y llama a `ModelSculptor.apply`. El resultado son los materiales de antes y de después; el plan escribe solo lo que cambia (aire, el estado del material o el patrón de `/komaedit sculpt`).
 
 - `ModelFields`: desenfoque gaussiano separable con la ventana recortada en el borde de la captura, lectura trilineal, distancia con signo exacta (Felzenszwalb y Huttenlocher) y ruido de valor 3D determinista.
 - `SurfaceNormals`: normal por vecinos (el aire tira, la masa empuja) y su media pesada bajo el pincel.
@@ -341,6 +341,17 @@ int alcance = donde.reach();                                 // bloques desde el
 `terrain.StampCapture` (puro) convierte las alturas enteras de la superficie en un `HeightStamp`: suavizado que no se aparta medio bloque de lo leído (así no quedan terrazas al escalarlo), nivel base con la mediana del borde, borde fundido, cuadrado con margen neutro y gris neutro 0, 1 o 0,5 según suba, hunda o las dos cosas (con 0,5 `reliefAt` es proporcional a los dos lados). `OwnStamp` es su JSON y `OwnStamps` el almacén de la carpeta de `StampCatalog` (JSON primero, PNG de 16 bits el último, con `AtomicStorage`: un corte entre los dos no deja un sello sin autor; dueño, topes y la huella de cada PNG). `list`, `save`, `delete` y `describe` recorren la carpeta y nunca van en el hilo del servidor (lo vigila `ServerThreadStampsTest`); `find` y `taken` miran un solo sello y no esperan a los otros. `OwnStampIndex` deja la altura natural y la paleta de los propios a `HeightmapBrush` en los dos lados: el servidor lo rellena al listar la carpeta (o con el sello que va a usar el pincel) y el cliente con el catálogo.
 
 `StampService` es el juego: un `ServerWork.Lane` lee las columnas (mapa de alturas sin hojas hacia abajo, con `TerrainCell` como el resto del terreno; chunk a chunk, uno sin cargar por tick; en una dimensión con techo, `StampCeiling` dice desde dónde bajar), el hilo «KomaEdit sellos» calcula y guarda (no `AsyncEngine`, que hace un cálculo por jugador y corta el anterior), y el catálogo (`StampPayloads.StampsCatalog`, con `OwnStampSummary`) y el relieve en pequeño de cada miniatura (`StampsPreview`, 64 × 64 en 16 bits, pedido por huella y mandado con un presupuesto por tick) van al Studio, que lo pinta con `StampThumbnails` como los de serie (`client.terrain.ClientStampCatalog`, `studio.tools.ui.OwnStampShelf`). En los paquetes es `share.StampKind`.
+
+### Pincel VDM
+
+`vdm` lee y guarda los mapas, y `sculpt.model` los estampa. Todo menos `VdmService`, `VdmPayloads`, `VdmBrush`, `VdmOperation` y `ModelBlocks` es Java puro.
+
+- **Mapas.** `ExrImage` lee el subconjunto de OpenEXR que sirve (líneas, HALF y FLOAT, sin comprimir, RLE, ZIP y ZIPS) y reduce al leer. `VdmMap` lleva los desplazamientos en radios, con niveles a la mitad para que un radio pequeño lea medias. `VdmLibrary` genera las formas de serie y `VdmCatalog` es la carpeta, con los últimos 24 en memoria.
+- **Colocación.** `VdmFrame` orienta el plano en la cara pulsada y `VdmStroke` es un clic: `box()` da la caja que se lee y de la que nada sale.
+- **Terreno.** `VdmGround` recorre la superficie desde el bloque pulsado, con saltos de 3 bloques como mucho; las columnas a las que no llega toman la altura de sus vecinas.
+- **Mezcla.** `VdmSheet` estira una malla sobre ese terreno. Separa el desplazamiento en bandas laplacianas y pesa cada una con una máscara cuya franja se estrecha a la mitad de banda en banda. El contenido se prolonga antes hacia fuera para que el borde de la imagen no se cuele en las bandas finas.
+- **Vuelta a bloques.** `VdmSculptor` cuenta los cruces con signo de la recta de cada bloque con la malla (así salen los pliegues) y solo cambia lo que queda al otro lado que antes. Después suelda el pie, quita las migas y elige materiales con `ModelSculptor.materials`; con paleta de superficie, `VdmPaint`. `HangingBlocks` cambia por su piedra la arena y la grava que quedan al aire: si cayeran, `//undo` no las devolvería.
+- **Red.** `VdmService` lee los EXR en su propio hilo. Al Studio le manda la lista y cada VDM en 40 × 40 (`StampPreviewOutbox`, con tope por tick), y el cliente pinta la miniatura estampándolo con el mismo código (`VdmThumbnails`).
 
 ### Relieve a lo largo de la trayectoria
 

@@ -46,6 +46,7 @@ public record VdmOperation(VdmStroke stroke, ModelMaterial material, SurfacePale
             VdmPaint.apply(result, surface, id -> table.id(blocks.state(id)));
         }
         flood(snapshot, table, result);
+        HangingBlocks.hold(result, table::firm, table::liquid);
         PackedBlockPlan.Builder plan = table.plan(result);
         clearPlants(snapshot, result, plan);
         return plan.build();

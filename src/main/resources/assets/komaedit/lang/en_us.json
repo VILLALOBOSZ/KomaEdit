@@ -1102,7 +1102,7 @@
   "gui.komaedit.tools.loft.help.curves": "Paths saved with /komaedit path save, separated by spaces (e.g. edge1 edge2). Empty: the current points.",
   "gui.komaedit.tools.loft.help.count": "How many curves the current points are split into.",
   "gui.komaedit.tools.stamp": "Stamp terrain",
-  "gui.komaedit.tools.stamp.description": "Stamps relief: 80 stamps in 14 categories (mountains, canyons, dunes, islands…). As a brush, one per click and each a little different; over the selection, one that covers it. /komaedit pincel heightmap · /komaedit relieve",
+  "gui.komaedit.tools.stamp.description": "Stamps relief: 80 stamps in 14 categories (mountains, canyons, dunes, islands…). As a brush, one per click and each a little different; over the selection, one that covers it. With the brush, \"Overhangs\" makes ledges, arches and caves. /komaedit pincel heightmap · /komaedit relieve",
   "gui.komaedit.tools.stamp.build": "Stamp on selection",
   "gui.komaedit.tools.stamp.help.stamp": "The shape to stamp. Pick a category or type in the search; the star keeps it in your favourites.",
   "gui.komaedit.tools.stamp.help.custom": "Uses your own PNG from config/komaedit/heightmaps instead of the gallery.",

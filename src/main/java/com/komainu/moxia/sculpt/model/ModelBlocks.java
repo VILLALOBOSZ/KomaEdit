@@ -93,6 +93,17 @@ final class ModelBlocks {
         return states.get(id);
     }
 
+    /** El bloque que no se cae en lugar de este ({@link HangingBlocks}); el mismo si no se cae. */
+    int firm(int id) {
+        String replacement = HangingBlocks.firm(state(id).getBlockType().id());
+        BlockType type = replacement == null ? null : BlockTypes.get(replacement);
+        return type == null ? id : id(type.getDefaultState());
+    }
+
+    boolean liquid(int id) {
+        return state(id).getBlockType().getMaterial().isLiquid();
+    }
+
     MaterialChooser chooser(ModelMaterial material, long seed) {
         if (material.air()) {
             return MaterialChooser.AIR;

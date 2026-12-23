@@ -241,7 +241,7 @@ Son veintidós tarjetas, cada una con un nombre que dice lo que hace y un icono 
 | --- | --- | --- |
 | Naturaleza | Plantar árbol, Poner roca | `tree`, `rock`; con el pincel, `pincel tree`, `pincel rock` (y `tree save`) |
 | Edificios | Poner tejado, Unir curvas, Escribir texto, Decorar (displays) | `roof`, `loft` (y `-e` para estimar), `text`, `display block\|item\|text` (y `display edit`, `display set all …`; `/kedisplay ajustes …`, del cliente) |
-| Terreno | Estampar relieve, Pintar, Hacer rampa, Excavar río, Trazar relieve, Erosionar | `pincel heightmap` o `relieve` (y `sello capturar`), `pincel paint` o `pintar`, `terreno rampa`, `terreno rio\|arroyo\|canon\|barranco`, `terreno cordillera\|costa\|valle`, `terreno erosion` (con el pincel, `pincel zona`) |
+| Terreno | Estampar relieve, Pintar, Hacer rampa, Excavar río, Trazar relieve, Erosionar | `pincel heightmap`, `pincel vdm` o `relieve` (y `sello capturar`), `pincel paint` o `pintar`, `terreno rampa`, `terreno rio\|arroyo\|canon\|barranco`, `terreno cordillera\|costa\|valle`, `terreno erosion` (con el pincel, `pincel zona`) |
 | Utilidades | Seleccionar, Retocar, Poner agua o lava, Contar materiales, Guardar barras, Reconstruir paso a paso, Medir y anotar, Calcar imagen | `sel grow\|shrink\|complement\|box\|clear` (y `sel undo`), `retocar <modo>` (con el pincel, `pincel retocar` y `pincel biome`), `fluido rellenar`, `fluido bola`, `fluido cascada`, `analyze`, `hotbar <fuente>` (lo demás de las barras va por su paquete, no por el chat), `rebuild` (y sus mandos); Medir y anotar: `/kegui regla <modo>` y `/kegui vista guardar <nombre>` (del cliente) o `nota poner …`; Calcar imagen: `/kegui referencias` (del cliente, ver [Imagen de referencia](#imagen-de-referencia)) |
 | Modos | Simetría, Construir a mano | `symmetry on <modo>`, `off`, `center …`, `worldedit on\|off`; `capability <id> on\|off`, `capability option …` |
 
@@ -257,6 +257,7 @@ Son veintidós tarjetas, cada una con un nombre que dice lo que hace y un icono 
 - **Permisos:** al abrir la etapa (y cada segundo mientras se ve) el Studio pregunta al servidor qué nodos tiene el jugador. Una herramienta sin ningún permiso sale apagada con un candado y su ayuda dice qué nodo falta; dentro, un aviso rojo dice el nodo que pide la opción elegida (el cañón pide `terrain.canyon`, el río `terrain.river`, el pincel de Retocar `brush.zone`) y Construir queda en «Sin permiso». Es solo para enseñarlo: al construir, el servidor vuelve a comprobarlo todo. Con un servidor que no contesta (sin esta versión de KomaEdit) no se apaga nada.
 - **Validación antes de mandar:** texto vacío o con más de 16 líneas, espacios en máscaras o listas de bloques, caracteres que el chat no admite (`§` o de control: Minecraft echaría al jugador), nombres de sello, recorrido o bioma inválidos, más de 64 gotas en la erosión hidráulica o fuerza térmica de más de 2. Construir queda apagado y dice el motivo.
 - **Estampar relieve:** la [biblioteca de sellos](#biblioteca-de-sellos) en una galería con buscador (busca en las 14 categorías a la vez por nombre o descripción; Intro elige el primero), la **categoría** a la vista (‹ Montañas › …, y **★ Favoritos** en cuanto marcas alguno) y una estrella en cada miniatura (también clic derecho) para guardarlo en favoritos, que se recuerdan en `studio.json`. La pestaña **Míos** tiene los sellos propios del servidor y **Guardar la selección como sello** (ver [Sellos propios del mundo](#sellos-propios-del-mundo)). Debajo, radio (con el pincel), **altura** (en automático, la natural del sello para ese radio; sobre la selección, para su tamaño) y **modo**; en **Más ajustes**, la **paleta** (de serie, la de la categoría), la **variación** (60 % de serie), **Bloquear semilla** (con el pincel) y la semilla. **Azar** da otra semilla. Al pasar el ratón, el nombre y una frase salen debajo de la miniatura (sin tapar su fila), y el pie dice el sello, el modo y la semilla («Montaña · Sumar · semilla al azar», «semilla 4217 bloqueada») y qué hacen los clics. En modo compacto la galería enseña la categoría y sus páginas, sin el buscador. Un campo para un PNG propio de `config/komaedit/heightmaps/`. Con el pincel, Construir lo deja en la mano, y lo que cambies después en la tarjeta le llega solo (ver [El pincel sigue al Studio](#el-pincel-sigue-al-studio)); sobre la selección, **Estampar en la selección** pone un sello que la cubre.
+- **Voladizos:** con el pincel, **Tipo de relieve** cambia la galería de sellos por la de formas con voladizos: las de serie y, detrás, los EXR del servidor con su miniatura (o, si uno no se puede leer, por qué). Debajo, radio, **Fundir** y **Fuerza**. Ver [Pincel VDM](#pincel-vdm-voladizos).
 - **Pintar:** ver [Pintar](#pintar-en-el-studio).
 - **Retocar:** ver [Retocar](#retocar-en-el-studio).
 - **Escribir texto:** campo de texto (`\n` parte líneas), fuente (las de serie y las del servidor, `config/komaedit/fonts/`) y tamaño a la vista; grosor, borde, orientación, alineación, espaciado, interlineado y losas y escaleras, en Más ajustes.
@@ -280,7 +281,7 @@ Pintar, esculpir y retocar valen de las dos maneras, **con los mismos ajustes**:
 | Herramienta | Interruptor | Con el pincel | Sin el pincel |
 | --- | --- | --- | --- |
 | Plantar árbol, Poner roca | **Con un clic** · Pincel | `pincel tree`, `pincel rock`: uno en cada clic | `tree`, `rock` donde haces clic (o en cada punto de la trayectoria) |
-| Estampar relieve | **Pincel** · Selección | `pincel heightmap`: un sello en cada clic | `relieve`: un sello estirado hasta cubrir la selección, sin tocar nada de fuera |
+| Estampar relieve | **Pincel** · Selección | `pincel heightmap`: un sello en cada clic; con Voladizos, `pincel vdm` | `relieve`: un sello estirado hasta cubrir la selección, sin tocar nada de fuera |
 | Pintar | **Pincel** · Selección | `pincel paint`: pintas arrastrando | `pintar`: la selección entera de una vez |
 | Erosionar | **Selección** · Pincel | `pincel zona <radio> terreno erosion …`: la misma erosión en un cilindro alrededor de cada clic | `terreno erosion …` |
 | Retocar | **Selección** · Pincel | `pincel retocar <radio> <modo> …`, alrededor de cada clic (el bioma, el pincel de biomas de siempre) | `retocar <modo> …` |
@@ -3455,6 +3456,7 @@ Herramientas de paisaje como las de goBrush, Axiom (Elevation, Slope) o Arceon (
 
 ```text
 /komaedit pincel heightmap <sello> [radio] [altura] [sumar|restar|maximo|aplanar|suavizar] [paleta|auto] [-i intensidad] [-r mirada|azar|grados] [-x variación] [-s semilla] [-k] [-m máscara] [-c neutro] [-p]
+/komaedit pincel vdm <nombre> [radio] [fuerza] [paleta|bloques|auto] [-f fundir] [-r mirada|azar|grados] [-x variación] [-s semilla] [-k] [-m máscara] [-p]
 /komaedit terreno rampa [plano|cono] [ancho] [transición] [paleta] [-t talud] [-u] [-m máscara] [-e]
 /komaedit terreno rio|arroyo|canon|barranco [ancho] [profundidad] [paleta] [-o orilla] [-w laderas] [-t transición] [-f agua|lava|seco] [-n nivel] [-z suavizado] [-y] [-k] [-m máscara] [-e]
 /komaedit terreno cordillera|costa|valle [ancho] [altura] [modo] [paleta] [-p perfil] [-x variación] [-s semilla] [-h sellos] [-r erosión] [-l lado] [-f agua|seco] [-m máscara] [-e]
@@ -3468,7 +3470,7 @@ Herramientas de paisaje como las de goBrush, Axiom (Elevation, Slope) o Arceon (
 - Alias: `/komaedit terrain` con `ramp`, `river`, `stream`, `canyon`, `gully`, `erode` (`hydraulic`, `thermal`, `full`), `stamps` y `palettes`; el pincel también es `relieve` o `sello` (`hm`), y el de pintura, `pincel paint` o `pintar`. `cañon`, `río` y `erosión` con tilde también valen. `/komaedit relieve` también es `relief`, y `/komaedit pintar`, `paint`.
 - `/komaedit terreno pintar <paleta>` (y `terrain paint`) sigue funcionando: es `/komaedit pintar <paleta> natural` (ver [Pintar](#pintar)), y la primera vez lo dice.
 - **Todo de las dos maneras:** el sello también se estampa sobre la selección (`relieve`, ver [Pincel de relieve](#pincel-de-relieve-sellos)), la pintura también pinta la selección (`pintar`) y la erosión también va como pincel (`/komaedit pincel zona <radio> terreno erosion …`, ver [Pincel de zona](#pincel-de-zona)).
-- Permisos: `komaedit.build` o los finos `komaedit.build.brush.heightmap`, `komaedit.build.brush.paint`, `komaedit.build.terrain.ramp`, `.terrain.river` (río y arroyo), `.terrain.canyon` (cañón y barranco), `.terrain.range`, `.terrain.coast`, `.terrain.valley`, `.terrain.paint` (paquete intermedio) y `.terrain.erode.hydraulic` y `.terrain.erode.thermal` (avanzado; la completa pide los dos). Capturar sellos del mundo: `komaedit.stamps.capture` (intermedio).
+- Permisos: `komaedit.build` o los finos `komaedit.build.brush.heightmap`, `komaedit.build.brush.vdm`, `komaedit.build.brush.paint`, `komaedit.build.terrain.ramp`, `.terrain.river` (río y arroyo), `.terrain.canyon` (cañón y barranco), `.terrain.range`, `.terrain.coast`, `.terrain.valley`, `.terrain.paint` (paquete intermedio) y `.terrain.erode.hydraulic` y `.terrain.erode.thermal` (avanzado; la completa pide los dos). Capturar sellos del mundo: `komaedit.stamps.capture` (intermedio).
 - **En el Studio:** grupo Terreno de la etapa [Herramientas](#herramientas): Estampar relieve con la galería de miniaturas (y sus sellos propios en «Míos»), Pintar (con la superficie natural como modo), Hacer rampa, Excavar río, Trazar relieve y Erosionar, con **Estimar** (`-e`) y el interruptor [Pincel o selección](#pincel-o-selección).
 - **Todo en un worker y un solo //undo:** el pincel va por el camino de los pinceles (captura repartida entre ticks, cálculo fuera del hilo del servidor, `-p` para vista previa) y las órdenes por el motor de las operaciones de región: lectura repartida entre ticks, cálculo en un worker, la estimación de `/komaedit estimate` (bloques, chunks, caja, memoria y tiempo, con la [confirmación de Build grandes](#confirmación-de-build-grandes) por encima del umbral) y escritura por lotes solo donde el bloque no haya cambiado mientras tanto. `-e` solo estima, sin construir.
 - **Máscara `-m`:** decide qué columnas se tocan mirando su **bloque de superficie**. En las órdenes es una máscara de WorldEdit (`grass_block,dirt`, `!stone`, `#existing`…, ver [Máscaras de las operaciones de región](#máscaras-de-las-operaciones-de-región)); en el pincel, la de los pinceles: una lista (`#fullblock`, `grass_block,sand`, `!sand`) o cualquier máscara de WorldEdit, como en el resto de pinceles. Así se erosiona solo la hierba o se talla un río sin tocar un camino de piedra.
@@ -3571,7 +3573,68 @@ Tres paisajes hechos **solo estampando** sobre un llano (con la variación de ca
 
 - **Dónde están:** dentro del jar, como PNG de 16 bits de 160×160 (`assets/komaedit/stamps/`, unos 1,6 MB en total, con la altura guardada a 1/4096). Se leen al primer uso de cada uno en unos milisegundos. Generarlos al arrancar costaría unos 12 s de CPU en cada cliente y servidor la primera vez y, como la erosión es caótica, dos Java distintas podrían dar cauces algo distintos: la miniatura del cliente no sería exactamente lo que estampa el servidor. Una prueba comprueba que los PNG del jar son los de las recetas.
 - **Rendimiento:** un clic de radio 32 con erosión horneada cuesta lo mismo que antes (el sello ya viene hecho); muestrear con giro, escala, espejo y ruido fino es una interpolación y una octava de ruido por columna.
-- **Limitaciones:** el sello cubre como mucho un cuadrado de 64×64 bloques con el radio máximo (32), así que una cordillera larga se hace con varios clics (mejor en `maximo`). Las formas son de una sola capa de altura por columna: no hay arcos ni salientes. La nieve de `alpino` sale en lo alto del sello; una paleta con `cumbre` fija (`natural`) sigue usando su Y.
+- **Limitaciones:** el sello cubre como mucho un cuadrado de 64×64 bloques con el radio máximo (32), así que una cordillera larga se hace con varios clics (mejor en `maximo`). Las formas son de una sola capa de altura por columna: para arcos y salientes está el [pincel VDM](#pincel-vdm-voladizos). La nieve de `alpino` sale en lo alto del sello; una paleta con `cumbre` fija (`natural`) sigue usando su Y.
+
+### Pincel VDM (voladizos)
+
+Un sello de alturas solo puede subir o bajar el suelo. Un **VDM** (mapa de desplazamiento vectorial, como los pinceles de ZBrush o Blender) mueve cada punto también **de lado**, así que saca cornisas, arcos, peñascos y bocas de cueva de un clic, en el suelo, en una pared o en un techo.
+
+```text
+/komaedit pincel vdm <nombre> [radio] [fuerza] [paleta|bloques|auto] [-f fundir] [-r mirada|azar|grados] [-x variación] [-s semilla] [-k] [-m máscara] [-p]
+```
+
+- **Acceso:** la orden (alias `voladizo`, `vd`) o, en el Studio, **Estampar relieve** › **Pincel** › **Voladizos**. Permiso: `komaedit.build` o `komaedit.build.brush.vdm` (paquete intermedio).
+- **Clics:** el derecho saca la forma hacia fuera de la cara que pulsas; el izquierdo la hunde. **F** la gira 90° y **Mayús+F** da una semilla nueva.
+
+| Parámetro | Qué hace |
+| --- | --- |
+| `<nombre>` | Una forma de serie o un EXR del servidor, sin `.exr`. |
+| `[radio]` | Medio ancho en bloques, de 3 a 32 (12 de serie). |
+| `[fuerza]` | Cuánto sale la forma, en porcentaje, de 10 a 300 (100: tal como es). |
+| `[paleta]` | `auto` (de serie): los bloques de alrededor. También una [paleta de superficie](#paleta-de-superficie) (`alpino`, `mesa`, `natural,cumbre:snow_block@60%`: hierba donde se puede pisar, roca en los lados y por debajo) o una lista de bloques (`stone,andesite,tuff`). |
+| `-f` | **Fundir**, de 0 a 100 (60 de serie): cuánto se une al terreno. Con 0, corte seco. |
+| `-r` | Giro: `mirada` (de serie; en el suelo, la parte de arriba apunta hacia donde miras, y en una pared la forma queda derecha), `azar` o grados. |
+| `-x`, `-s`, `-k` | Variación de cada clic (60), semilla y bloquearla, como en el [pincel de relieve](#pincel-de-relieve-sellos). |
+| `-m` | Qué bloques se pueden quitar o cambiar. El aire siempre se puede llenar. |
+| `-p` | Vista previa en cada clic. |
+
+| Forma | Qué es |
+| --- | --- |
+| `penasco` | Un peñasco más ancho arriba que abajo. |
+| `seta` | Un pie fino con un sombrero ancho. |
+| `colmillo` | Un pico inclinado. |
+| `arco` | Dos pies unidos por arriba, con hueco para pasar. |
+| `cornisa` | Un saliente largo, pensado para paredes. |
+| `ola` | Una cresta que se dobla hacia delante. |
+| `estratos` | Losas apiladas con las capas blandas comidas. |
+| `cueva` | Un hueco más ancho por dentro que su boca. |
+
+![Las ocho formas en el suelo, con radio 14 (la cueva, cortada por la mitad)](renders/terreno/vdm_suelo.png)
+
+![En una pared](renders/terreno/vdm_pared.png)
+
+- **Cómo funde:** con una **mezcla laplaciana**. La forma se separa en capas, de lo grueso a lo fino, y cada una se une al terreno en una franja de su tamaño: la forma grande en una ancha y el detalle en una estrecha. Así no queda ni costura ni zona borrosa. Además rellena el rincón del pie.
+
+![Fundir al 0, 50 y 100 % en un terreno irregular](renders/terreno/vdm_fundir.png)
+
+- **Qué toca:** solo lo que la forma deja al otro lado de la superficie. Sigue la cuesta desde el bloque que pulsas, sin subirse a los árboles ni a los muros, y no toca las cuevas de debajo. Lo que se vacía justo debajo del agua se llena de agua, y las plantas que se quedan sin suelo desaparecen.
+- **Arena y grava:** en un voladizo se caerían, así que el bloque de abajo del todo se cambia por su piedra (arenisca, andesita o el cemento de su color) y sujeta a los de encima.
+- **EXR propios:** van en `config/komaedit/vdm/` del servidor (la carpeta se crea con un `LEEME.txt`), con letras, números, `-` y `_` en el nombre. Uno con el nombre de uno de serie lo sustituye. Si cambias el archivo, el siguiente clic lee el nuevo.
+  - Vale OpenEXR normal de 16 o 32 bits, sin comprimir o con ZIP, ZIPS o RLE, de hasta 4096 × 4096 y 64 MB. No valen PIZ, DWA, los de teselas ni los de varias partes; el error dice cuál es el problema.
+  - R es derecha, G arriba y B hacia fuera, como los exporta Blender, con el radio como unidad. Si algún punto se mueve más de 3 radios (ZBrush exporta en sus unidades), la forma se encoge entera hasta que el más lejano salga un radio.
+  - Los grandes se leen aparte: si pulsas antes de que acabe, te pide que repitas el clic.
+- **Rendimiento:** el mundo se lee repartido entre ticks y la forma se calcula fuera del hilo del servidor, con un solo `//undo`. Con radio 32, el cálculo tarda unas décimas de segundo.
+- **Limitaciones:** lo que mida menos de un bloque se pierde, así que un VDM con mucho detalle pide un radio grande. Solo va con el pincel, no sobre la selección. Aún no se pueden capturar VDM del mundo.
+
+```text
+/komaedit pincel vdm cornisa 16
+/komaedit pincel vdm arco 20 100 alpino -f 80
+/komaedit pincel vdm seta 14 stone,andesite,tuff -p
+/komaedit pincel vdm cueva 14 -f 40
+/komaedit pincel vdm penasco 12 150 mesa -r azar -s 7 -k
+```
+
+![La galería de voladizos en el Studio](renders/studio/1080p_gui3_voladizos_es.png)
 
 ### Sello sobre la selección
 
@@ -3885,6 +3948,7 @@ Los pinceles de ezEdits (`//ezbrush`) dentro del sistema de brochas de KomaEdit:
 | `tree` | `arbol`, `tr` | [Un árbol en cada clic](#pinceles-de-árboles-y-rocas) |
 | `rock` | `roca`, `rk` | [Una roca en cada clic](#pinceles-de-árboles-y-rocas) |
 | `heightmap` | `relieve`, `sello`, `hm` | [Pincel de relieve](#pincel-de-relieve-sellos) (propio de KomaEdit) |
+| `vdm` | `voladizo`, `vd` | [Relieve con voladizos](#pincel-vdm-voladizos) (propio de KomaEdit) |
 | `sculpt` | `modelar`, `modelado`, `sk` | [Modelado](#pinceles-de-modelado): esculpir, roca, soldar, fundir, rugosidad y grietas (propio de KomaEdit) |
 | `stamp` | `estampar`, `planos`, `st` | [Estampar planos de la biblioteca](#pincel-estampar) (propio de KomaEdit) |
 | `paint` | `pintar`, `pt` | [Pintar el terreno con un degradado, arrastrando](#pincel-de-pintura) (propio de KomaEdit) |
@@ -3892,7 +3956,7 @@ Los pinceles de ezEdits (`//ezbrush`) dentro del sistema de brochas de KomaEdit:
 
 - El pincel se liga al **objeto de la mano principal**, como los de WorldEdit: cada objeto guarda el suyo y se pueden llevar varios a la vez. Con la mano vacía se entrega una pluma llamada «Pincel de KomaEdit». Volver a configurar un objeto que ya tiene pincel lo sustituye.
 - `quitar` (`off`, `none`) suelta el pincel del objeto de la mano; `estado` (`status`) dice qué pincel lleva y sus controles.
-- `actualizar` (`update`) cambia los ajustes del pincel que ya tienes en la mano, solo si es de ese tipo (o los dos de Pintar: el de pintura y el de zona de su modo Natural), y lo dice en la barra de acción: nunca marca ni entrega otro objeto. Es lo que manda el Studio al cambiar la tarjeta del pincel (ver [El pincel sigue al Studio](#el-pincel-sigue-al-studio)).
+- `actualizar` (`update`) cambia los ajustes del pincel que ya tienes en la mano, solo si es de ese tipo (o los dos de Pintar, el de pintura y el de zona de su modo Natural, o los dos de Estampar relieve), y lo dice en la barra de acción: nunca marca ni entrega otro objeto. Es lo que manda el Studio al cambiar la tarjeta del pincel (ver [El pincel sigue al Studio](#el-pincel-sigue-al-studio)).
 - Los pinceles apuntan al bloque que miras hasta a **192 bloques**.
 - Permiso: `komaedit.build` o el de cada pincel, `komaedit.build.brush.<tipo>` (ver [Permisos](#permisos)).
 
