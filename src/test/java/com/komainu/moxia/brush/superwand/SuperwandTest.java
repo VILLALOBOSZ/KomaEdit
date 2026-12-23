@@ -1,6 +1,14 @@
 package com.komainu.moxia.brush.superwand;
 
+import com.sk89q.worldedit.math.BlockVector2;
 import com.sk89q.worldedit.math.BlockVector3;
+import com.sk89q.worldedit.math.Vector2;
+import com.sk89q.worldedit.math.Vector3;
+import com.sk89q.worldedit.regions.CylinderRegion;
+import com.sk89q.worldedit.regions.selector.CylinderRegionSelector;
+import com.sk89q.worldedit.regions.selector.EllipsoidRegionSelector;
+import com.sk89q.worldedit.regions.selector.SphereRegionSelector;
+import com.sk89q.worldedit.regions.selector.limit.PermissiveSelectorLimits;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -83,5 +91,32 @@ class SuperwandTest {
                 "en diagonal, a la distancia pedida");
         assertEquals(A, SuperwandPoints.relative(A, 0, 0, 0, 5), "sin dirección no se mueve");
         assertEquals(BlockVector3.at(3, 65, 0), SuperwandPoints.heldAt(0.5, 65.6, 0.5, 1, 0, 0, 3));
+    }
+
+    /**
+     * La supervarita vuelve a escribir la selección con sus puntos: los que saca de un cilindro o de un elipsoide
+     * hecho por otro camino ({@code //sel cyl}, {@code //expand}, una selección guardada) tienen que dar la misma
+     * región. Salía un cilindro de un bloque de alto y radio 0 a lo largo de Z.
+     */
+    @Test
+    void readingASelectionAndWritingItBackKeepsIt() {
+        for (CylinderRegionSelector selector : List.of(
+                new CylinderRegionSelector(null, BlockVector2.at(10, -20), Vector2.at(8, 8), 60, 75),
+                new CylinderRegionSelector(null, BlockVector2.at(10, -20), Vector2.at(8, 3), 60, 60),
+                new CylinderRegionSelector(null, BlockVector2.at(-5, 7), Vector2.at(2, 9), -10, 20))) {
+            CylinderRegion before = selector.getIncompleteRegion().clone();
+            SuperwandManager.write(selector, SuperwandManager.pointsOf(selector), PermissiveSelectorLimits.getInstance());
+            CylinderRegion after = selector.getIncompleteRegion();
+            assertEquals(before.getCenter(), after.getCenter());
+            assertEquals(before.getRadius(), after.getRadius());
+            assertEquals(before.getMinimumY(), after.getMinimumY());
+            assertEquals(before.getMaximumY(), after.getMaximumY());
+        }
+        EllipsoidRegionSelector ellipsoid = new EllipsoidRegionSelector(null, A, Vector3.at(9, 4, 6));
+        SuperwandManager.write(ellipsoid, SuperwandManager.pointsOf(ellipsoid), PermissiveSelectorLimits.getInstance());
+        assertEquals(Vector3.at(9, 4, 6), ellipsoid.getIncompleteRegion().getRadius());
+        SphereRegionSelector sphere = new SphereRegionSelector(null, A, 9);
+        SuperwandManager.write(sphere, SuperwandManager.pointsOf(sphere), PermissiveSelectorLimits.getInstance());
+        assertEquals(Vector3.at(9, 9, 9), sphere.getIncompleteRegion().getRadius());
     }
 }

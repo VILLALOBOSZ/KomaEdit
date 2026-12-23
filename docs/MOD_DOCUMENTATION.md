@@ -4290,7 +4290,7 @@ Herramienta de selección avanzada (la Superwand de ezEdits) que escribe directa
 | Mayús + F | Desplaza todos los puntos una posición en la lista (el primero pasa al final). |
 
 - La selección se reconstruye con el **selector que tengas en WorldEdit** (`//sel cuboid`, `sphere`, `cyl`, `poly`, `convex`…): el primer punto es el primario y los demás, secundarios. Con `//sel convex` o `//sel poly` no hay límite práctico de puntos (256).
-- Si cambias la selección por otro camino (`//pos1`, la varita de WorldEdit), la supervarita vuelve a leerla antes del siguiente clic.
+- Si cambias la selección por otro camino (`//pos1`, la varita de WorldEdit), la supervarita vuelve a leerla antes del siguiente clic. De un cilindro y de un elipsoide toma el centro y una esquina, así que conserva su alto y sus dos radios.
 - Cada cambio marca los puntos con partículas y avisa a WorldEditCUI.
 
 ### Parámetros y ejemplos
