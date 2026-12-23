@@ -160,13 +160,13 @@ class SelectionOperationsTest {
     }
 
     @Test
-    void invertingBetweenFarLassosReadsEachUnloadedColumnOnce() {
+    void invertingBetweenFarLassosSkipsTheUnloadedChunks() {
         TwoPatches terrain = new TwoPatches(1_600, false);
         BlockSet inverted = SelectionMorphology.invertSurface(twoLassos(1_600), terrain, false, 100_000);
         // Solo hay suelo cargado junto a los dos lazos: las columnas de su rectángulo que caen ahí, menos los lazos.
         assertEquals(32 * 32 - 25 + 21 * 21 - 25, inverted.size());
         long columns = 1_605L * 1_605L;
-        assertTrue(terrain.reads < columns + 1_000_000, "un trozo sin cargar se descarta con una lectura por columna: "
+        assertTrue(terrain.reads < columns / 16 + 1_000_000, "un trozo sin cargar se descarta sin mirar sus columnas: "
                 + terrain.reads + " lecturas para " + columns + " columnas");
     }
 

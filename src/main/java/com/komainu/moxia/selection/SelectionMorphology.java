@@ -337,6 +337,8 @@ public final class SelectionMorphology {
         final Long2IntOpenHashMap thickness = new Long2IntOpenHashMap();
         int lowest = Integer.MAX_VALUE;
         int highest = Integer.MIN_VALUE;
+        /** El último trozo sin cargar que se encontró al buscar en vertical: sus demás columnas no se miran. */
+        private long unloaded = Long.MIN_VALUE;
 
         private Columns(int face) {
             axis = face >> 1;
@@ -394,6 +396,11 @@ public final class SelectionMorphology {
          * no la copa. {@link Integer#MIN_VALUE} si no hay.
          */
         int findSurface(long column, int around, int range, Voxels voxels, boolean nonSolid) {
+            int[] first = at(column, around);
+            long chunk = (long) (first[0] >> 4) << 32 | first[2] >> 4 & 0xFFFFFFFFL;
+            if (axis == 1 && chunk == unloaded) {
+                return Integer.MIN_VALUE;
+            }
             for (int step = 0; step <= 2 * range; step++) {
                 // 0, +1, −1, +2, −2…: hacia fuera primero, para que en un escalón gane el de arriba.
                 int offset = (step + 1) / 2 * (step % 2 == 1 ? 1 : -1);
@@ -405,6 +412,7 @@ public final class SelectionMorphology {
                 int kind = voxels.kind(here[0], here[1], here[2]);
                 if (kind == Voxels.UNLOADED && axis == 1) {
                     // Una columna vertical está entera en el mismo trozo: si no está cargado, no hay nada que buscar.
+                    unloaded = chunk;
                     return Integer.MIN_VALUE;
                 }
                 if (!Voxels.counts(kind, nonSolid)) {
